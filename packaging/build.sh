@@ -30,7 +30,7 @@ windows)
   # Signing: SIGN_CERT_PFX_BASE64 and SIGN_CERT_PASSWORD (the house certificate). HALYARD_REQUIRE_SIGNING=1 refuses to
   # produce an unsigned installer; every release build sets it. A rehearsal without the certificate says so.
   podman run --rm --cpus "${HALYARD_BUILD_CPUS:-2}" $ENVS -e SIGN_TRUST_PEM="${SIGN_TRUST_PEM:-}" -e SIGN_CERT_PFX_BASE64="${SIGN_CERT_PFX_BASE64:-}" -e SIGN_CERT_PASSWORD="${SIGN_CERT_PASSWORD:-}" -e HALYARD_REQUIRE_SIGNING="${HALYARD_REQUIRE_SIGNING:-}" \
-    -v "$OUT:/out:Z" docker.io/library/golang:1.27-bookworm sh -ec '
+    -v "$OUT:/out:Z" docker.io/library/golang:1.27.5-bookworm sh -ec '
     apt-get update -qq >/dev/null && apt-get install -y -qq nsis osslsigncode >/dev/null
     mkdir -p /src && tar -xzf /out/src/halyard-'"$V"'.tar.gz -C /src && cd /src/halyard-'"$V"'
     LDF=$(sh packaging/common/build-flags.sh)
