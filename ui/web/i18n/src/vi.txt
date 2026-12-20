@@ -529,3 +529,10 @@
 531|Chưa đồng bộ
 532|Đang đồng bộ {done} trên {total}
 533|Đang đồng bộ...
+534|Đến Thư
+535|Đến PDF
+536|Mở PDF
+537|Mở PDF từ máy tính của bạn. Đánh dấu, điền, ký, che nội dung nhạy cảm và lưu ở nơi bạn muốn.
+538|Không có PDF nào đang mở
+539|Không mở được {x}
+540|Gõ chữ ký

@@ -1,0 +1,73 @@
+// The app rail: one thin column of icons on the far left, one click per tool. Mail is the window as it always was; every
+// other tool opens full window with its own left panel and its own New button where Compose is in Mail. A tool is added
+// by H.tools.add({ id, name, icon, key, mount }), so each one drops into the same rail, the same tab strip and Ctrl+1 to 6.
+H.tools = (function () {
+  const list = [];
+  let cur = 'mail';
+  const rail = document.createElement('nav');
+  rail.id = 'rail'; rail.className = 'rail'; rail.setAttribute('aria-label', 'Tools');
+  const view = document.createElement('section');
+  view.id = 'toolview'; view.className = 'toolview'; view.hidden = true;
+  document.body.append(rail, view);
+  document.body.classList.add('hasrail');
+
+  function draw() {
+    rail.innerHTML = list.map(t => '<button class="railbtn' + (t.id === cur ? ' on' : '') + '" data-tool="' + t.id + '" title="' + esc(t.name) + '" aria-label="' + esc(t.name) + '"' + (t.id === cur ? ' aria-current="page"' : '') + '>' + t.icon + '<span>' + esc(t.name) + '</span></button>').join('');
+    
+  }
+  function show(id) {
+    const t = list.find(x => x.id === id);
+    if (!t) return;
+    cur = id;
+    view.hidden = id === 'mail';
+    if (id !== 'mail') { if (!t.mounted) { t.mounted = true; view.append(t.root = document.createElement('div')); t.root.className = 'toolroot'; t.mount(t.root); } for (const x of list) if (x.root) x.root.hidden = x !== t; }
+    draw();
+    if (id === 'mail' && typeof render === 'function') render();
+    if (t.shown) t.shown();
+  }
+  rail.addEventListener('click', e => { const b = e.target.closest('[data-tool]'); if (b) show(b.dataset.tool); });
+  return {
+    list, show, current: () => cur,
+    add(t) {
+      list.push(t); draw();
+      cmd('tool-' + t.id, 'Go to ' + t.name, t.key ? 'Ctrl+' + t.key : '', () => show(t.id));
+    },
+  };
+})();
+
+H.tools.add({ id: 'mail', name: 'Mail', key: 1, icon: IC.mail });
+
+// ---------- PDF: open a PDF from the computer, one tab each, in the whole window ----------
+const PDF_ICON = '<svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6zm-1 7V3.500L18.500 9H13zM8 13h8v1.500H8V13zm0 3h8v1.500H8V16z"/></svg>';
+H.tools.add({
+  id: 'pdf', name: 'PDF', key: 2, icon: PDF_ICON,
+  mount(root) {
+    root.innerHTML = '<aside class="toolside"><button class="btn primary newbtn" data-openpdf aria-label="Open a PDF" title="Open a PDF"><b class="plus">+</b><span class="lbl">Open a PDF</span></button><input type="file" accept="application/pdf,.pdf" multiple hidden data-pdffile><p class="hint lbl">Open a PDF from your computer. Mark it up, fill it in, sign it, redact it, and save it where you like.</p></aside>' +
+      '<div class="toolmain"><div class="tabstrip" role="tablist"></div><div class="tabhosts"><div class="empty"><div><h2 style="font-weight:500">No PDF open</h2></div></div></div></div>';
+    const tabs = root.querySelector('.tabstrip'), hosts = root.querySelector('.tabhosts');
+    const open = [];
+    const side = root.querySelector('.toolside');
+    const slim = () => side.classList.toggle('slim', open.length > 0);
+    const pick = i => { open.forEach((o, j) => { o.host.hidden = j !== i; o.tab.classList.toggle('on', j === i); o.tab.setAttribute('aria-selected', j === i); }); };
+    async function add(file) {
+      const host = document.createElement('div'); host.className = 'pdfhost tabhost';
+      const tab = document.createElement('button'); tab.className = 'tab'; tab.setAttribute('role', 'tab');
+      const label = document.createElement('span'); label.textContent = file.name; label.setAttribute('data-no-i18n', '');
+      const x = document.createElement('i'); x.className = 'x'; x.setAttribute('role', 'button'); x.setAttribute('aria-label', 'Close'); x.textContent = '\u00d7';
+      tab.append(label, x);
+      const url = URL.createObjectURL(file);
+      const entry = { host, tab, url };
+      if (!open.length) hosts.querySelector('.empty') && hosts.querySelector('.empty').remove();
+      open.push(entry); tabs.append(tab); hosts.append(host); slim();
+      tab.onclick = e => { const i = open.indexOf(entry); if (e.target === x) { open.splice(i, 1); tab.remove(); host.remove(); URL.revokeObjectURL(url); slim(); if (!open.length) hosts.innerHTML = '<div class="empty"><div><h2 style="font-weight:500">No PDF open</h2></div></div>'; else pick(Math.max(0, i - 1)); } else pick(i); };
+      pick(open.length - 1);
+      try { await mountPdf(host, url); } catch (e) { toast(t('Could not open {x}', { x: file.name }), { err: true }); tab.onclick({ target: x }); }
+    }
+    const input = root.querySelector('[data-pdffile]');
+    root.querySelector('[data-openpdf]').onclick = () => input.click();
+    input.onchange = async () => { for (const f of Array.from(input.files)) await add(f); input.value = ''; };
+    root.addEventListener('dragover', e => e.preventDefault());
+    root.addEventListener('drop', async e => { e.preventDefault(); for (const f of Array.from(e.dataTransfer.files)) if (/pdf$/i.test(f.type) || /\.pdf$/i.test(f.name)) await add(f); });
+    H.tools.openPdfFile = add;
+  },
+});

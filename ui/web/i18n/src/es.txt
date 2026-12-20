@@ -529,3 +529,10 @@
 531|Aún sin sincronizar
 532|Sincronizando {done} de {total}
 533|Sincronizando...
+534|Ir a Correo
+535|Ir a PDF
+536|Abrir un PDF
+537|Abra un PDF de su equipo. Anótelo, rellénelo, fírmelo, tache lo confidencial y guárdelo donde quiera.
+538|Ningún PDF abierto
+539|No se pudo abrir {x}
+540|Escribir una firma
