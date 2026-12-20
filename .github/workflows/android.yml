@@ -39,6 +39,8 @@ jobs:
           go install golang.org/x/mobile/cmd/gomobile@$(go list -m -f '{{.Version}}' golang.org/x/mobile) golang.org/x/mobile/cmd/gobind@$(go list -m -f '{{.Version}}' golang.org/x/mobile)
           export PATH="$PATH:$(go env GOPATH)/bin"
           mkdir -p android/core
+          # the C library under the pure Go SQLite makes legacy system calls that Android on x86_64 kills an app for: build against a patched copy of it
+          sh android/overlay/make-overlay.sh "$RUNNER_TEMP/ov" --apply
           gomobile bind -target=android/arm64,android/arm,android/amd64 -androidapi 28 -javapkg ai.embernet -o android/core/halyardcore.aar github.com/patrickryan01/halyard/mobile
       - name: Build the debug APK, run the tests and lint
         run: |

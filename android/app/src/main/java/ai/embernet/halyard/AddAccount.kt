@@ -32,6 +32,9 @@ fun AddAccountScreen(m: Model, firstRun: Boolean) {
     var imapHost by remember { mutableStateOf("") }
     var smtpHost by remember { mutableStateOf("") }
     var username by remember { mutableStateOf("") }
+    var imapPort by remember { mutableStateOf("993") }
+    var smtpPort by remember { mutableStateOf("587") }
+    var skipVerify by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
 
@@ -41,7 +44,12 @@ fun AddAccountScreen(m: Model, firstRun: Boolean) {
             val r = Api.post("/api/discover", JSONObject().put("email", email.trim()), timeoutMs = 30_000)
             found = r
             imapHost = r.optString("imapHost"); smtpHost = r.optString("smtpHost"); username = r.optString("username")
-        } catch (e: Exception) { error = e.message ?: "error" }
+            if (r.optInt("imapPort") > 0) imapPort = r.optInt("imapPort").toString()
+            if (r.optInt("smtpPort") > 0) smtpPort = r.optInt("smtpPort").toString()
+        } catch (e: Exception) {
+            // no settings found for this address: let the person type them
+            found = JSONObject().put("kind", "imap").put("provider", t("Enter your mail server settings"))
+        }
         busy = false
     }
 
@@ -67,8 +75,9 @@ fun AddAccountScreen(m: Model, firstRun: Boolean) {
             val f = found!!
             val kind = if (f.optString("kind") == "google") "imap" else f.optString("kind").ifEmpty { "imap" }
             val b = JSONObject().put("kind", kind).put("email", email.trim()).put("password", password).put("username", username)
-                .put("imapHost", imapHost).put("imapPort", f.optInt("imapPort", 993)).put("imapSecurity", f.optString("imapSecurity", "ssl"))
-                .put("smtpHost", smtpHost).put("smtpPort", f.optInt("smtpPort", 587)).put("smtpSecurity", f.optString("smtpSecurity", "starttls"))
+                .put("imapHost", imapHost).put("imapPort", imapPort.toIntOrNull() ?: 993).put("imapSecurity", if ((imapPort.toIntOrNull() ?: 993) == 143) "starttls" else "ssl")
+                .put("smtpHost", smtpHost).put("smtpPort", smtpPort.toIntOrNull() ?: 587).put("smtpSecurity", if ((smtpPort.toIntOrNull() ?: 587) == 465) "ssl" else "starttls")
+                .put("skipVerify", skipVerify)
                 .put("pop3Host", f.optString("pop3Host")).put("pop3Port", f.optInt("pop3Port")).put("pop3Security", f.optString("pop3Security"))
                 .put("jmapUrl", f.optString("jmapUrl"))
             Api.post("/api/accounts/password", b, timeoutMs = 60_000)
@@ -103,7 +112,12 @@ fun AddAccountScreen(m: Model, firstRun: Boolean) {
                         singleLine = true, visualTransformation = PasswordVisualTransformation(), enabled = !busy)
                     if (kind != "google" && kind != "jmap") {
                         OutlinedTextField(imapHost, { imapHost = it }, Modifier.fillMaxWidth(), label = { Text(t("Incoming server")) }, singleLine = true)
+                        OutlinedTextField(imapPort, { imapPort = it }, Modifier.fillMaxWidth(), label = { Text(t("Incoming port")) }, singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
                         OutlinedTextField(smtpHost, { smtpHost = it }, Modifier.fillMaxWidth(), label = { Text(t("Outgoing server")) }, singleLine = true)
+                        OutlinedTextField(smtpPort, { smtpPort = it }, Modifier.fillMaxWidth(), label = { Text(t("Outgoing port")) }, singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+                        Row(verticalAlignment = Alignment.CenterVertically) { Switch(skipVerify, { skipVerify = it }); Spacer(Modifier.width(8.dp)); Text(t("Trust this server's certificate")) }
                         OutlinedTextField(username, { username = it }, Modifier.fillMaxWidth(), label = { Text(t("User name (if not the address)")) }, singleLine = true)
                     }
                     Button({ addPassword() }, Modifier.fillMaxWidth(), enabled = password.isNotEmpty() && !busy) { Text(t("Add account")) }

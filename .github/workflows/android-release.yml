@@ -54,6 +54,8 @@ jobs:
           export PATH="$PATH:$(go env GOPATH)/bin"
           mkdir -p android/core
           LDF=$(HALYARD_VERSION="$VNAME" sh packaging/common/build-flags.sh)
+          # the C library under the pure Go SQLite makes legacy system calls that Android on x86_64 kills an app for: build against a patched copy of it
+          sh android/overlay/make-overlay.sh "$RUNNER_TEMP/ov" --apply
           gomobile bind -target=android/arm64,android/arm,android/amd64 -androidapi 28 -javapkg ai.embernet -ldflags "$LDF" -o android/core/halyardcore.aar github.com/patrickryan01/halyard/mobile
           printf '%s' "$KS_B64" | base64 -d > "$RUNNER_TEMP/upload.p12"
           export HALYARD_ANDROID_KEYSTORE="$RUNNER_TEMP/upload.p12" HALYARD_ANDROID_KEYSTORE_PASSWORD="$KS_PASS" HALYARD_ANDROID_KEY_ALIAS=halyard-upload
