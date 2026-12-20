@@ -559,3 +559,8 @@
 561|Ir a Archivos
 562|Sus archivos se quedan en Hearth, organizados por departamento y carpeta. Cree un token en Hearth (Ajustes, tokens de API) y péguelo aquí junto con la dirección de Hearth.
 563|Sin carpeta
+564|Hearth no responde. Se muestra lo que se guardó.
+565|Hearth no responde. Se enviará cuando vuelva.
+566|{n} esperando para enviarse
+567|Adjuntar desde Hearth
+568|Archivos PDF

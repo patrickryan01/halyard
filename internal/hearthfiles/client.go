@@ -57,6 +57,12 @@ type Who struct {
 	OrgID       string `json:"org_id"`
 }
 
+// ErrUnreachable is a Hearth that did not answer (no network, or the server was down). Work done while it is true is kept and sent later.
+var ErrUnreachable = errors.New("Hearth is not reachable")
+
+// IsUnreachable says whether an error is the kind that goes away by itself.
+func IsUnreachable(err error) bool { return errors.Is(err, ErrUnreachable) }
+
 // ErrNotFound is a missing file, or one the person may not open (Hearth answers both the same way).
 var ErrNotFound = errors.New("that file is not in Hearth, or you may not open it")
 
@@ -83,7 +89,7 @@ func (c *Client) do(ctx context.Context, method, path, ctype string, body io.Rea
 	}
 	res, err := c.HTTP.Do(req)
 	if err != nil {
-		return nil, fmt.Errorf("Hearth did not answer: %w", err)
+		return nil, fmt.Errorf("%w: %v", ErrUnreachable, err)
 	}
 	return res, nil
 }
@@ -96,6 +102,8 @@ func fail(res *http.Response) error {
 	}
 	_ = json.Unmarshal(b, &e)
 	switch {
+	case res.StatusCode == http.StatusBadGateway || res.StatusCode == http.StatusServiceUnavailable || res.StatusCode == http.StatusGatewayTimeout:
+		return ErrUnreachable
 	case res.StatusCode == http.StatusUnauthorized:
 		return errors.New("Hearth did not accept the token; make a new one in Hearth")
 	case res.StatusCode == http.StatusNotFound:

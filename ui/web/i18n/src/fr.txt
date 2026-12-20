@@ -559,3 +559,8 @@
 561|Aller à Fichiers
 562|Vos fichiers restent dans Hearth, classés par service et par dossier. Créez un jeton dans Hearth (Paramètres, jetons d'API), puis collez-le ici avec l'adresse de Hearth.
 563|Aucun dossier
+564|Hearth ne répond pas. Affichage de ce qui a été conservé.
+565|Hearth ne répond pas. L'envoi se fera à son retour.
+566|{n} en attente d'envoi
+567|Joindre depuis Hearth
+568|Fichiers PDF

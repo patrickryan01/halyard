@@ -20,6 +20,7 @@ import (
 
 	"github.com/patrickryan01/halyard/internal/discover"
 	"github.com/patrickryan01/halyard/internal/engine"
+	"github.com/patrickryan01/halyard/internal/hearthfiles"
 	"github.com/patrickryan01/halyard/internal/mailtypes"
 	mimeb "github.com/patrickryan01/halyard/internal/mime"
 	"github.com/patrickryan01/halyard/internal/oauth"
@@ -32,6 +33,8 @@ import (
 )
 
 type Server struct {
+	// Offline keeps what was opened from Hearth Files and what could not be sent yet (nil leaves both off).
+	Offline  *hearthfiles.Offline
 	Eng      *engine.Engine
 	Token    string // empty when served in process to the native window
 	Version  string

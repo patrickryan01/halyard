@@ -14,6 +14,7 @@ import (
 	"github.com/patrickryan01/halyard/internal/api"
 	"github.com/patrickryan01/halyard/internal/brand"
 	"github.com/patrickryan01/halyard/internal/engine"
+	"github.com/patrickryan01/halyard/internal/hearthfiles"
 	"github.com/patrickryan01/halyard/internal/mcpserver"
 	"github.com/patrickryan01/halyard/internal/secret"
 	"github.com/patrickryan01/halyard/internal/store"
@@ -68,6 +69,8 @@ func Start(dir, token string) (*App, error) {
 	}
 	srv := api.New(eng, brand.Version, ui.Handler())
 	srv.Token = token
+	srv.Offline = &hearthfiles.Offline{Dir: filepath.Join(dir, "hearth")}
+	srv.StartHearthSync(ctx)
 	a := &App{Dir: dir, Store: st, Engine: eng, API: srv, cancel: cancel}
 	a.MCPServer = mcpserver.New(eng, srv, brand.Slug, brand.Version)
 	// the MCP server is on by default; HALYARD_MCP_ADDR moves it

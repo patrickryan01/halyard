@@ -44,6 +44,7 @@
 "Ask for a read receipt": "Поискай потвърждение за прочитане",
 "Ask me each time": "Питай ме всеки път",
 "Attach": "Прикачване",
+"Attach from Hearth": "Прикачване от Hearth",
 "Author": "Автор",
 "Back": "Назад",
 "Back (u)": "Назад (u)",
@@ -181,6 +182,8 @@
 "Group messages into conversations": "Групирай съобщенията в разговори",
 "Has an attachment": "Има прикачен файл",
 "Hearth address": "Адрес на Hearth",
+"Hearth is not reachable. It will be sent when it is back.": "Hearth не отговаря. Ще бъде изпратено, когато се върне.",
+"Hearth is not reachable. Showing what was kept.": "Hearth не отговаря. Показва се запазеното.",
 "IMAP (keeps mail on the server)": "IMAP (държи пощата на сървъра)",
 "IMAP server": "IMAP сървър",
 "Identities and signatures": "Самоличности и подписи",
@@ -327,6 +330,7 @@
 "Or paste the text": "Или поставете текста",
 "Organization": "Организация",
 "Organizer: {x}": "Организатор: {x}",
+"PDF files": "PDF файлове",
 "POP3 (downloads mail)": "POP3 (изтегля пощата)",
 "POP3: leave mail on the server after downloading": "POP3: остави пощата на сървъра след изтегляне",
 "Password": "Парола",
@@ -559,5 +563,6 @@
 "{n} message(s) matched a filter.": "{n} съобщения съвпаднаха с филтър.",
 "{n} selected": "Избрани: {n}",
 "{n} unread messages": "{n} непрочетени съобщения",
+"{n} waiting to send": "{n} чакат за изпращане",
 "{x} account": "Профил {x}"
 }

@@ -44,6 +44,7 @@
 "Ask for a read receipt": "请求已读回执",
 "Ask me each time": "每次都询问",
 "Attach": "添加附件",
+"Attach from Hearth": "从 Hearth 附加",
 "Author": "作者",
 "Back": "返回",
 "Back (u)": "返回 (u)",
@@ -181,6 +182,8 @@
 "Group messages into conversations": "把邮件按会话分组",
 "Has an attachment": "有附件",
 "Hearth address": "Hearth 地址",
+"Hearth is not reachable. It will be sent when it is back.": "无法连接 Hearth。恢复连接后会发送。",
+"Hearth is not reachable. Showing what was kept.": "无法连接 Hearth。正在显示已保存的内容。",
 "IMAP (keeps mail on the server)": "IMAP（把邮件留在服务器上）",
 "IMAP server": "IMAP 服务器",
 "Identities and signatures": "身份和签名",
@@ -327,6 +330,7 @@
 "Or paste the text": "或粘贴文本",
 "Organization": "组织",
 "Organizer: {x}": "组织者：{x}",
+"PDF files": "PDF 文件",
 "POP3 (downloads mail)": "POP3（下载邮件）",
 "POP3: leave mail on the server after downloading": "POP3：下载后把邮件留在服务器上",
 "Password": "密码",
@@ -559,5 +563,6 @@
 "{n} message(s) matched a filter.": "{n} 封邮件符合某个过滤器。",
 "{n} selected": "已选 {n} 项",
 "{n} unread messages": "{n} 封未读邮件",
+"{n} waiting to send": "{n} 项等待发送",
 "{x} account": "{x} 账户"
 }

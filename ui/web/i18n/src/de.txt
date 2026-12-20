@@ -559,3 +559,8 @@
 561|Zu Dateien
 562|Ihre Dateien bleiben in Hearth, geordnet nach Abteilung und Ordner. Erstellen Sie in Hearth ein Token (Einstellungen, API-Tokens) und fügen Sie es hier mit der Hearth-Adresse ein.
 563|Kein Ordner
+564|Hearth ist nicht erreichbar. Angezeigt wird, was gespeichert wurde.
+565|Hearth ist nicht erreichbar. Es wird gesendet, sobald es wieder da ist.
+566|{n} warten auf das Senden
+567|Aus Hearth anhängen
+568|PDF-Dateien

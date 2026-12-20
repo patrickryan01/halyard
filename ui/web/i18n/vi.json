@@ -44,6 +44,7 @@
 "Ask for a read receipt": "Yêu cầu xác nhận đã đọc",
 "Ask me each time": "Hỏi tôi mỗi lần",
 "Attach": "Đính kèm",
+"Attach from Hearth": "Đính kèm từ Hearth",
 "Author": "Tác giả",
 "Back": "Quay lại",
 "Back (u)": "Quay lại (u)",
@@ -181,6 +182,8 @@
 "Group messages into conversations": "Nhóm các thư thành cuộc trò chuyện",
 "Has an attachment": "Có tệp đính kèm",
 "Hearth address": "Địa chỉ Hearth",
+"Hearth is not reachable. It will be sent when it is back.": "Không kết nối được Hearth. Sẽ gửi khi có lại kết nối.",
+"Hearth is not reachable. Showing what was kept.": "Không kết nối được Hearth. Đang hiển thị nội dung đã lưu.",
 "IMAP (keeps mail on the server)": "IMAP (giữ thư trên máy chủ)",
 "IMAP server": "Máy chủ IMAP",
 "Identities and signatures": "Danh tính và chữ ký",
@@ -327,6 +330,7 @@
 "Or paste the text": "Hoặc dán văn bản",
 "Organization": "Tổ chức",
 "Organizer: {x}": "Người tổ chức: {x}",
+"PDF files": "Tệp PDF",
 "POP3 (downloads mail)": "POP3 (tải thư về)",
 "POP3: leave mail on the server after downloading": "POP3: giữ thư trên máy chủ sau khi tải về",
 "Password": "Mật khẩu",
@@ -559,5 +563,6 @@
 "{n} message(s) matched a filter.": "{n} thư khớp với một bộ lọc.",
 "{n} selected": "Đã chọn {n}",
 "{n} unread messages": "{n} thư chưa đọc",
+"{n} waiting to send": "{n} đang chờ gửi",
 "{x} account": "Tài khoản {x}"
 }

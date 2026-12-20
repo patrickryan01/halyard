@@ -89,7 +89,7 @@ function addHearthSave(host, viewer, meta, name) {
       const r = await fetch('/api/hearth/save?id=' + encodeURIComponent(meta.hearthId) + '&name=' + encodeURIComponent(name), { method: 'POST', body: new Blob([data], { type: 'application/pdf' }), headers: TOKEN ? { 'X-Token': TOKEN } : {} });
       const j = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(j.error || 'could not save it');
-      toast(t('Saved to Hearth'), {});
+      toast(j.queued ? t('Hearth is not reachable. It will be sent when it is back.') : t('Saved to Hearth'), {});
     } catch (e) { toast(e.message, { err: true }); } finally { b.disabled = false; }
   };
 }

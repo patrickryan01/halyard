@@ -44,6 +44,7 @@
 "Ask for a read receipt": "Be om lesebekreftelse",
 "Ask me each time": "Spør meg hver gang",
 "Attach": "Legg ved",
+"Attach from Hearth": "Legg ved fra Hearth",
 "Author": "Forfatter",
 "Back": "Tilbake",
 "Back (u)": "Tilbake (u)",
@@ -181,6 +182,8 @@
 "Group messages into conversations": "Grupper meldinger i samtaler",
 "Has an attachment": "Har et vedlegg",
 "Hearth address": "Hearth-adresse",
+"Hearth is not reachable. It will be sent when it is back.": "Hearth svarer ikke. Det sendes når det er tilbake.",
+"Hearth is not reachable. Showing what was kept.": "Hearth svarer ikke. Viser det som er lagret.",
 "IMAP (keeps mail on the server)": "IMAP (lar e-posten ligge på serveren)",
 "IMAP server": "IMAP-server",
 "Identities and signatures": "Identiteter og signaturer",
@@ -327,6 +330,7 @@
 "Or paste the text": "Eller lim inn teksten",
 "Organization": "Organisasjon",
 "Organizer: {x}": "Arrangør: {x}",
+"PDF files": "PDF-filer",
 "POP3 (downloads mail)": "POP3 (laster ned e-posten)",
 "POP3: leave mail on the server after downloading": "POP3: la e-posten ligge på serveren etter nedlasting",
 "Password": "Passord",
@@ -559,5 +563,6 @@
 "{n} message(s) matched a filter.": "{n} melding(er) passet til et filter.",
 "{n} selected": "{n} valgt",
 "{n} unread messages": "{n} uleste meldinger",
+"{n} waiting to send": "{n} venter på å bli sendt",
 "{x} account": "{x}-konto"
 }

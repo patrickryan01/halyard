@@ -44,6 +44,7 @@
 "Ask for a read receipt": "पढ़ने की पावती माँगें",
 "Ask me each time": "हर बार पूछें",
 "Attach": "संलग्न करें",
+"Attach from Hearth": "Hearth से संलग्न करें",
 "Author": "लेखक",
 "Back": "वापस",
 "Back (u)": "वापस (u)",
@@ -181,6 +182,8 @@
 "Group messages into conversations": "संदेशों को बातचीत में समूहित करें",
 "Has an attachment": "संलग्न फ़ाइल है",
 "Hearth address": "Hearth का पता",
+"Hearth is not reachable. It will be sent when it is back.": "Hearth से संपर्क नहीं हो पा रहा। वापस आने पर इसे भेज दिया जाएगा।",
+"Hearth is not reachable. Showing what was kept.": "Hearth से संपर्क नहीं हो पा रहा। सहेजी हुई सामग्री दिखाई जा रही है।",
 "IMAP (keeps mail on the server)": "IMAP (मेल सर्वर पर रखता है)",
 "IMAP server": "IMAP सर्वर",
 "Identities and signatures": "पहचान और हस्ताक्षर",
@@ -327,6 +330,7 @@
 "Or paste the text": "या टेक्स्ट चिपकाएँ",
 "Organization": "संगठन",
 "Organizer: {x}": "आयोजक: {x}",
+"PDF files": "PDF फ़ाइलें",
 "POP3 (downloads mail)": "POP3 (मेल डाउनलोड करता है)",
 "POP3: leave mail on the server after downloading": "POP3: डाउनलोड के बाद मेल सर्वर पर रहने दें",
 "Password": "पासवर्ड",
@@ -559,5 +563,6 @@
 "{n} message(s) matched a filter.": "{n} संदेश एक फ़िल्टर से मेल खाए।",
 "{n} selected": "{n} चुने गए",
 "{n} unread messages": "{n} अपठित संदेश",
+"{n} waiting to send": "{n} भेजे जाने की प्रतीक्षा में",
 "{x} account": "{x} खाता"
 }

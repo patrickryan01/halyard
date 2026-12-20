@@ -44,6 +44,7 @@
 "Ask for a read receipt": "開封確認を求める",
 "Ask me each time": "毎回確認する",
 "Attach": "添付",
+"Attach from Hearth": "Hearthから添付",
 "Author": "作成者",
 "Back": "戻る",
 "Back (u)": "戻る (u)",
@@ -181,6 +182,8 @@
 "Group messages into conversations": "メッセージを会話にまとめる",
 "Has an attachment": "添付ファイルあり",
 "Hearth address": "Hearthのアドレス",
+"Hearth is not reachable. It will be sent when it is back.": "Hearthに接続できません。接続が戻ったら送信します。",
+"Hearth is not reachable. Showing what was kept.": "Hearthに接続できません。保存済みの内容を表示しています。",
 "IMAP (keeps mail on the server)": "IMAP (メールをサーバーに残す)",
 "IMAP server": "IMAP サーバー",
 "Identities and signatures": "ID と署名",
@@ -327,6 +330,7 @@
 "Or paste the text": "またはテキストを貼り付け",
 "Organization": "組織",
 "Organizer: {x}": "主催者: {x}",
+"PDF files": "PDFファイル",
 "POP3 (downloads mail)": "POP3 (メールをダウンロード)",
 "POP3: leave mail on the server after downloading": "POP3: ダウンロード後もメールをサーバーに残す",
 "Password": "パスワード",
@@ -559,5 +563,6 @@
 "{n} message(s) matched a filter.": "{n} 件のメッセージがフィルターに一致しました。",
 "{n} selected": "{n} 件選択中",
 "{n} unread messages": "未読メッセージ {n} 件",
+"{n} waiting to send": "{n}件が送信待ち",
 "{x} account": "{x} アカウント"
 }
