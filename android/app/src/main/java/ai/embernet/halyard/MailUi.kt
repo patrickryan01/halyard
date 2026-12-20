@@ -147,18 +147,18 @@ fun ThreadList(m: Model, onMenu: () -> Unit) {
 @Composable
 fun ThreadView(m: Model, showBack: Boolean) {
     val th = m.openThread ?: return
-    BackHandler(showBack) { m.openThread = null }
+    BackHandler(showBack) { m.closeThread() }
     Scaffold(topBar = {
         TopAppBar(
             title = { Text(th.subject.ifEmpty { t("(no subject)") }, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-            navigationIcon = { if (showBack) IconButton({ m.openThread = null }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, t("Back")) } },
+            navigationIcon = { if (showBack) IconButton({ m.closeThread() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, t("Back")) } },
             actions = {
                 IconButton({ m.act("archive", listOf(th.id)) }) { Icon(Icons.Filled.Archive, t("Archive")) }
                 IconButton({ m.act("trash", listOf(th.id)) }) { Icon(Icons.Filled.Delete, t("Delete")) }
                 IconButton({ m.act(if (th.starred) "unstar" else "star", listOf(th.id)); m.openThread = th.copy(starred = !th.starred) }) {
                     Icon(if (th.starred) Icons.Filled.Star else Icons.Filled.StarBorder, t("Star"))
                 }
-                IconButton({ m.act("unread", listOf(th.id)); m.openThread = null }) { Icon(Icons.Filled.MarkEmailUnread, t("Unread")) }
+                IconButton({ m.act("unread", listOf(th.id)); m.closeThread() }) { Icon(Icons.Filled.MarkEmailUnread, t("Unread")) }
             },
         )
     }) { pad ->

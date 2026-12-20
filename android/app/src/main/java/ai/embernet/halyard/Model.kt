@@ -145,6 +145,9 @@ class Model : ViewModel() {
         else -> "role:$folderRole"
     }
 
+    /** Closing a conversation brings the list up to date: mail may have arrived while it was open. */
+    fun closeThread() { openThread = null; reload() }
+
     fun pickRole(role: String) { folderRole = role; folderId = ""; openThread = null; reload() }
     fun pickFolder(f: Folder) { folderId = f.id; folderRole = f.role; accountFilter = f.accountId; openThread = null; reload() }
     fun pickAccount(id: String) { accountFilter = id; folderId = ""; openThread = null; reload() }
