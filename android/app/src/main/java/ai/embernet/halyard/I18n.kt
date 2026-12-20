@@ -19,6 +19,11 @@ object I18n {
             val j = JSONObject(ctx.assets.open("i18n/$code.json").bufferedReader().use { it.readText() })
             j.keys().asSequence().associateWith { j.getString(it) }
         } catch (_: Exception) { emptyMap() }
+        // the words only the phone app uses
+        try {
+            val all = JSONObject(ctx.assets.open("i18n-mobile.json").bufferedReader().use { it.readText() })
+            all.optJSONObject(code)?.let { j -> map = map + j.keys().asSequence().associateWith { j.getString(it) } }
+        } catch (_: Exception) {}
     }
 
     fun t(s: String): String = map[s]?.takeIf { it.isNotEmpty() } ?: s
