@@ -8,6 +8,7 @@ import (
 	"crypto/subtle"
 	"encoding/json"
 	"fmt"
+	"github.com/patrickryan01/halyard/internal/hearthproxy"
 	"io"
 	"mime"
 	"net"
@@ -44,6 +45,7 @@ type Server struct {
 	MCPURL, MCPToken string
 
 	mu      sync.Mutex
+	door    *hearthproxy.Door
 	pending map[string]*pendingAuth
 	events  []engine.Event
 	evSeq   int
