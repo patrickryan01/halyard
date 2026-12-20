@@ -68,6 +68,9 @@ H.composer = function (root, c, ctl) {
   };
   const tbtn = document.createElement('button'); tbtn.className = 'btn'; tbtn.textContent = 'Templates'; tbtn.setAttribute('data-tpl', '');
   $('[data-attach]', root).after(tbtn);
+  const hbtn = document.createElement('button'); hbtn.className = 'btn'; hbtn.textContent = 'Attach from Hearth'; hbtn.setAttribute('data-hattach', '');
+  $('[data-attach]', root).after(hbtn);
+  hbtn.onclick = () => H.attachFromHearth(ctl.addFiles);
   tbtn.onclick = async ev => {
     const list = await H.loadTemplates();
     if (!list.length) { toast('No templates yet. Make some under Templates.'); return; }

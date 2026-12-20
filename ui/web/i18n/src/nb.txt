@@ -559,3 +559,8 @@
 561|Gå til Filer
 562|Filene dine blir i Hearth, ordnet etter avdeling og mappe. Lag et token i Hearth (Innstillinger, API-tokens), og lim det inn her sammen med Hearth-adressen.
 563|Ingen mappe
+564|Hearth svarer ikke. Viser det som er lagret.
+565|Hearth svarer ikke. Det sendes når det er tilbake.
+566|{n} venter på å bli sendt
+567|Legg ved fra Hearth
+568|PDF-filer

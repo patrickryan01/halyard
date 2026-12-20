@@ -559,3 +559,8 @@
 561|Vai a File
 562|I tuoi file restano in Hearth, organizzati per reparto e cartella. Crea un token in Hearth (Impostazioni, token API), poi incollalo qui insieme all'indirizzo di Hearth.
 563|Nessuna cartella
+564|Hearth non risponde. Vengono mostrati i dati conservati.
+565|Hearth non risponde. Verrà inviato al suo ritorno.
+566|{n} in attesa di invio
+567|Allega da Hearth
+568|File PDF

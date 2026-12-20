@@ -44,6 +44,7 @@
 "Ask for a read receipt": "Αίτημα επιβεβαίωσης ανάγνωσης",
 "Ask me each time": "Ερώτηση κάθε φορά",
 "Attach": "Επισύναψη",
+"Attach from Hearth": "Επισύναψη από το Hearth",
 "Author": "Συντάκτης",
 "Back": "Πίσω",
 "Back (u)": "Πίσω (u)",
@@ -181,6 +182,8 @@
 "Group messages into conversations": "Ομαδοποίηση των μηνυμάτων σε συζητήσεις",
 "Has an attachment": "Έχει συνημμένο",
 "Hearth address": "Διεύθυνση Hearth",
+"Hearth is not reachable. It will be sent when it is back.": "Το Hearth δεν αποκρίνεται. Θα σταλεί μόλις επανέλθει.",
+"Hearth is not reachable. Showing what was kept.": "Το Hearth δεν αποκρίνεται. Εμφανίζονται όσα έχουν αποθηκευτεί.",
 "IMAP (keeps mail on the server)": "IMAP (αφήνει τα μηνύματα στον διακομιστή)",
 "IMAP server": "Διακομιστής IMAP",
 "Identities and signatures": "Ταυτότητες και υπογραφές",
@@ -327,6 +330,7 @@
 "Or paste the text": "Ή επικολλήστε το κείμενο",
 "Organization": "Οργανισμός",
 "Organizer: {x}": "Διοργανωτής: {x}",
+"PDF files": "Αρχεία PDF",
 "POP3 (downloads mail)": "POP3 (κατεβάζει τα μηνύματα)",
 "POP3: leave mail on the server after downloading": "POP3: τα μηνύματα να μένουν στον διακομιστή μετά τη λήψη",
 "Password": "Κωδικός πρόσβασης",
@@ -559,5 +563,6 @@
 "{n} message(s) matched a filter.": "{n} μηνύματα ταίριαξαν με φίλτρο.",
 "{n} selected": "Επιλέχθηκαν {n}",
 "{n} unread messages": "{n} μη αναγνωσμένα μηνύματα",
+"{n} waiting to send": "{n} περιμένουν αποστολή",
 "{x} account": "Λογαριασμός {x}"
 }

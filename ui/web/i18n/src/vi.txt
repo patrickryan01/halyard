@@ -559,3 +559,8 @@
 561|Đến Tệp
 562|Tệp của bạn vẫn nằm trong Hearth, được sắp xếp theo phòng ban và thư mục. Hãy tạo mã thông báo trong Hearth (Cài đặt, mã thông báo API) rồi dán vào đây cùng địa chỉ Hearth.
 563|Không có thư mục
+564|Không kết nối được Hearth. Đang hiển thị nội dung đã lưu.
+565|Không kết nối được Hearth. Sẽ gửi khi có lại kết nối.
+566|{n} đang chờ gửi
+567|Đính kèm từ Hearth
+568|Tệp PDF

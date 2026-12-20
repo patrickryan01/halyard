@@ -44,6 +44,7 @@
 "Ask for a read receipt": "수신 확인 요청",
 "Ask me each time": "매번 묻기",
 "Attach": "첨부",
+"Attach from Hearth": "Hearth에서 첨부",
 "Author": "작성자",
 "Back": "뒤로",
 "Back (u)": "뒤로 (u)",
@@ -181,6 +182,8 @@
 "Group messages into conversations": "메시지를 대화로 묶기",
 "Has an attachment": "첨부 파일 있음",
 "Hearth address": "Hearth 주소",
+"Hearth is not reachable. It will be sent when it is back.": "Hearth에 연결할 수 없습니다. 연결되면 전송됩니다.",
+"Hearth is not reachable. Showing what was kept.": "Hearth에 연결할 수 없습니다. 저장해 둔 내용을 표시합니다.",
 "IMAP (keeps mail on the server)": "IMAP (메일을 서버에 둠)",
 "IMAP server": "IMAP 서버",
 "Identities and signatures": "ID와 서명",
@@ -327,6 +330,7 @@
 "Or paste the text": "또는 텍스트 붙여 넣기",
 "Organization": "조직",
 "Organizer: {x}": "주최자: {x}",
+"PDF files": "PDF 파일",
 "POP3 (downloads mail)": "POP3 (메일을 다운로드)",
 "POP3: leave mail on the server after downloading": "POP3: 다운로드한 후에도 메일을 서버에 남기기",
 "Password": "비밀번호",
@@ -559,5 +563,6 @@
 "{n} message(s) matched a filter.": "메시지 {n}개가 필터와 일치했습니다.",
 "{n} selected": "{n}개 선택됨",
 "{n} unread messages": "읽지 않은 메시지 {n}개",
+"{n} waiting to send": "{n}개 전송 대기 중",
 "{x} account": "{x} 계정"
 }

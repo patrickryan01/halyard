@@ -50,7 +50,7 @@ H.tools.add({
       const st = await api('hearth/status');
       connected = !!st.connected; hearthUrl = st.url || '';
       if (!connected) return connectForm(st.error || '');
-      who.textContent = t('Signed in to Hearth as {x}', { x: st.name }); $('.fdisc', root).hidden = false;
+      who.textContent = t('Signed in to Hearth as {x}', { x: st.name }) + (st.offline ? ' ' + t('Hearth is not reachable. Showing what was kept.') : '') + (st.queued ? ' ' + t('{n} waiting to send', { n: st.queued }) : ''); $('.fdisc', root).hidden = false;
       try { spaces = await api('hearth/tree'); } catch (e) { spaces = []; }
       drawTree(); await loadFiles();
     }
@@ -69,7 +69,7 @@ H.tools.add({
         const r = await fetch('/api/hearth/upload?space=' + encodeURIComponent(cur) + '&name=' + encodeURIComponent(file.name), { method: 'POST', body: file, headers: TOKEN ? { 'X-Token': TOKEN } : {} });
         const j = await r.json().catch(() => ({}));
         if (!r.ok) throw new Error(j.error || 'could not upload it');
-        toast(t('Uploaded {x}', { x: file.name }), {});
+        toast(j.queued ? t('Hearth is not reachable. It will be sent when it is back.') : t('Uploaded {x}', { x: file.name }), {});
       } catch (e) { toast(e.message, { err: true }); }
     }
     function chooseFolder(title, done) {
@@ -113,7 +113,32 @@ document.addEventListener('click', async e => {
   const el = dialog('<h2>Save to Hearth</h2><select id="hsel" style="width:100%">' + opts + '</select><div class="btns"><button class="btn" data-close>Cancel</button><button class="btn primary" id="hok">Save to Hearth</button></div>');
   $('#hok', el).onclick = async () => {
     const space = $('#hsel', el).value; el.remove();
-    try { await api('hearth/save-attachment', { account: b.dataset.account, msg: b.dataset.msg, att: b.dataset.attid, name: b.dataset.name, space }); toast(t('Saved to Hearth'), {}); }
+    try { const r = await api('hearth/save-attachment', { account: b.dataset.account, msg: b.dataset.msg, att: b.dataset.attid, name: b.dataset.name, space }); toast(r.queued ? t('Hearth is not reachable. It will be sent when it is back.') : t('Saved to Hearth'), {}); }
     catch (x) { toast(x.message, { err: true }); }
   };
 });
+
+// The composer's Attach from Hearth: pick a PDF from Hearth Files and it is attached to the message like a file from the computer.
+H.attachFromHearth = async function (addFiles) {
+  let st, spaces, files = [];
+  try { st = await api('hearth/status'); } catch (e) { toast(e.message, { err: true }); return; }
+  if (!st.connected) { toast(t('Connect Hearth first'), { err: true }); return; }
+  try { spaces = await api('hearth/tree'); } catch (e) { toast(e.message, { err: true }); return; }
+  const el = dialog('<h2>Attach from Hearth</h2><select id="asel" style="width:100%"><option value="">All files</option>' + spaces.map(s => '<option value="' + esc(s.id) + '" data-no-i18n>' + esc(s.path || s.name) + '</option>').join('') + '</select><div class="alist" role="listbox" aria-label="PDF files" style="margin:10px 0;max-height:300px;overflow:auto"></div><div class="btns"><button class="btn" data-close>Cancel</button></div>');
+  const list = $('.alist', el);
+  const draw = () => { list.innerHTML = files.length ? files.map(f => '<button class="fnode" data-aid="' + esc(f.id) + '" role="option" style="width:100%"><span data-no-i18n>' + esc(f.title || 'Untitled') + '</span><i data-no-i18n>' + esc(f.author) + '</i></button>').join('') : '<p class="hint">No files here</p>'; };
+  const load = async () => { try { files = await api('hearth/files?kind=pdf&space=' + encodeURIComponent($('#asel', el).value)); } catch (e) { files = []; toast(e.message, { err: true }); } draw(); };
+  $('#asel', el).onchange = load;
+  list.onclick = async e => {
+    const b = e.target.closest('[data-aid]'); if (!b) return;
+    const f = files.find(x => x.id === b.dataset.aid);
+    try {
+      const r = await fetch('/api/hearth/file?id=' + encodeURIComponent(f.id), { headers: TOKEN ? { 'X-Token': TOKEN } : {} });
+      if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'could not attach it');
+      const blob = await r.blob();
+      addFiles([new File([blob], (f.title || 'file').replace(/\.pdf$/i, '') + '.pdf', { type: 'application/pdf' })]);
+      el.remove();
+    } catch (x) { toast(x.message, { err: true }); }
+  };
+  load();
+};

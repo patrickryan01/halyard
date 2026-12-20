@@ -44,6 +44,7 @@
 "Ask for a read receipt": "اطلب إشعار قراءة",
 "Ask me each time": "اسألني في كل مرة",
 "Attach": "إرفاق",
+"Attach from Hearth": "إرفاق من Hearth",
 "Author": "المؤلف",
 "Back": "رجوع",
 "Back (u)": "رجوع (u)",
@@ -181,6 +182,8 @@
 "Group messages into conversations": "تجميع الرسائل في محادثات",
 "Has an attachment": "يحتوي مرفقًا",
 "Hearth address": "عنوان Hearth",
+"Hearth is not reachable. It will be sent when it is back.": "تعذر الوصول إلى Hearth. سيتم الإرسال عند عودته.",
+"Hearth is not reachable. Showing what was kept.": "تعذر الوصول إلى Hearth. يتم عرض ما تم حفظه.",
 "IMAP (keeps mail on the server)": "IMAP (يُبقي البريد على الخادم)",
 "IMAP server": "خادم IMAP",
 "Identities and signatures": "الهويات والتوقيعات",
@@ -327,6 +330,7 @@
 "Or paste the text": "أو الصق النص",
 "Organization": "المؤسسة",
 "Organizer: {x}": "المنظِّم: {x}",
+"PDF files": "ملفات PDF",
 "POP3 (downloads mail)": "POP3 (ينزّل البريد)",
 "POP3: leave mail on the server after downloading": "POP3: إبقاء البريد على الخادم بعد التنزيل",
 "Password": "كلمة المرور",
@@ -559,5 +563,6 @@
 "{n} message(s) matched a filter.": "{n} رسالة طابقت عامل تصفية.",
 "{n} selected": "تم تحديد {n}",
 "{n} unread messages": "{n} رسالة غير مقروءة",
+"{n} waiting to send": "{n} بانتظار الإرسال",
 "{x} account": "حساب {x}"
 }

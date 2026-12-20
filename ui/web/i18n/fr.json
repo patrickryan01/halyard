@@ -44,6 +44,7 @@
 "Ask for a read receipt": "Demander un accusé de lecture",
 "Ask me each time": "Me demander à chaque fois",
 "Attach": "Joindre",
+"Attach from Hearth": "Joindre depuis Hearth",
 "Author": "Auteur",
 "Back": "Retour",
 "Back (u)": "Retour (u)",
@@ -181,6 +182,8 @@
 "Group messages into conversations": "Regrouper les messages en conversations",
 "Has an attachment": "A une pièce jointe",
 "Hearth address": "Adresse de Hearth",
+"Hearth is not reachable. It will be sent when it is back.": "Hearth ne répond pas. L'envoi se fera à son retour.",
+"Hearth is not reachable. Showing what was kept.": "Hearth ne répond pas. Affichage de ce qui a été conservé.",
 "IMAP (keeps mail on the server)": "IMAP (garde le courrier sur le serveur)",
 "IMAP server": "Serveur IMAP",
 "Identities and signatures": "Identités et signatures",
@@ -327,6 +330,7 @@
 "Or paste the text": "Ou collez le texte",
 "Organization": "Organisation",
 "Organizer: {x}": "Organisateur : {x}",
+"PDF files": "Fichiers PDF",
 "POP3 (downloads mail)": "POP3 (télécharge le courrier)",
 "POP3: leave mail on the server after downloading": "POP3 : laisser le courrier sur le serveur après le téléchargement",
 "Password": "Mot de passe",
@@ -559,5 +563,6 @@
 "{n} message(s) matched a filter.": "{n} message(s) correspondent à un filtre.",
 "{n} selected": "{n} sélectionnés",
 "{n} unread messages": "{n} messages non lus",
+"{n} waiting to send": "{n} en attente d'envoi",
 "{x} account": "Compte {x}"
 }

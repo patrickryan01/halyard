@@ -2,13 +2,66 @@ package api
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"io"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/patrickryan01/halyard/internal/hearthfiles"
 )
+
+// hearthCall wraps the work that talks to Hearth: it first sends anything that was waiting, so the window sees the queue shrink as
+// soon as Hearth is back.
+func (s *Server) hearthDrain(ctx context.Context) {
+	if s.Offline == nil || len(s.Offline.Pending()) == 0 {
+		return
+	}
+	if c, err := s.hearth(); err == nil {
+		s.Offline.Drain(ctx, c)
+	}
+}
+
+// StartHearthSync sends queued uploads and saves every half minute until ctx ends.
+func (s *Server) StartHearthSync(ctx context.Context) {
+	go func() {
+		t := time.NewTicker(30 * time.Second)
+		defer t.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-t.C:
+				c2, cancel := context.WithTimeout(ctx, 5*time.Minute)
+				s.hearthDrain(c2)
+				cancel()
+			}
+		}
+	}()
+}
+
+// listAnswer answers a list from Hearth and keeps it; when Hearth cannot be reached it answers the last one kept and says so.
+func (s *Server) listAnswer(w http.ResponseWriter, key string, v any, err error) {
+	if err == nil {
+		b, _ := json.Marshal(v)
+		if s.Offline != nil {
+			s.Offline.KeepList(key, b)
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write(b)
+		return
+	}
+	if hearthfiles.IsUnreachable(err) && s.Offline != nil {
+		if b, ok := s.Offline.KeptList(key); ok {
+			w.Header().Set("Content-Type", "application/json")
+			w.Header().Set("X-Offline", "1")
+			_, _ = w.Write(b)
+			return
+		}
+	}
+	fail(w, 400, err)
+}
 
 const hearthURLKey, hearthTokenKey = "hearth_url", "hearth:token"
 
@@ -32,12 +85,19 @@ func (s *Server) hearthRoutes(h func(string, func(http.ResponseWriter, *http.Req
 			writeJSON(w, map[string]any{"connected": false})
 			return
 		}
+		s.hearthDrain(r.Context())
 		who, err := c.Whoami(r.Context())
+		if hearthfiles.IsUnreachable(err) {
+			// signed in, but Hearth cannot be reached: the window keeps working from what it kept
+			writeJSON(w, map[string]any{"connected": true, "offline": true, "url": c.Base, "name": s.Eng.St.Setting("hearth_name", ""), "queued": s.queued()})
+			return
+		}
 		if err != nil {
 			writeJSON(w, map[string]any{"connected": false, "url": c.Base, "error": err.Error()})
 			return
 		}
-		writeJSON(w, map[string]any{"connected": true, "url": c.Base, "name": who.Name})
+		_ = s.Eng.St.SetSetting("hearth_name", who.Name)
+		writeJSON(w, map[string]any{"connected": true, "url": c.Base, "name": who.Name, "queued": s.queued()})
 	})
 	h("POST /api/hearth/connect", call(s, func(ctx context.Context, in struct {
 		URL   string `json:"url"`
@@ -63,36 +123,53 @@ func (s *Server) hearthRoutes(h func(string, func(http.ResponseWriter, *http.Req
 		s.Eng.Sec.Delete(hearthTokenKey)
 		return nil, s.Eng.St.SetSetting(hearthURLKey, "")
 	}))
-	h("GET /api/hearth/tree", view(s, func(ctx context.Context, q func(string) string) (any, error) {
+	h("GET /api/hearth/tree", func(w http.ResponseWriter, r *http.Request) {
 		c, err := s.hearth()
 		if err != nil {
-			return nil, err
+			fail(w, 400, err)
+			return
 		}
-		sp, err := c.Spaces(ctx)
+		sp, err := c.Spaces(r.Context())
 		if sp == nil {
 			sp = []hearthfiles.Space{}
 		}
-		return sp, err
-	}))
-	h("GET /api/hearth/files", view(s, func(ctx context.Context, q func(string) string) (any, error) {
+		s.listAnswer(w, "tree", sp, err)
+	})
+	h("GET /api/hearth/files", func(w http.ResponseWriter, r *http.Request) {
 		c, err := s.hearth()
 		if err != nil {
-			return nil, err
+			fail(w, 400, err)
+			return
 		}
-		fs, err := c.List(ctx, q("space"), q("kind"))
+		q := r.URL.Query()
+		fs, err := c.List(r.Context(), q.Get("space"), q.Get("kind"))
 		if fs == nil {
 			fs = []hearthfiles.File{}
 		}
-		return fs, err
-	}))
+		s.listAnswer(w, "files-"+q.Get("space")+"-"+q.Get("kind"), fs, err)
+	})
 	h("GET /api/hearth/file", func(w http.ResponseWriter, r *http.Request) {
 		c, err := s.hearth()
 		if err != nil {
 			fail(w, 400, err)
 			return
 		}
-		b, err := c.Download(r.Context(), r.URL.Query().Get("id"))
-		if err != nil {
+		id := r.URL.Query().Get("id")
+		b, err := c.Download(r.Context(), id)
+		switch {
+		case err == nil:
+			if s.Offline != nil {
+				s.Offline.KeepFile(id, b)
+			}
+		case hearthfiles.IsUnreachable(err) && s.Offline != nil:
+			kept, ok := s.Offline.KeptFile(id)
+			if !ok {
+				fail(w, 502, errors.New("Hearth is not reachable and this file has not been opened here before"))
+				return
+			}
+			b = kept
+			w.Header().Set("X-Offline", "1")
+		default:
 			fail(w, 502, err)
 			return
 		}
@@ -102,12 +179,41 @@ func (s *Server) hearthRoutes(h func(string, func(http.ResponseWriter, *http.Req
 		}
 		file(w, name, "application/pdf", b)
 	})
-	h("POST /api/hearth/upload", func(w http.ResponseWriter, r *http.Request) {
+	// send is how an upload or a save goes: straight to Hearth, or, when Hearth cannot be reached, into the queue to go when it is back.
+	send := func(w http.ResponseWriter, ctx context.Context, it hearthfiles.Item, data []byte) {
 		c, err := s.hearth()
 		if err != nil {
 			fail(w, 400, err)
 			return
 		}
+		switch it.Op {
+		case "upload":
+			var f hearthfiles.File
+			if f, err = c.Upload(ctx, it.Space, it.Title, it.Name, data); err == nil {
+				writeJSON(w, f)
+				return
+			}
+		case "save":
+			if err = c.Save(ctx, it.FileID, it.Name, data); err == nil {
+				if s.Offline != nil {
+					s.Offline.KeepFile(it.FileID, data)
+				}
+				writeJSON(w, map[string]bool{"ok": true})
+				return
+			}
+		}
+		if hearthfiles.IsUnreachable(err) && s.Offline != nil {
+			if _, qerr := s.Offline.Enqueue(it, data); qerr == nil {
+				if it.Op == "save" {
+					s.Offline.KeepFile(it.FileID, data)
+				}
+				writeJSON(w, map[string]any{"queued": true, "waiting": s.queued()})
+				return
+			}
+		}
+		fail(w, 502, err)
+	}
+	h("POST /api/hearth/upload", func(w http.ResponseWriter, r *http.Request) {
 		q := r.URL.Query()
 		b, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 256<<20))
 		if err != nil {
@@ -118,53 +224,58 @@ func (s *Server) hearthRoutes(h func(string, func(http.ResponseWriter, *http.Req
 		if name == "" {
 			name = "file.pdf"
 		}
-		f, err := c.Upload(r.Context(), q.Get("space"), q.Get("title"), name, b)
-		if err != nil {
-			fail(w, 502, err)
-			return
-		}
-		writeJSON(w, f)
+		s.hearthDrain(r.Context())
+		send(w, r.Context(), hearthfiles.Item{Op: "upload", Space: q.Get("space"), Title: q.Get("title"), Name: name}, b)
 	})
 	h("POST /api/hearth/save", func(w http.ResponseWriter, r *http.Request) {
-		c, err := s.hearth()
-		if err != nil {
-			fail(w, 400, err)
-			return
-		}
+		q := r.URL.Query()
 		b, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 256<<20))
 		if err != nil {
 			fail(w, 400, err)
 			return
 		}
-		if err := c.Save(r.Context(), r.URL.Query().Get("id"), r.URL.Query().Get("name"), b); err != nil {
+		s.hearthDrain(r.Context())
+		send(w, r.Context(), hearthfiles.Item{Op: "save", FileID: q.Get("id"), Name: q.Get("name")}, b)
+	})
+	h("POST /api/hearth/save-attachment", func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			Account string `json:"account"`
+			Msg     string `json:"msg"`
+			Att     string `json:"att"`
+			Name    string `json:"name"`
+			Space   string `json:"space"`
+		}
+		if err := decodeBody(r, &in); err != nil {
+			fail(w, 400, err)
+			return
+		}
+		b, ct, err := s.Eng.Attachment(r.Context(), in.Account, in.Msg, in.Att)
+		if err != nil {
 			fail(w, 502, err)
 			return
 		}
-		writeJSON(w, map[string]bool{"ok": true})
-	})
-	h("POST /api/hearth/save-attachment", call(s, func(ctx context.Context, in struct {
-		Account string `json:"account"`
-		Msg     string `json:"msg"`
-		Att     string `json:"att"`
-		Name    string `json:"name"`
-		Space   string `json:"space"`
-	}) (any, error) {
-		c, err := s.hearth()
-		if err != nil {
-			return nil, err
-		}
-		b, ct, err := s.Eng.Attachment(ctx, in.Account, in.Msg, in.Att)
-		if err != nil {
-			return nil, err
-		}
 		if !strings.HasPrefix(string(b), "%PDF-") && ct != "application/pdf" {
-			return nil, errors.New("Hearth Files keeps PDFs from mail for now; save other files to your computer")
+			fail(w, 400, errors.New("Hearth Files keeps PDFs from mail for now; save other files to your computer"))
+			return
 		}
 		name := in.Name
 		if name == "" {
 			name = "attachment.pdf"
 		}
-		return c.Upload(ctx, in.Space, "", name, b)
+		send(w, r.Context(), hearthfiles.Item{Op: "upload", Space: in.Space, Name: name}, b)
+	})
+	h("GET /api/hearth/queue", func(w http.ResponseWriter, r *http.Request) {
+		if s.Offline == nil {
+			writeJSON(w, []hearthfiles.Item{})
+			return
+		}
+		writeJSON(w, s.Offline.Pending())
+	})
+	h("POST /api/hearth/queue/discard", call(s, func(ctx context.Context, in idIn) (any, error) {
+		if s.Offline != nil {
+			s.Offline.Discard(in.ID)
+		}
+		return nil, nil
 	}))
 	h("POST /api/hearth/move", call(s, func(ctx context.Context, in struct {
 		ID    string `json:"id"`
@@ -193,4 +304,11 @@ func (s *Server) hearthRoutes(h func(string, func(http.ResponseWriter, *http.Req
 		}
 		return nil, c.Archive(ctx, in.ID)
 	}))
+}
+
+func (s *Server) queued() int {
+	if s.Offline == nil {
+		return 0
+	}
+	return len(s.Offline.Pending())
 }
