@@ -11,6 +11,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -30,7 +31,7 @@ fun SettingsScreen(m: Model) {
     fun set(k: String, v: String) = scope.launch {
         try { Api.post("/api/settings", JSONObject().put(k, v)); m.refreshState() } catch (e: Exception) { m.say(e.message ?: "error") }
     }
-    Scaffold(topBar = { TopAppBar(title = { Text(t("Settings")) }) }) { pad ->
+    Scaffold(topBar = { TopAppBar(title = { Text(t("Settings")) }, navigationIcon = { IconButton({ m.sub = Sub.None }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, t("Back")) } }) }) { pad ->
         Column(Modifier.padding(pad).fillMaxSize().verticalScroll(rememberScrollState())) {
             Text(t("Accounts"), Modifier.padding(16.dp, 12.dp), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
             m.accounts.forEach { a ->

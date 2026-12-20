@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -63,7 +64,7 @@ class ScanAction(val label: String, val run: (name: String, pdf: ByteArray) -> U
 /** Camera, edge detection, flattening and clean up, many pages, then one PDF handed to the app. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ScanPages(actions: List<ScanAction>, onMessage: (String) -> Unit) {
+fun ScanPages(actions: List<ScanAction>, onMessage: (String) -> Unit, onBack: (() -> Unit)? = null) {
     val accent = MaterialTheme.colorScheme.primary
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -102,7 +103,7 @@ fun ScanPages(actions: List<ScanAction>, onMessage: (String) -> Unit) {
     }
 
     Scaffold(topBar = {
-        TopAppBar(title = { Text(t("Scan")) }, actions = {
+        TopAppBar(title = { Text(t("Scan")) }, navigationIcon = { if (onBack != null) IconButton(onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, t("Back")) } }, actions = {
             if (pages.isNotEmpty()) actions.forEach { ac ->
                 TextButton({ scope.launch { busy = true; try { val pdf = makePdf(); ac.run(scanName(), pdf); pages.clear(); current = -1 } catch (e: Exception) { onMessage(e.message ?: "error") }; busy = false } }) { Text(ac.label) }
             }

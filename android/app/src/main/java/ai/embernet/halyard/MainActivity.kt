@@ -82,26 +82,34 @@ fun Root(m: Model) {
         m.addingAccount -> AddAccountScreen(m, firstRun = m.accounts.isEmpty())
         m.draft != null -> ComposeScreen(m, m.draft!!)
         m.pdf != null -> PdfScreen(m, m.pdf!!)
-        else -> Scaffold(
-            snackbarHost = { SnackbarHost(snack) },
-            bottomBar = {
-                if (!wide) NavigationBar {
-                    for ((tb, ic, label) in tabs()) NavigationBarItem(selected = m.tab == tb, onClick = { m.tab = tb }, icon = { Icon(ic, label) }, label = { Text(label, maxLines = 1) })
-                }
-            },
-        ) { pad ->
-            Row(Modifier.padding(pad).fillMaxSize()) {
-                if (wide) NavigationRail {
-                    Spacer(Modifier.height(8.dp))
-                    for ((tb, ic, label) in tabs()) NavigationRailItem(selected = m.tab == tb, onClick = { m.tab = tb }, icon = { Icon(ic, label) }, label = { Text(label) })
-                }
-                Box(Modifier.weight(1f).fillMaxHeight()) {
-                    when (m.tab) {
-                        Section.Mail -> MailScreen(m, wide)
-                        Section.Files -> FilesScreen(m)
-                        Section.Pdf -> PdfHome(m)
-                        Section.Scan -> ScanScreen(m)
-                        Section.More -> SettingsScreen(m)
+        m.sub != Sub.None -> {
+            BackHandler { m.sub = Sub.None }
+            when (m.sub) { Sub.Files -> FilesScreen(m); Sub.Scan -> ScanScreen(m); else -> SettingsScreen(m) }
+        }
+        else -> {
+            val unread = m.folders.filter { it.role == "inbox" }.sumOf { it.unread }
+            Scaffold(
+                snackbarHost = { SnackbarHost(snack) },
+                bottomBar = {
+                    if (!wide) NavigationBar {
+                        for ((tb, ic, label) in tabs()) NavigationBarItem(selected = m.tab == tb, onClick = { m.tab = tb },
+                            icon = { BadgedBox(badge = { if (tb == Section.Mail && unread > 0) Badge { Text(if (unread > 99) "99+" else unread.toString()) } }) { Icon(ic, label) } }, label = { Text(label, maxLines = 1) })
+                    }
+                },
+            ) { pad ->
+                Row(Modifier.padding(pad).fillMaxSize()) {
+                    if (wide) NavigationRail {
+                        Spacer(Modifier.height(8.dp))
+                        for ((tb, ic, label) in tabs()) NavigationRailItem(selected = m.tab == tb, onClick = { m.tab = tb },
+                            icon = { BadgedBox(badge = { if (tb == Section.Mail && unread > 0) Badge { Text(if (unread > 99) "99+" else unread.toString()) } }) { Icon(ic, label) } }, label = { Text(label) })
+                    }
+                    Box(Modifier.weight(1f).fillMaxHeight()) {
+                        when (m.tab) {
+                            Section.Mail -> MailScreen(m, wide)
+                            Section.Calendar -> CalendarScreen(m)
+                            Section.Contacts -> ContactsScreen(m)
+                            Section.Pdf -> PdfHome(m)
+                        }
                     }
                 }
             }
@@ -112,8 +120,7 @@ fun Root(m: Model) {
 @Composable
 private fun tabs() = listOf(
     Triple(Section.Mail, Icons.Filled.Mail, t("Mail")),
-    Triple(Section.Files, Icons.Filled.Folder, t("Files")),
+    Triple(Section.Calendar, Icons.Filled.CalendarMonth, t("Calendar")),
+    Triple(Section.Contacts, Icons.Filled.Contacts, t("Contacts")),
     Triple(Section.Pdf, Icons.Filled.PictureAsPdf, "PDF"),
-    Triple(Section.Scan, Icons.Filled.DocumentScanner, t("Scan")),
-    Triple(Section.More, Icons.Filled.MoreHoriz, t("Settings")),
 )

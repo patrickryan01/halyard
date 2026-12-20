@@ -85,8 +85,8 @@ fun PdfHome(m: Model) {
         Column(Modifier.padding(pad).fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(t("Read, sign and send PDFs, and scan paper into one."), color = MaterialTheme.colorScheme.onSurfaceVariant)
             Button({ pick.launch(arrayOf("application/pdf")) }, Modifier.fillMaxWidth()) { Icon(Icons.Filled.FolderOpen, null); Spacer(Modifier.width(8.dp)); Text(t("Open a PDF")) }
-            OutlinedButton({ m.tab = Section.Files }, Modifier.fillMaxWidth()) { Icon(Icons.Filled.Folder, null); Spacer(Modifier.width(8.dp)); Text(t("Open from Files")) }
-            OutlinedButton({ m.tab = Section.Scan }, Modifier.fillMaxWidth()) { Icon(Icons.Filled.DocumentScanner, null); Spacer(Modifier.width(8.dp)); Text(t("Scan a document")) }
+            OutlinedButton({ m.sub = Sub.Files }, Modifier.fillMaxWidth()) { Icon(Icons.Filled.Folder, null); Spacer(Modifier.width(8.dp)); Text(t("Open from Files")) }
+            OutlinedButton({ m.sub = Sub.Scan }, Modifier.fillMaxWidth()) { Icon(Icons.Filled.DocumentScanner, null); Spacer(Modifier.width(8.dp)); Text(t("Scan a document")) }
             Text(t("PDFs in your mail open here from the attachment."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
@@ -96,7 +96,7 @@ fun PdfHome(m: Model) {
 fun ScanScreen(m: Model) {
     val acts = buildList {
         add(ScanAction(t("Make PDF")) { n, b -> m.pdf = PdfDoc(n, b) })
-        m.pendingDraft?.let { pd -> add(ScanAction(t("Attach")) { n, b -> pd.files.add(Api.Part(n, "application/pdf", b)); m.pendingDraft = null; m.draft = pd; m.tab = Section.Mail }) }
+        m.pendingDraft?.let { pd -> add(ScanAction(t("Attach")) { n, b -> pd.files.add(Api.Part(n, "application/pdf", b)); m.pendingDraft = null; m.draft = pd; m.sub = Sub.None; m.tab = Section.Mail }) }
     }
-    ScanPages(acts, onMessage = { m.say(it) })
+    ScanPages(acts, onMessage = { m.say(it) }, onBack = { m.sub = Sub.None })
 }

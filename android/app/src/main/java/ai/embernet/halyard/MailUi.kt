@@ -62,6 +62,9 @@ fun MailScreen(m: Model, wide: Boolean) {
                         badge = { if (unread > 0) Text(unread.toString()) },
                         onClick = { m.pickRole(role); scope.launch { drawer.close() } }, modifier = Modifier.padding(horizontal = 12.dp))
                 }
+                HorizontalDivider(Modifier.padding(vertical = 8.dp))
+                NavigationDrawerItem(label = { Text(t("Settings")) }, selected = false, icon = { Icon(Icons.Filled.Settings, null) },
+                    onClick = { m.sub = Sub.Settings; scope.launch { drawer.close() } }, modifier = Modifier.padding(horizontal = 12.dp))
                 val custom = m.folders.filter { it.role == "" || it.role == "custom" }.filter { m.accountFilter.isEmpty() || it.accountId == m.accountFilter }
                 if (custom.isNotEmpty()) HorizontalDivider(Modifier.padding(vertical = 8.dp))
                 custom.forEach { f ->
@@ -272,7 +275,7 @@ fun ComposeScreen(m: Model, d: Draft) {
             navigationIcon = { IconButton({ m.draft = null }) { Icon(Icons.Filled.Close, t("Cancel")) } },
             actions = {
                 IconButton({ pick.launch("*/*") }) { Icon(Icons.Filled.AttachFile, t("Attach")) }
-                IconButton({ sync(); m.tab = Section.Scan; m.pendingDraft = d; m.draft = null }) { Icon(Icons.Filled.DocumentScanner, t("Scan")) }
+                IconButton({ sync(); m.sub = Sub.Scan; m.pendingDraft = d; m.draft = null }) { Icon(Icons.Filled.DocumentScanner, t("Scan")) }
                 IconButton({ sync(); m.send(d) }, enabled = to.isNotBlank()) { Icon(Icons.AutoMirrored.Filled.Send, t("Send")) }
             })
     }) { pad ->

@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -61,7 +62,7 @@ fun FilesScreen(m: Model) {
     }
 
     Scaffold(topBar = {
-        TopAppBar(title = { Text(t("Files")) }, actions = {
+        TopAppBar(title = { Text(t("Files")) }, navigationIcon = { IconButton({ m.sub = Sub.None }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, t("Back")) } }, actions = {
             if (connected) {
                 IconButton({ upload.launch(arrayOf("application/pdf")) }) { Icon(Icons.Filled.Upload, t("Upload")) }
                 IconButton({ scope.launch { try { Api.post("/api/hearth/disconnect"); m.hearthStatus(); spaces = emptyList(); files = emptyList(); space = null } catch (_: Exception) {} } }) { Icon(Icons.Filled.LinkOff, t("Disconnect")) }

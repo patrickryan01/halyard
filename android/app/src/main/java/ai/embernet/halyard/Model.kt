@@ -60,7 +60,11 @@ fun whenText(ms: Long): String {
     return if (now - ms < 20 * 3600_000L) DateFormat.getTimeInstance(DateFormat.SHORT).format(d) else DateFormat.getDateInstance(DateFormat.MEDIUM).format(d)
 }
 
-enum class Section { Mail, Files, Pdf, Scan, More }
+/** The four places on the bottom bar. */
+enum class Section { Mail, Calendar, Contacts, Pdf }
+
+/** Screens opened from inside a place, with a way back. */
+enum class Sub { None, Files, Scan, Settings }
 
 /** A message being written. */
 class Draft(var accountId: String = "", var to: String = "", var cc: String = "", var subject: String = "", var body: String = "",
@@ -74,6 +78,7 @@ class Model : ViewModel() {
     var folders by mutableStateOf<List<Folder>>(emptyList())
     var settings by mutableStateOf<Map<String, String>>(emptyMap())
     var tab by mutableStateOf(Section.Mail)
+    var sub by mutableStateOf(Sub.None)
     var accountFilter by mutableStateOf("") // empty is every account
     var folderRole by mutableStateOf("inbox")
     var folderId by mutableStateOf("")
