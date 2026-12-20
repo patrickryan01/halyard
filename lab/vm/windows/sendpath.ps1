@@ -1,4 +1,8 @@
-# the path has no drive letter: SendKeys drops the colon on some keyboard layouts, and the dialog resolves a rooted path on the current drive
+# types nothing: the path goes in through the clipboard and Ctrl+V, because keys sent to a file chooser that has only just opened lose their first letters
 Add-Type -AssemblyName System.Windows.Forms
-[System.Windows.Forms.SendKeys]::SendWait("\Users\Public\hp\Quote-4417.pdf{ENTER}")
+Set-Clipboard -Value 'C:\Users\Public\hp\Quote-4417.pdf'
+Start-Sleep 1
+[System.Windows.Forms.SendKeys]::SendWait("^v")
+Start-Sleep 1
+[System.Windows.Forms.SendKeys]::SendWait("{ENTER}")
 "sent"
