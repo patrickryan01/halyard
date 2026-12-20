@@ -99,6 +99,7 @@ class Model : ViewModel() {
     /** A message being written when the person went off to scan or sign something for it. */
     var pendingDraft by mutableStateOf<Draft?>(null)
     private var eventSeq = 0
+    private val toldFailed = mutableSetOf<String>()
     private var poller: Job? = null
 
     fun start() {
@@ -120,6 +121,8 @@ class Model : ViewModel() {
             accounts = st.getJSONArray("accounts").objects().map(::parseAcct)
             folders = st.getJSONArray("folders").objects().map(::parseFolder)
             outbox = st.optJSONArray("outbox")?.objects() ?: emptyList()
+            // a message that could not be sent says why, once
+            outbox.filter { it.str("state") == "failed" && it.str("id") !in toldFailed }.forEach { toldFailed.add(it.str("id")); say(t("Could not send") + ": " + it.str("error").ifEmpty { it.str("subject") }) }
             val s = st.getJSONObject("settings")
             settings = s.keys().asSequence().associateWith { s.getString(it) }
         } catch (e: Exception) { say(e.message ?: "error") }

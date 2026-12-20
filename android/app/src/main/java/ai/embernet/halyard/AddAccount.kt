@@ -37,6 +37,8 @@ fun AddAccountScreen(m: Model, firstRun: Boolean) {
     var imapPort by remember { mutableStateOf("993") }
     var smtpPort by remember { mutableStateOf("587") }
     var skipVerify by remember { mutableStateOf(false) }
+    var smtpSsl by remember { mutableStateOf(false) }
+    var imapSsl by remember { mutableStateOf(true) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
 
@@ -48,6 +50,8 @@ fun AddAccountScreen(m: Model, firstRun: Boolean) {
             imapHost = r.optString("imapHost"); smtpHost = r.optString("smtpHost"); username = r.optString("username")
             if (r.optInt("imapPort") > 0) imapPort = r.optInt("imapPort").toString()
             if (r.optInt("smtpPort") > 0) smtpPort = r.optInt("smtpPort").toString()
+            if (r.has("imapSecurity")) imapSsl = r.optString("imapSecurity") != "starttls"
+            if (r.has("smtpSecurity")) smtpSsl = r.optString("smtpSecurity") == "ssl"
         } catch (e: Exception) {
             // no settings found for this address: let the person type them
             found = JSONObject().put("kind", "imap").put("provider", t("Enter your mail server settings"))
@@ -77,8 +81,8 @@ fun AddAccountScreen(m: Model, firstRun: Boolean) {
             val f = found!!
             val kind = if (f.optString("kind") == "google") "imap" else f.optString("kind").ifEmpty { "imap" }
             val b = JSONObject().put("kind", kind).put("email", email.trim()).put("password", password).put("username", username)
-                .put("imapHost", imapHost).put("imapPort", imapPort.toIntOrNull() ?: 993).put("imapSecurity", if ((imapPort.toIntOrNull() ?: 993) == 143) "starttls" else "ssl")
-                .put("smtpHost", smtpHost).put("smtpPort", smtpPort.toIntOrNull() ?: 587).put("smtpSecurity", if ((smtpPort.toIntOrNull() ?: 587) == 465) "ssl" else "starttls")
+                .put("imapHost", imapHost).put("imapPort", imapPort.toIntOrNull() ?: 993).put("imapSecurity", if (imapSsl) "ssl" else "starttls")
+                .put("smtpHost", smtpHost).put("smtpPort", smtpPort.toIntOrNull() ?: 587).put("smtpSecurity", if (smtpSsl) "ssl" else "starttls")
                 .put("skipVerify", skipVerify)
                 .put("pop3Host", f.optString("pop3Host")).put("pop3Port", f.optInt("pop3Port")).put("pop3Security", f.optString("pop3Security"))
                 .put("jmapUrl", f.optString("jmapUrl"))
@@ -116,9 +120,17 @@ fun AddAccountScreen(m: Model, firstRun: Boolean) {
                         OutlinedTextField(imapHost, { imapHost = it }, Modifier.fillMaxWidth(), label = { Text(t("Incoming server")) }, singleLine = true)
                         OutlinedTextField(imapPort, { imapPort = it }, Modifier.fillMaxWidth(), label = { Text(t("Incoming port")) }, singleLine = true,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            FilterChip(imapSsl, { imapSsl = true; if (imapPort == "143") imapPort = "993" }, label = { Text("SSL/TLS") })
+                            FilterChip(!imapSsl, { imapSsl = false; if (imapPort == "993") imapPort = "143" }, label = { Text("STARTTLS") })
+                        }
                         OutlinedTextField(smtpHost, { smtpHost = it }, Modifier.fillMaxWidth(), label = { Text(t("Outgoing server")) }, singleLine = true)
                         OutlinedTextField(smtpPort, { smtpPort = it }, Modifier.fillMaxWidth(), label = { Text(t("Outgoing port")) }, singleLine = true,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            FilterChip(smtpSsl, { smtpSsl = true; if (smtpPort == "587") smtpPort = "465" }, label = { Text("SSL/TLS") })
+                            FilterChip(!smtpSsl, { smtpSsl = false; if (smtpPort == "465") smtpPort = "587" }, label = { Text("STARTTLS") })
+                        }
                         Row(Modifier.toggleable(skipVerify, onValueChange = { skipVerify = it }, role = Role.Switch), verticalAlignment = Alignment.CenterVertically) { Switch(skipVerify, null); Spacer(Modifier.width(8.dp)); Text(t("Trust this server's certificate")) }
                         OutlinedTextField(username, { username = it }, Modifier.fillMaxWidth(), label = { Text(t("User name (if not the address)")) }, singleLine = true)
                     }
