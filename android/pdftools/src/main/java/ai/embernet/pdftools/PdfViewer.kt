@@ -135,8 +135,8 @@ fun PdfViewer(name: String, bytes: ByteArray, actions: List<PdfAction>, onBack: 
             }) {
                 LazyColumn(Modifier.width(widthDp), state = list, verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(vertical = 8.dp)) {
                     itemsIndexed((0 until pg.count).toList()) { i, _ ->
-                        var img by remember(rev, px) { mutableStateOf<ImageBitmap?>(null) }
-                        LaunchedEffect(rev, px) { img = withContext(Dispatchers.IO) { try { pg.render(i, px).asImageBitmap() } catch (_: Exception) { null } } }
+                        var img by remember(pg, px) { mutableStateOf<ImageBitmap?>(null) }
+                        LaunchedEffect(pg, px) { img = withContext(Dispatchers.IO) { try { pg.render(i, px).asImageBitmap() } catch (_: Exception) { null } } }
                         Box(Modifier.fillMaxWidth().background(Color.White)) {
                             val b = img
                             if (b != null) Image(b, "${t("Page")} ${i + 1}", Modifier.fillMaxWidth()) else Box(Modifier.fillMaxWidth().height(400.dp))
