@@ -44,9 +44,16 @@ func TestTheDoorCarriesTheTokenAndFramesTheEditor(t *testing.T) {
 	if r, _ := c.Get("http://" + d.Addr + "/write/1"); r.StatusCode != 401 {
 		t.Errorf("no secret: %d, want 401", r.StatusCode)
 	}
-	r, err := c.Get(d.URL("/write/1"))
+	u := d.URL("/write/1")
+	r, err := c.Get(u)
 	if err != nil || r.StatusCode != 200 {
 		t.Fatalf("with the secret: %v %v", r, err)
+	}
+	if r.Header.Get("Referrer-Policy") != "no-referrer" {
+		t.Errorf("the frame must send no referrer: %q", r.Header.Get("Referrer-Policy"))
+	}
+	if r2, _ := c.Get(u); r2.StatusCode != 401 {
+		t.Errorf("a ticket opened twice: %d, want 401", r2.StatusCode)
 	}
 	b, _ := io.ReadAll(r.Body)
 	if string(b) != "page /write/1" {
