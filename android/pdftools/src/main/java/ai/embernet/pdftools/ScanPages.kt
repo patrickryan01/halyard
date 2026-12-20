@@ -40,6 +40,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.Dispatchers
@@ -128,7 +129,7 @@ fun ScanPages(actions: List<ScanAction>, onMessage: (String) -> Unit, onBack: ((
                     SingleChoiceSegmentedButtonRow {
                         ScanLook.entries.forEachIndexed { i, l ->
                             SegmentedButton(p.look == l, { p.look = l; look = l; redo(p) }, SegmentedButtonDefaults.itemShape(i, 3)) {
-                                Text(when (l) { ScanLook.Color -> t("Color"); ScanLook.Gray -> t("Gray"); else -> t("Black and white") }, maxLines = 1)
+                                Text(when (l) { ScanLook.Color -> t("Color"); ScanLook.Gray -> t("Gray"); else -> t("Black and white") }, maxLines = 1, fontSize = 11.sp)
                             }
                         }
                     }
