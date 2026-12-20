@@ -7,6 +7,7 @@ package devseed
 
 import (
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/patrickryan01/halyard/internal/mailtypes"
@@ -29,7 +30,10 @@ func (demoProv) Sync(_ context.Context, st string) (plugin.SyncResult, error) {
 }
 func (demoProv) Send(context.Context, mailtypes.Outgoing) error { return nil }
 func (demoProv) Apply(context.Context, mailtypes.Action) error  { return nil }
-func (demoProv) Attachment(context.Context, string, string) ([]byte, string, error) {
+func (demoProv) Attachment(_ context.Context, _, att string) ([]byte, string, error) {
+	if strings.HasPrefix(att, "img") {
+		return demoPNG(), "image/png", nil
+	}
 	return demoPDF(), "application/pdf", nil
 }
 func (demoProv) Contacts(context.Context, string) ([]mailtypes.Contact, error) { return nil, nil }
@@ -87,7 +91,7 @@ func Seed(st *store.Store, accounts int) error {
 		{"g1", "INBOX", "Tom Okafor", "tom@northwind.example", "Forklift 3 inspection overdue", "Reminder: the quarterly inspection lapsed on the 14th.", "<p>Reminder: the quarterly inspection lapsed on the 14th.</p>", 50 * h, false, false, "t7", nil, ""},
 		{"g1", "INBOX", "Newsletter", "hello@plantweekly.example", "Plant Weekly: predictive maintenance without the hype", "This week: three sensors worth buying, one worth skipping.", "<p>This week: three sensors worth buying, one worth skipping.</p>", 70 * h, false, false, "t8", nil, ""},
 		{"g1", "SENT", "Alex Rivera", "alex@northwind.example", "PO 5521 for Millwork", "Dana, PO attached. Please confirm receipt.", "<p>Dana, PO attached. Please confirm receipt.</p>", 100 * h, false, false, "t9", []string{"PO-5521.pdf"}, "dana@millwork.example"},
-		{"m1", "INBOX", "Sam Patel", "sam@harborlogistics.example", "Dock schedule for next week", "Attaching the updated dock schedule. Door 6 is out for repairs.", "<p>Attaching the updated dock schedule. Door 6 is out for repairs.</p>", 55 * time.Minute, true, false, "u1", []string{"dock-schedule.xlsx"}, ""},
+		{"m1", "INBOX", "Sam Patel", "sam@harborlogistics.example", "Dock schedule for next week", "Attaching the updated dock schedule. Door 6 is out for repairs.", "<p>Attaching the updated dock schedule. Door 6 is out for repairs.</p>", 55 * time.Minute, true, false, "u1", []string{"dock-schedule.xlsx", "dock-door6.png"}, ""},
 		{"m1", "INBOX", "Lena Fischer", "lena@harborlogistics.example", "Customs hold on container 7731", "The broker needs the commercial invoice by noon tomorrow.", "<p>The broker needs the <b>commercial invoice</b> by noon tomorrow.</p>", 4 * h, true, true, "u2", nil, ""},
 		{"m1", "INBOX", "Payroll", "payroll@harborlogistics.example", "Pay statement available", "Your pay statement for the period ending Nov 15 is available.", "<p>Your pay statement for the period ending Nov 15 is available.</p>", 26 * h, false, false, "u3", nil, ""},
 		{"i1", "INBOX", "Mom", "mom@riverafamily.example", "Thanksgiving plans", "Dinner at 4. Bring the pie. Your aunt is flying in Wednesday.", "<p>Dinner at 4. Bring the pie. Your aunt is flying in Wednesday.</p>", 90 * time.Minute, true, true, "v1", nil, ""},
@@ -105,7 +109,11 @@ func Seed(st *store.Store, accounts int) error {
 			From: mailtypes.Address{Name: x.from, Email: x.fromEm}, To: to, Date: now.Add(-x.ago), Snippet: x.body, BodyText: x.body, BodyHTML: x.html,
 			MessageID: fmt.Sprintf("<m%d@demo>", i), Read: !x.unread, Starred: x.star, Folders: []string{x.folder}}
 		for j, a := range x.attach {
-			msg.Attach = append(msg.Attach, mailtypes.Attachment{ID: fmt.Sprint(j), Filename: a, ContentType: "application/pdf", Size: int64(48000 + 91000*(j+1))})
+			id, ct := fmt.Sprint(j), "application/pdf"
+			if strings.HasSuffix(a, ".png") {
+				id, ct = fmt.Sprint("img", j), "image/png"
+			}
+			msg.Attach = append(msg.Attach, mailtypes.Attachment{ID: id, Filename: a, ContentType: ct, Size: int64(48000 + 91000*(j+1))})
 		}
 		if err := st.UpsertMessages([]mailtypes.Message{msg}); err != nil {
 			return err
