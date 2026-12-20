@@ -45,7 +45,7 @@ type Server struct {
 	MCPURL, MCPToken string
 
 	mu      sync.Mutex
-	door    *hearthproxy.Frame
+	door    *hearthproxy.Door
 	pending map[string]*pendingAuth
 	events  []engine.Event
 	evSeq   int
@@ -136,7 +136,7 @@ func (s *Server) Handler() http.Handler {
 	if s.UI != nil {
 		mux.Handle("/", s.UI)
 	}
-	return s.frames(mux)
+	return mux
 }
 
 // guard checks the token (daemon mode) and that the request really is for

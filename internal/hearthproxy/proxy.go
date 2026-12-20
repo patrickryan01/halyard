@@ -1,38 +1,36 @@
 // Package hearthproxy opens Hearth's own Documents, Sheets and Slides editors inside Halyard. The editors are Hearth's pages and talk
-// to Hearth by plain same-origin requests, so this puts the signed-in Hearth behind the window's own address: the editor frame is
-// loaded from /hearth-frame/..., and what the frame then asks for goes to Hearth with the person's token on it. Because the frame has
-// the window's own origin, no webview treats it as mixed or third party content, and nothing listens on another port. Nothing in the
+// to Hearth by plain same-origin requests, so this is a small loopback door in front of the signed-in Hearth: it carries the person's
+// token on every request, so no browser sign-in is needed, and it lets the editor page sit inside Halyard's window. Nothing in the
 // editors is copied or rewritten, so they stay as capable as Hearth's own and follow Hearth's releases.
 package hearthproxy
 
 import (
+	"context"
 	"crypto/rand"
 	"crypto/subtle"
 	"encoding/hex"
 	"errors"
+	"net"
 	"net/http"
 	"net/http/httputil"
 	"net/url"
 	"regexp"
 	"strings"
+	"time"
 )
 
-const (
-	// Prefix is the path an editor frame is first loaded from.
-	Prefix     = "/hearth-frame"
-	cookieName = "halyard_frame"
-)
-
-// Frame is the door to one Hearth for one token.
-type Frame struct {
+// Door is one running loopback listener for one Hearth and one token.
+type Door struct {
 	base   *url.URL
 	token  string
 	secret string
-	rp     *httputil.ReverseProxy
+	srv    *http.Server
+	Addr   string // 127.0.0.1:port
 }
 
-// New makes the door for one Hearth and one token.
-func New(base, token string) (*Frame, error) {
+// Open starts the door. The secret is what makes the address useless to anything else on the computer: a page of Halyard opens
+// Door.URL(...), which carries it once; everything the editor then asks for comes from the frame itself.
+func Open(base, token string) (*Door, error) {
 	u, err := url.Parse(strings.TrimRight(base, "/"))
 	if err != nil || u.Host == "" {
 		return nil, errors.New("the Hearth address is not valid")
@@ -41,59 +39,48 @@ func New(base, token string) (*Frame, error) {
 	if _, err := rand.Read(b); err != nil {
 		return nil, err
 	}
-	f := &Frame{base: u, token: token, secret: hex.EncodeToString(b)}
-	f.rp = f.proxy()
-	return f, nil
+	d := &Door{base: u, token: token, secret: hex.EncodeToString(b)}
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		return nil, err
+	}
+	d.Addr = ln.Addr().String()
+	d.srv = &http.Server{Handler: d.handler(), ReadHeaderTimeout: 15 * time.Second}
+	go d.srv.Serve(ln)
+	return d, nil
+}
+
+// Close stops the door.
+func (d *Door) Close() error {
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	return d.srv.Shutdown(ctx)
 }
 
 // Same reports whether the door still serves this Hearth with this token.
-func (f *Frame) Same(base, token string) bool {
-	return strings.TrimRight(base, "/") == f.base.String() && token == f.token
+func (d *Door) Same(base, token string) bool {
+	return strings.TrimRight(base, "/") == d.base.String() && token == d.token
 }
 
-// URL is the address that opens one Hearth page as an editor on its own, with no Hearth menu or top bar. It carries the secret
-// once; the frame holds it in a cookie of the window's own origin after that.
-func (f *Frame) URL(path string) string {
+// URL is the address of one Hearth page, drawn without Hearth's menu and top bar.
+func (d *Door) URL(path string) string {
 	sep := "?"
 	if strings.Contains(path, "?") {
 		sep = "&"
 	}
-	return Prefix + path + sep + "embed=1&halyard=" + f.secret
+	return "http://" + d.Addr + path + sep + "embed=1&halyard=" + d.secret
 }
-
-// Holds reports whether a request comes from an editor frame this door opened.
-func (f *Frame) Holds(r *http.Request) bool {
-	c, err := r.Cookie(cookieName)
-	return err == nil && subtle.ConstantTimeCompare([]byte(c.Value), []byte(f.secret)) == 1
-}
-
-// Open serves the first load of an editor frame: the secret in the address, then the page itself from Hearth.
-func (f *Frame) Open(w http.ResponseWriter, r *http.Request) {
-	if subtle.ConstantTimeCompare([]byte(r.URL.Query().Get("halyard")), []byte(f.secret)) != 1 {
-		http.Error(w, "unauthorized", http.StatusUnauthorized)
-		return
-	}
-	http.SetCookie(w, &http.Cookie{Name: cookieName, Value: f.secret, Path: "/", HttpOnly: true, SameSite: http.SameSiteStrictMode})
-	r.URL.Path = strings.TrimPrefix(r.URL.Path, Prefix)
-	if r.URL.RawPath != "" {
-		r.URL.RawPath = strings.TrimPrefix(r.URL.RawPath, Prefix)
-	}
-	f.rp.ServeHTTP(w, r)
-}
-
-// Serve answers a request from an editor frame that Hearth should handle.
-func (f *Frame) Serve(w http.ResponseWriter, r *http.Request) { f.rp.ServeHTTP(w, r) }
 
 var frameAncestors = regexp.MustCompile(`(^|;)\s*frame-ancestors[^;]*`)
 
-func (f *Frame) proxy() *httputil.ReverseProxy {
-	origin := f.base.Scheme + "://" + f.base.Host
-	return &httputil.ReverseProxy{
+func (d *Door) handler() http.Handler {
+	origin := d.base.Scheme + "://" + d.base.Host
+	rp := &httputil.ReverseProxy{
 		FlushInterval: -1, // the live stream must not wait for a buffer to fill
 		Rewrite: func(r *httputil.ProxyRequest) {
-			r.SetURL(f.base)
-			r.Out.Host = f.base.Host
-			r.Out.Header.Set("Authorization", "Bearer "+f.token)
+			r.SetURL(d.base)
+			r.Out.Host = d.base.Host
+			r.Out.Header.Set("Authorization", "Bearer "+d.token)
 			r.Out.Header.Del("Cookie")
 			if r.In.Header.Get("Origin") != "" {
 				r.Out.Header.Set("Origin", origin)
@@ -112,7 +99,7 @@ func (f *Frame) proxy() *httputil.ReverseProxy {
 			h.Del("X-Frame-Options")
 			h.Del("Set-Cookie")
 			if csp := h.Get("Content-Security-Policy"); csp != "" {
-				h.Set("Content-Security-Policy", strings.TrimPrefix(frameAncestors.ReplaceAllString(csp, "${1}frame-ancestors 'self'"), ";"))
+				h.Set("Content-Security-Policy", strings.TrimPrefix(frameAncestors.ReplaceAllString(csp, "${1}frame-ancestors 'self' *"), ";"))
 			}
 			if loc := h.Get("Location"); strings.HasPrefix(loc, origin) {
 				h.Set("Location", strings.TrimPrefix(loc, origin))
@@ -123,4 +110,19 @@ func (f *Frame) proxy() *httputil.ReverseProxy {
 			http.Error(w, "Hearth did not answer: "+err.Error(), http.StatusBadGateway)
 		},
 	}
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		host, _, _ := net.SplitHostPort(r.Host)
+		if host != "127.0.0.1" {
+			http.Error(w, "bad host", http.StatusForbidden)
+			return
+		}
+		// No cookie: a webview that blocks third party cookies (WebKitGTK does) would drop it, because the editor frame sits under the
+		// window's own origin. The door answers a page that names the secret once, in the address that opens the frame, and every
+		// later request that the browser itself labels same-origin, which a page on another site cannot do.
+		if subtle.ConstantTimeCompare([]byte(r.URL.Query().Get("halyard")), []byte(d.secret)) != 1 && r.Header.Get("Sec-Fetch-Site") != "same-origin" {
+			http.Error(w, "unauthorized", http.StatusUnauthorized)
+			return
+		}
+		rp.ServeHTTP(w, r)
+	})
 }

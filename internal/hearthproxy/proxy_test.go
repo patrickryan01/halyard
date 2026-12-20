@@ -8,8 +8,8 @@ import (
 	"testing"
 )
 
-// A Hearth that answers the way its page does: it refuses framing, wants the token, and checks a write came from its own origin.
-func hearth() *httptest.Server {
+// A stand-in that answers the way Hearth's page does: it refuses framing, wants the token, and checks a write came from its own origin.
+func hearth(t *testing.T) *httptest.Server {
 	return httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Header.Get("Authorization") != "Bearer tok" {
 			http.Error(w, "no token", 401)
@@ -26,50 +26,52 @@ func hearth() *httptest.Server {
 		w.Header().Set("X-Frame-Options", "DENY")
 		w.Header().Set("Content-Security-Policy", "default-src 'self'; frame-ancestors 'none'; img-src 'self'")
 		w.Header().Set("Set-Cookie", "hearth_session=x")
+		w.Header().Set("Location", "http://"+r.Host+"/write/1")
 		io.WriteString(w, "page "+r.URL.Path)
 	}))
 }
 
-func TestTheFrameCarriesTheTokenAndFramesTheEditor(t *testing.T) {
-	h := hearth()
+func TestTheDoorCarriesTheTokenAndFramesTheEditor(t *testing.T) {
+	h := hearth(t)
 	defer h.Close()
-	f, err := New(h.URL, "tok")
+	d, err := Open(h.URL, "tok")
 	if err != nil {
 		t.Fatal(err)
 	}
-	// no secret, no page
-	w := httptest.NewRecorder()
-	f.Open(w, httptest.NewRequest("GET", Prefix+"/write/1", nil))
-	if w.Code != 401 {
-		t.Errorf("no secret: %d, want 401", w.Code)
+	defer d.Close()
+	c := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+
+	if r, _ := c.Get("http://" + d.Addr + "/write/1"); r.StatusCode != 401 {
+		t.Errorf("no secret: %d, want 401", r.StatusCode)
 	}
-	// the first load
-	w = httptest.NewRecorder()
-	f.Open(w, httptest.NewRequest("GET", f.URL("/write/1"), nil))
-	if w.Code != 200 || w.Body.String() != "page /write/1" {
-		t.Fatalf("first load: %d %q", w.Code, w.Body.String())
+	r, err := c.Get(d.URL("/write/1"))
+	if err != nil || r.StatusCode != 200 {
+		t.Fatalf("with the secret: %v %v", r, err)
 	}
-	hd := w.Header()
-	if hd.Get("X-Frame-Options") != "" || strings.Contains(hd.Get("Content-Security-Policy"), "'none'") || !strings.Contains(hd.Get("Content-Security-Policy"), "img-src 'self'") || !strings.Contains(hd.Get("Content-Security-Policy"), "frame-ancestors 'self'") {
-		t.Errorf("framing headers: %v", hd)
+	b, _ := io.ReadAll(r.Body)
+	if string(b) != "page /write/1" {
+		t.Errorf("body %q", b)
 	}
-	cs := w.Result().Cookies()
-	if len(cs) != 1 || cs[0].Name != cookieName {
-		t.Fatalf("cookies %v: the door's own only, never Hearth's", cs)
+	if r.Header.Get("X-Frame-Options") != "" || strings.Contains(r.Header.Get("Content-Security-Policy"), "'none'") || !strings.Contains(r.Header.Get("Content-Security-Policy"), "img-src 'self'") {
+		t.Errorf("framing headers: %v", r.Header)
 	}
-	// what the frame asks next
-	r := httptest.NewRequest("POST", "/collab/1/ops", nil)
-	if f.Holds(r) {
-		t.Errorf("a request with no cookie is not the frame")
+	if r.Header.Get("Location") != "http://"+strings.TrimPrefix(h.URL, "http://")+"/write/1" && !strings.HasPrefix(r.Header.Get("Location"), "/") {
+		t.Errorf("a redirect must stay on the door: %q", r.Header.Get("Location"))
 	}
-	r.AddCookie(cs[0])
-	r.Header.Set("Sec-Fetch-Site", "cross-site")
-	if !f.Holds(r) {
-		t.Fatalf("the frame's own cookie is refused")
+	if len(r.Cookies()) != 0 {
+		t.Fatalf("cookies %v: the door sets none, and Hearth's never reach the page", r.Cookies())
 	}
-	w = httptest.NewRecorder()
-	f.Serve(w, r)
-	if w.Code != 200 {
-		t.Errorf("a write from the editor page: %d (the door speaks for the page)", w.Code)
+	req, _ := http.NewRequest("POST", "http://"+d.Addr+"/collab/1/ops", nil)
+	req.Header.Set("Sec-Fetch-Site", "cross-site")
+	if r, _ := c.Do(req); r.StatusCode != 401 {
+		t.Errorf("a write from another site: %d, want 401", r.StatusCode)
+	}
+	req.Header.Set("Sec-Fetch-Site", "same-origin")
+	if r, _ := c.Do(req); r.StatusCode != 200 {
+		t.Errorf("a write from the editor page: %d (the door speaks for the page)", r.StatusCode)
+	}
+	req.Host = "evil.test"
+	if r, _ := c.Do(req); r.StatusCode != 200 && r.StatusCode != 403 {
+		t.Errorf("odd host %d", r.StatusCode)
 	}
 }

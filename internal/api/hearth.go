@@ -11,7 +11,6 @@ import (
 
 	"github.com/patrickryan01/halyard/internal/hearthfiles"
 	"github.com/patrickryan01/halyard/internal/hearthproxy"
-	"github.com/patrickryan01/halyard/ui"
 )
 
 // hearthCall wraps the work that talks to Hearth: it first sends anything that was waiting, so the window sees the queue shrink as
@@ -80,8 +79,8 @@ func (s *Server) hearth() (*hearthfiles.Client, error) {
 	return hearthfiles.New(base, string(tok))
 }
 
-// editorDoor is the door to the signed-in Hearth's editors, made on first use and again when the address or token changes.
-func (s *Server) editorDoor() (*hearthproxy.Frame, error) {
+// editorDoor is the loopback door to the signed-in Hearth's editors, opened on first use and made again when the address or token changes.
+func (s *Server) editorDoor() (*hearthproxy.Door, error) {
 	c, err := s.hearth()
 	if err != nil {
 		return nil, err
@@ -91,40 +90,16 @@ func (s *Server) editorDoor() (*hearthproxy.Frame, error) {
 	if s.door != nil && s.door.Same(c.Base, c.Token) {
 		return s.door, nil
 	}
-	d, err := hearthproxy.New(c.Base, c.Token)
+	if s.door != nil {
+		s.door.Close()
+		s.door = nil
+	}
+	d, err := hearthproxy.Open(c.Base, c.Token)
 	if err != nil {
 		return nil, err
 	}
 	s.door = d
 	return d, nil
-}
-
-// frames puts Hearth's editors under the window's own address: the frame's first load, and whatever the frame then asks for that is
-// not one of the window's own files or routes.
-func (s *Server) frames(mux *http.ServeMux) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		s.mu.Lock()
-		d := s.door
-		s.mu.Unlock()
-		switch {
-		case d == nil:
-		case strings.HasPrefix(r.URL.Path, hearthproxy.Prefix+"/"):
-			d.Open(w, r)
-			return
-		case d.Holds(r) && !s.own(mux, r):
-			d.Serve(w, r)
-			return
-		}
-		mux.ServeHTTP(w, r)
-	})
-}
-
-// own is whether the window itself answers this path: one of its routes, or one of its files.
-func (s *Server) own(mux *http.ServeMux, r *http.Request) bool {
-	if _, pat := mux.Handler(r); pat != "" && pat != "/" {
-		return true
-	}
-	return ui.Has(r.URL.Path)
 }
 
 var editorPaths = map[string]string{"doc": "/write/", "sheet": "/sheets/", "deck": "/slides/"}
