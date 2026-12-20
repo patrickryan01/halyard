@@ -6,4 +6,4 @@ dependencyResolutionManagement {
     repositories { google(); mavenCentral() }
 }
 rootProject.name = "halyard-android"
-include(":app")
+include(":app", ":pdftools")

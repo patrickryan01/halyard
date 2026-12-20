@@ -34,7 +34,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.13'
-      - run: go test ./mobile ./internal/pdfsign
+      - run: go test ./mobile ./pdftools
       - name: Build the signed bundle and apk
         env:
           KS_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}

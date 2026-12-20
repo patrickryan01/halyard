@@ -9,6 +9,7 @@ class App : Application() {
         super.onCreate()
         instance = this
         I18n.load(this)
+        initPdfTools()
         val nm = getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(NotificationChannel("mail", t("New mail"), NotificationManager.IMPORTANCE_DEFAULT))
         nm.createNotificationChannel(NotificationChannel("sync", t("Mail connection"), NotificationManager.IMPORTANCE_MIN))

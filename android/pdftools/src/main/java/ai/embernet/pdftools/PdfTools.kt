@@ -1,4 +1,4 @@
-package ai.embernet.halyard
+package ai.embernet.pdftools
 
 import android.content.Context
 import android.graphics.Bitmap
@@ -6,17 +6,34 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Typeface
 import android.graphics.pdf.PdfRenderer
-import android.net.Uri
 import android.os.ParcelFileDescriptor
-import ai.embernet.mobile.Mobile
 import java.io.ByteArrayOutputStream
 import java.io.File
 
-/** A PDF held on the phone: where it came from, and the message to reply to with the signed copy. */
-class PdfDoc(val name: String, var bytes: ByteArray, val replyTo: Msg? = null, val hearthSpace: String = "")
+/** Writes onto PDFs and builds them from scans. The apps implement it with the Go `pdftools` package bound by gomobile. */
+interface PdfWriter {
+    /** Flattens a picture onto a page (1 based). x, y and w are fractions of the page from the top left, h of its height. */
+    fun stamp(pdf: ByteArray, page: Int, png: ByteArray, x: Double, y: Double, w: Double, h: Double): ByteArray
+
+    /** One PDF with a page per picture (JPEG or PNG), in order. */
+    fun fromImages(pages: List<ByteArray>): ByteArray
+}
+
+/** Set once at start. */
+object PdfTools {
+    lateinit var writer: PdfWriter
+
+    /** The app's translator: English in, the person's language out. */
+    var t: (String) -> String = { it }
+}
+
+internal fun t(s: String) = PdfTools.t(s)
+
+/** An action the app adds to the viewer's menu, such as Reply with this PDF. It gets the PDF as it is now, with any signature placed. */
+class PdfAction(val label: String, val run: (name: String, bytes: ByteArray) -> Unit)
 
 /** Renders pages with the system's own PDFium based renderer; one page at a time. */
-class PdfPages(ctx: Context, bytes: ByteArray) : AutoCloseable {
+internal class PdfPages(ctx: Context, bytes: ByteArray) : AutoCloseable {
     private val file = File.createTempFile("view", ".pdf", ctx.cacheDir).apply { writeBytes(bytes) }
     private val pfd = ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
     private val r = PdfRenderer(pfd)
@@ -37,10 +54,10 @@ class PdfPages(ctx: Context, bytes: ByteArray) : AutoCloseable {
     override fun close() { try { r.close(); pfd.close() } catch (_: Exception) {}; file.delete() }
 }
 
-fun Bitmap.png(): ByteArray = ByteArrayOutputStream().also { compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
+internal fun Bitmap.png(): ByteArray = ByteArrayOutputStream().also { compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
 
 /** Typed text as a transparent picture, for a typed signature, initials, a date or a note. */
-fun textPicture(text: String, script: Boolean, color: Int = 0xFF101828.toInt()): Bitmap {
+internal fun textPicture(text: String, script: Boolean, color: Int = 0xFF101828.toInt()): Bitmap {
     val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         this.color = color
         textSize = 120f
@@ -54,20 +71,8 @@ fun textPicture(text: String, script: Boolean, color: Int = 0xFF101828.toInt()):
     return b
 }
 
-/** Flattens the picture into the page. x, y, w are fractions of the page from the top left. */
-fun stamp(pdf: ByteArray, page: Int, png: ByteArray, x: Double, y: Double, w: Double, h: Double): ByteArray =
-    Mobile.signPDF(pdf, (page + 1).toLong(), png, x, y, w, h, 0.0)
-
-fun Model.openPdfBytes(ctx: Context, name: String, b: ByteArray, replyTo: Msg? = null) {
-    pdf = PdfDoc(name, b, replyTo)
-}
-
-fun Model.openPdfUri(ctx: Context, u: Uri) {
-    val b = ctx.contentResolver.openInputStream(u)?.use { it.readBytes() } ?: return say(t("That file could not be opened"))
-    openPdfBytes(ctx, uriName(ctx, u).ifEmpty { "document.pdf" }, b)
-}
-
-fun Model.attachUri(ctx: Context, d: Draft, u: Uri) {
-    val b = ctx.contentResolver.openInputStream(u)?.use { it.readBytes() } ?: return
-    d.files.add(Api.Part(uriName(ctx, u), ctx.contentResolver.getType(u) ?: "application/octet-stream", b))
+/** "Lease.pdf" becomes "Lease-signed.pdf". */
+fun signedName(n: String): String {
+    val base = n.removeSuffix(".pdf").removeSuffix(".PDF")
+    return if (base.endsWith("-signed")) "$base.pdf" else "$base-signed.pdf"
 }

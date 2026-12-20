@@ -1,4 +1,4 @@
-package ai.embernet.halyard
+package ai.embernet.pdftools
 
 import android.Manifest
 import android.content.pm.PackageManager
@@ -41,7 +41,6 @@ import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
-import ai.embernet.mobile.Mobile
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -58,9 +57,14 @@ private fun downscale(b: Bitmap, max: Int = 2600): Bitmap {
     return if (s >= 1f) b else Bitmap.createScaledBitmap(b, (b.width * s).toInt(), (b.height * s).toInt(), true)
 }
 
+/** What the app does with the finished scan, such as Attach to the message or Open to sign it. The scan is cleared after it runs. */
+class ScanAction(val label: String, val run: (name: String, pdf: ByteArray) -> Unit)
+
+/** Camera, edge detection, flattening and clean up, many pages, then one PDF handed to the app. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ScanScreen(m: Model) {
+fun ScanPages(actions: List<ScanAction>, onMessage: (String) -> Unit) {
+    val accent = MaterialTheme.colorScheme.primary
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     val pages = remember { mutableStateListOf<ScanPage>() }
@@ -90,21 +94,17 @@ fun ScanScreen(m: Model) {
     fun redo(p: ScanPage) = scope.launch { busy = true; p.done = withContext(Dispatchers.Default) { Scanner.flatten(p.raw, p.corners, p.look) }; busy = false }
 
     suspend fun makePdf(): ByteArray = withContext(Dispatchers.Default) {
-        val b = Mobile.newPDFBuilder()
-        pages.forEach { p ->
+        PdfTools.writer.fromImages(pages.map { p ->
             val out = ByteArrayOutputStream()
             (p.done ?: p.raw).compress(Bitmap.CompressFormat.JPEG, 82, out)
-            b.addPage(out.toByteArray())
-        }
-        b.bytes()
+            out.toByteArray()
+        })
     }
 
     Scaffold(topBar = {
         TopAppBar(title = { Text(t("Scan")) }, actions = {
-            if (pages.isNotEmpty()) {
-                TextButton({ scope.launch { busy = true; try { m.pdf = PdfDoc(scanName(), makePdf()); pages.clear(); current = -1 } catch (e: Exception) { m.say(e.message ?: "error") }; busy = false } }) { Text(t("Make PDF")) }
-                val pd = m.pendingDraft
-                if (pd != null) TextButton({ scope.launch { busy = true; try { pd.files.add(Api.Part(scanName(), "application/pdf", makePdf())); m.pendingDraft = null; m.draft = pd; m.tab = Section.Mail; pages.clear() } catch (e: Exception) { m.say(e.message ?: "error") }; busy = false } }) { Text(t("Attach")) }
+            if (pages.isNotEmpty()) actions.forEach { ac ->
+                TextButton({ scope.launch { busy = true; try { val pdf = makePdf(); ac.run(scanName(), pdf); pages.clear(); current = -1 } catch (e: Exception) { onMessage(e.message ?: "error") }; busy = false } }) { Text(ac.label) }
             }
         })
     }) { pad ->
@@ -140,7 +140,7 @@ fun ScanScreen(m: Model) {
             LazyRow(Modifier.fillMaxWidth().height(84.dp).padding(8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 itemsIndexed(pages) { i, p ->
                     Image((p.done ?: p.raw).asImageBitmap(), "${t("Page")} ${i + 1}", Modifier.height(68.dp).widthIn(max = 56.dp)
-                        .background(if (i == current) Teal else Color.White).padding(2.dp)
+                        .background(if (i == current) accent else Color.White).padding(2.dp)
                         .clickable { current = i }, contentScale = androidx.compose.ui.layout.ContentScale.Fit)
                 }
             }
@@ -154,7 +154,7 @@ fun ScanScreen(m: Model) {
                             image.close()
                             scope.launch { busy = true; addPage(bmp); busy = false }
                         }
-                        override fun onError(e: ImageCaptureException) { m.say(e.message ?: "error") }
+                        override fun onError(e: ImageCaptureException) { onMessage(e.message ?: "error") }
                     })
                 }, Modifier.size(64.dp)) { Icon(if (current >= 0) Icons.Filled.Add else Icons.Filled.PhotoCamera, t("Capture"), Modifier.size(32.dp)) }
                 Text("${pages.size}", style = MaterialTheme.typography.titleMedium)
@@ -184,6 +184,7 @@ private fun CameraPreview(capture: ImageCapture) {
 /** The page as flattened, with the detected corners shown on the original so they can be moved. */
 @Composable
 private fun CropEditor(p: ScanPage, onChange: () -> Unit) {
+    val accent = MaterialTheme.colorScheme.primary
     var showRaw by remember(p) { mutableStateOf(false) }
     var size by remember { mutableStateOf(androidx.compose.ui.unit.IntSize.Zero) }
     var corners by remember(p) { mutableStateOf(p.corners) }
@@ -207,8 +208,8 @@ private fun CropEditor(p: ScanPage, onChange: () -> Unit) {
             }) {
                 val pts = corners.map { Offset(ox + it.first * iw, oy + it.second * ih) }
                 val path = Path().apply { moveTo(pts[0].x, pts[0].y); pts.drop(1).forEach { lineTo(it.x, it.y) }; close() }
-                drawPath(path, Teal, style = Stroke(4f))
-                pts.forEach { drawCircle(Teal, 18f, it); drawCircle(Color.White, 8f, it) }
+                drawPath(path, accent, style = Stroke(4f))
+                pts.forEach { drawCircle(accent, 18f, it); drawCircle(Color.White, 8f, it) }
             }
         }
         FilterChip(showRaw, { showRaw = !showRaw }, label = { Text(if (showRaw) t("Done") else t("Adjust edges")) }, modifier = Modifier.align(Alignment.TopEnd).padding(8.dp))

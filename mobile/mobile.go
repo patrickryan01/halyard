@@ -13,7 +13,7 @@ import (
 
 	"github.com/patrickryan01/halyard/internal/app"
 	"github.com/patrickryan01/halyard/internal/brand"
-	"github.com/patrickryan01/halyard/internal/pdfsign"
+	"github.com/patrickryan01/halyard/pdftools"
 )
 
 // Core is a running Halyard core.
@@ -88,7 +88,7 @@ func (c *Core) Close() {
 // SignPDF stamps the PNG signature image onto a page of the PDF and returns the signed PDF. x, y, w and h are fractions of the page width and
 // height measured from the top left; rotation is in degrees.
 func SignPDF(pdf []byte, page int, png []byte, x, y, w, h, rotation float64) ([]byte, error) {
-	return pdfsign.Stamp(pdf, page, png, x, y, w, h, rotation)
+	return pdftools.Stamp(pdf, page, png, x, y, w, h, rotation)
 }
 
 // PDFBuilder collects scanned pages, in order, and writes them as one PDF.
@@ -104,4 +104,4 @@ func (b *PDFBuilder) AddPage(img []byte) { b.pages = append(b.pages, append([]by
 func (b *PDFBuilder) Pages() int { return len(b.pages) }
 
 // Bytes writes the PDF.
-func (b *PDFBuilder) Bytes() ([]byte, error) { return pdfsign.FromImages(b.pages) }
+func (b *PDFBuilder) Bytes() ([]byte, error) { return pdftools.FromImages(b.pages) }

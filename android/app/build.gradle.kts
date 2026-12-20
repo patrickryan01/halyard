@@ -58,7 +58,7 @@ val copyI18n by tasks.registering(Copy::class) {
     from(rootProject.file("../ui/web/i18n")) { include("*.json"); exclude("keys.json"); into("i18n") }
     into(layout.buildDirectory.dir("generated/i18n"))
 }
-tasks.matching { it.name.startsWith("merge") && it.name.endsWith("Assets") }.configureEach { dependsOn(copyI18n) }
+tasks.matching { it.name.contains("Lint", true) || (it.name.startsWith("merge") && it.name.endsWith("Assets")) }.configureEach { dependsOn(copyI18n) }
 
 dependencies {
     implementation(files("../core/halyardcore.aar"))
@@ -75,12 +75,7 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
     implementation("androidx.window:window:1.3.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
-    val camerax = "1.4.1"
-    implementation("androidx.camera:camera-core:$camerax")
-    implementation("androidx.camera:camera-camera2:$camerax")
-    implementation("androidx.camera:camera-lifecycle:$camerax")
-    implementation("androidx.camera:camera-view:$camerax")
-    implementation("org.opencv:opencv:4.12.0")
+    implementation(project(":pdftools"))
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20240303")
 }

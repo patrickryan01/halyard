@@ -6,7 +6,7 @@ name: android
 on:
   workflow_dispatch:
   pull_request:
-    paths: ['android/**', 'mobile/**', 'internal/pdfsign/**', 'internal/app/**', '.github/workflows/android*.yml']
+    paths: ['android/**', 'mobile/**', 'pdftools/**', 'internal/app/**', '.github/workflows/android*.yml']
 
 permissions:
   contents: read
@@ -27,7 +27,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.13'
-      - run: go test ./mobile ./internal/pdfsign
+      - run: go test ./mobile ./pdftools
       - name: The core as an AAR
         run: |
           set -eo pipefail

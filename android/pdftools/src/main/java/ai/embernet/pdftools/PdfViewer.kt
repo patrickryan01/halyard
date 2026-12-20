@@ -1,4 +1,4 @@
-package ai.embernet.halyard
+package ai.embernet.pdftools
 
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -38,29 +38,11 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import org.json.JSONObject
 import java.io.File
 import kotlin.math.roundToInt
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun PdfHome(m: Model) {
-    val ctx = LocalContext.current
-    val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { u -> if (u != null) m.openPdfUri(ctx, u) }
-    Scaffold(topBar = { TopAppBar(title = { Text("PDF") }) }) { pad ->
-        Column(Modifier.padding(pad).fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(t("Read, sign and send PDFs, and scan paper into one."), color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Button({ pick.launch(arrayOf("application/pdf")) }, Modifier.fillMaxWidth()) { Icon(Icons.Filled.FolderOpen, null); Spacer(Modifier.width(8.dp)); Text(t("Open a PDF")) }
-            OutlinedButton({ m.tab = Section.Files }, Modifier.fillMaxWidth()) { Icon(Icons.Filled.Folder, null); Spacer(Modifier.width(8.dp)); Text(t("Open from Files")) }
-            OutlinedButton({ m.tab = Section.Scan }, Modifier.fillMaxWidth()) { Icon(Icons.Filled.DocumentScanner, null); Spacer(Modifier.width(8.dp)); Text(t("Scan a document")) }
-            Text(t("PDFs in your mail open here from the attachment."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-    }
-}
 
 /** A picture the person is about to place on a page. */
 private class Pending(val png: ByteArray, val bmp: Bitmap) {
@@ -69,11 +51,16 @@ private class Pending(val png: ByteArray, val bmp: Bitmap) {
     var w by mutableFloatStateOf(0.35f)
 }
 
+/**
+ * Reads a PDF, and signs it: draw or type a signature, add text, initials or a date, drag it where it goes, and it is flattened into the page.
+ * [actions] are the app's own menu items (reply, send, save to its files); each gets the PDF as it is now.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun PdfScreen(m: Model, doc: PdfDoc) {
+fun PdfViewer(name: String, bytes: ByteArray, actions: List<PdfAction>, onBack: () -> Unit, onMessage: (String) -> Unit) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
+    var cur by remember(bytes) { mutableStateOf(bytes) }
     var rev by remember { mutableIntStateOf(0) }
     var pages by remember { mutableStateOf<PdfPages?>(null) }
     var zoom by remember { mutableFloatStateOf(1f) }
@@ -83,18 +70,18 @@ fun PdfScreen(m: Model, doc: PdfDoc) {
     var menu by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     val list = rememberLazyListState()
-    BackHandler { if (pending != null) pending = null else m.pdf = null }
+    BackHandler { if (pending != null) pending = null else onBack() }
 
     LaunchedEffect(rev) {
         val old = pages
-        pages = withContext(Dispatchers.IO) { try { PdfPages(ctx, doc.bytes) } catch (e: Exception) { null } }
+        pages = withContext(Dispatchers.IO) { try { PdfPages(ctx, cur) } catch (e: Exception) { null } }
         old?.close()
-        if (pages == null) m.say(t("That file could not be opened"))
+        if (pages == null) onMessage(t("That file could not be opened"))
     }
     DisposableEffect(Unit) { onDispose { pages?.close() } }
 
     val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { u ->
-        if (u != null) scope.launch(Dispatchers.IO) { ctx.contentResolver.openOutputStream(u)?.use { it.write(doc.bytes) }; m.say(t("Saved")) }
+        if (u != null) scope.launch(Dispatchers.IO) { ctx.contentResolver.openOutputStream(u)?.use { it.write(cur) }; onMessage(t("Saved")) }
     }
 
     fun place() {
@@ -106,9 +93,9 @@ fun PdfScreen(m: Model, doc: PdfDoc) {
                 val aspect = p.bmp.height.toDouble() / p.bmp.width
                 val pg = pages!!.size(page)
                 val h = p.w * aspect * pg.first / pg.second
-                doc.bytes = withContext(Dispatchers.IO) { stamp(doc.bytes, page, p.png, p.x.toDouble(), p.y.toDouble(), p.w.toDouble(), h) }
+                cur = withContext(Dispatchers.IO) { PdfTools.writer.stamp(cur, page + 1, p.png, p.x.toDouble(), p.y.toDouble(), p.w.toDouble(), h) }
                 pending = null; rev++
-            } catch (e: Exception) { m.say(e.message ?: "error") }
+            } catch (e: Exception) { onMessage(e.message ?: "error") }
             busy = false
         }
     }
@@ -116,8 +103,8 @@ fun PdfScreen(m: Model, doc: PdfDoc) {
     fun startPlacing(bmp: Bitmap) { pending = Pending(bmp.png(), bmp) }
 
     Scaffold(topBar = {
-        TopAppBar(title = { Text(doc.name, maxLines = 1) },
-            navigationIcon = { IconButton({ m.pdf = null }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, t("Back")) } },
+        TopAppBar(title = { Text(name, maxLines = 1) },
+            navigationIcon = { IconButton(onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, t("Back")) } },
             actions = {
                 if (pending == null) {
                     IconButton({ signSheet = true }) { Icon(Icons.Filled.Draw, t("Sign")) }
@@ -127,12 +114,8 @@ fun PdfScreen(m: Model, doc: PdfDoc) {
                     Box {
                         IconButton({ menu = true }) { Icon(Icons.Filled.MoreVert, null) }
                         DropdownMenu(menu, { menu = false }) {
-                            val rt = doc.replyTo
-                            if (rt != null) DropdownMenuItem({ Text(t("Reply with this PDF")) }, { menu = false; m.replyTo(rt, false); m.draft?.files?.add(Api.Part(signedName(doc.name), "application/pdf", doc.bytes)); m.pdf = null })
-                            DropdownMenuItem({ Text(t("Send in a new message")) }, { menu = false; m.compose(Draft().also { it.files.add(Api.Part(signedName(doc.name), "application/pdf", doc.bytes)) }); m.pdf = null })
-                            DropdownMenuItem({ Text(t("Save to this device")) }, { menu = false; save.launch(signedName(doc.name)) })
-                            DropdownMenuItem({ Text(t("Share")) }, { menu = false; shareBytes(ctx, signedName(doc.name), "application/pdf", doc.bytes) })
-                            DropdownMenuItem({ Text(t("Save to Hearth Files")) }, { menu = false; m.saveToHearth(doc) })
+                            actions.forEach { ac -> DropdownMenuItem({ Text(ac.label) }, { menu = false; ac.run(signedName(name), cur) }) }
+                            DropdownMenuItem({ Text(t("Save to this device")) }, { menu = false; save.launch(signedName(name)) })
                         }
                     }
                 } else {
@@ -178,11 +161,6 @@ fun PdfScreen(m: Model, doc: PdfDoc) {
     if (textDialog) TextStampDialog(onDismiss = { textDialog = false }, onPick = { textDialog = false; startPlacing(it) })
 }
 
-fun signedName(n: String): String {
-    val base = n.removeSuffix(".pdf").removeSuffix(".PDF")
-    return if (base.endsWith("-signed")) "$base.pdf" else "$base-signed.pdf"
-}
-
 /** The picture being placed, drawn over the page where the person drags it. */
 @Composable
 private fun BoxScope.PlaceOverlay(p: Pending) {
@@ -195,7 +173,7 @@ private fun BoxScope.PlaceOverlay(p: Pending) {
             Image(p.bmp.asImageBitmap(), null, Modifier
                 .offset { IntOffset((p.x * size.width).roundToInt(), (p.y * size.height).roundToInt()) }
                 .size(with(dens) { wPx.toDp() }, with(dens) { hPx.toDp() })
-                .border(1.dp, Teal)
+                .border(1.dp, MaterialTheme.colorScheme.primary)
                 .pointerInput(size) {
                     detectDragGestures { c, d ->
                         c.consume()
@@ -291,12 +269,3 @@ fun TextStampDialog(onDismiss: () -> Unit, onPick: (Bitmap) -> Unit) {
         dismissButton = { TextButton(onDismiss) { Text(t("Cancel")) } })
 }
 
-fun Model.saveToHearth(doc: PdfDoc) {
-    viewModelScope.launch {
-        try {
-            val sp = doc.hearthSpace.ifEmpty { Api.getArr("/api/hearth/tree").objects().firstOrNull()?.optString("id") ?: "" }
-            Api.postBytes("/api/hearth/upload", doc.bytes, "space" to sp, "title" to doc.name.removeSuffix(".pdf"), "name" to signedName(doc.name))
-            say(t("Saved to Hearth Files"))
-        } catch (e: Exception) { say(e.message ?: t("Connect Hearth Files first")) }
-    }
-}

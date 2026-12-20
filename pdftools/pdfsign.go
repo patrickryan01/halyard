@@ -1,6 +1,6 @@
-// Package pdfsign writes onto PDFs for the phone: it places a signature picture on a page and builds a PDF from scanned pages. It uses
+// Package pdftools writes onto PDFs for the phone: it places a signature picture on a page and builds a PDF from scanned pages. It uses
 // pdfcpu (Apache-2.0), the same library the desktop command line uses for merge, split and form fill.
-package pdfsign
+package pdftools
 
 import (
 	"bytes"

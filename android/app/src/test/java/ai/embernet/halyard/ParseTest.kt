@@ -1,5 +1,6 @@
 package ai.embernet.halyard
 
+import ai.embernet.pdftools.signedName
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -9,7 +10,7 @@ class ParseTest {
     @Test fun threadFromTheCoreJson() {
         val t = parseThread(JSONObject("""{"id":"a1/t9","accountId":"a1","subject":"Lunch","snippet":"noon?","participants":["Sam","Pat"],"date":"2026-12-20T15:04:05Z","count":3,"unread":1,"starred":true,"hasAttachments":true}"""))
         assertEquals("a1/t9", t.id); assertEquals(listOf("Sam", "Pat"), t.people); assertEquals(3, t.count); assertTrue(t.starred && t.attach)
-        assertEquals(1766243045000L, t.date)
+        assertEquals(1797779045000L, t.date)
     }
 
     @Test fun messageWithAttachment() {

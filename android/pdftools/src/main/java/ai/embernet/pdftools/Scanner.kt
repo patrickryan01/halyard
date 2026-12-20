@@ -1,4 +1,4 @@
-package ai.embernet.halyard
+package ai.embernet.pdftools
 
 import android.graphics.Bitmap
 import org.opencv.android.OpenCVLoader
