@@ -45,7 +45,7 @@ fun initPdfTools() { PdfTools.writer = GoPdfWriter; PdfTools.t = { t(it) } }
 fun Model.openPdfBytes(ctx: Context, name: String, b: ByteArray, replyTo: Msg? = null) { pdf = PdfDoc(name, b, replyTo) }
 
 fun Model.openPdfUri(ctx: Context, u: Uri) {
-    val b = ctx.contentResolver.openInputStream(u)?.use { it.readBytes() } ?: return say(t("That file could not be opened"))
+    val b = try { ctx.contentResolver.openInputStream(u)?.use { it.readBytes() } } catch (_: Exception) { null } ?: return say(t("That file could not be opened"))
     openPdfBytes(ctx, uriName(ctx, u).ifEmpty { "document.pdf" }, b)
 }
 

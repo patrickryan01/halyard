@@ -26,6 +26,9 @@ func init() {
 func conf() *model.Configuration {
 	c := model.NewDefaultConfiguration()
 	c.ValidationMode = model.ValidationRelaxed
+	// the plainest file format: every viewer reads it, including the one built into Android
+	c.WriteObjectStream = false
+	c.WriteXRefStream = false
 	return c
 }
 
