@@ -529,3 +529,10 @@
 531|Ikke synkronisert ennå
 532|Synkroniserer {done} av {total}
 533|Synkroniserer...
+534|Gå til E-post
+535|Gå til PDF
+536|Åpne en PDF
+537|Åpne en PDF fra datamaskinen din. Merk den, fyll den ut, signer den, svert den og lagre den der du vil.
+538|Ingen PDF åpen
+539|Kunne ikke åpne {x}
+540|Skriv en signatur

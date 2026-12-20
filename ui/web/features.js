@@ -134,13 +134,16 @@ H.key = function (e) {
   // while typing, only combinations with Ctrl or Alt are shortcuts
   if (typing(e) && !/^(Ctrl|Alt)\+/.test(name)) return false;
   if ($('.scrim') && !/^Ctrl\+/.test(name)) return false;
+  // in another tool the keys belong to that tool: only the keys that switch tools reach this list
+  const inTool = H.tools && H.tools.current() !== 'mail';
+  if (inTool && !/^Ctrl\+/.test(name)) return false;
   const km = H.keymap();
   const seq = pending ? pending + ' ' + name : name;
   const hit = km[seq];
   const isPrefix = Object.keys(km).some(k => k.startsWith(seq + ' '));
   if (hit) {
     pending = ''; clearTimeout(pendTimer);
-    const c = hit.find(c => c.ctx === 'any' || (c.ctx === 'list' && inList()) || (c.ctx === 'open' && inConvo())) || null;
+    const c = hit.find(c => (c.ctx === 'any' || (c.ctx === 'list' && inList()) || (c.ctx === 'open' && inConvo())) && (!inTool || c.id.startsWith('tool-'))) || null;
     if (!c) return false;
     e.preventDefault();
     c.run();

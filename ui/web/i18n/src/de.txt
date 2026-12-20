@@ -529,3 +529,10 @@
 531|Noch nicht synchronisiert
 532|Synchronisiere {done} von {total}
 533|Synchronisiere...
+534|Zu E-Mail wechseln
+535|Zu PDF wechseln
+536|PDF öffnen
+537|Öffnen Sie ein PDF von Ihrem Computer. Markieren, ausfüllen, unterschreiben, schwärzen und speichern, wo Sie möchten.
+538|Kein PDF geöffnet
+539|{x} konnte nicht geöffnet werden
+540|Unterschrift eintippen
