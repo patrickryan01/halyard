@@ -20,6 +20,7 @@ H.tools = (function () {
     if (!t) return;
     cur = id;
     view.hidden = id === 'mail';
+    document.getElementById('app').inert = id !== 'mail'; // the window behind a tool is out of reach of Tab and screen readers
     if (id !== 'mail') { if (!t.mounted) { t.mounted = true; view.append(t.root = document.createElement('div')); t.root.className = 'toolroot'; t.mount(t.root); } for (const x of list) if (x.root) x.root.hidden = x !== t; }
     draw();
     if (id === 'mail' && typeof render === 'function') render();
@@ -69,5 +70,8 @@ H.tools.add({
     root.addEventListener('dragover', e => e.preventDefault());
     root.addEventListener('drop', async e => { e.preventDefault(); for (const f of Array.from(e.dataTransfer.files)) if (/pdf$/i.test(f.type) || /\.pdf$/i.test(f.name)) await add(f); });
     H.tools.openPdfFile = add;
+    H.tools.openPdfDialog = () => input.click();
   },
 });
+
+cmd('tool-pdf-open', 'Open a PDF', 'Ctrl+O', () => { H.tools.show('pdf'); if (H.tools.openPdfDialog) H.tools.openPdfDialog(); });
