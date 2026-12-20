@@ -31,7 +31,7 @@ pg.on('request', r => { const u = r.url(); if (!u.startsWith(origin) && !u.start
 const must = (c, m) => { if (!c) errors.push('FAILED: ' + m); };
 const shot = async n => { if (process.env.SHOTS) await pg.screenshot({ path: path.join(process.env.SHOTS, n + '.png') }); };
 await pg.goto(url); await pg.waitForSelector('.row');
-must(await pg.locator('#rail .railbtn').count() === 2, 'the rail has Mail and PDF');
+must(await pg.locator('#rail .railbtn').count() === 3, 'the rail has Mail, PDF and Files');
 must((await pg.locator('#rail .railbtn.on').getAttribute('data-tool')) === 'mail', 'Mail is the tool on first sight');
 await shot('rail-mail');
 await pg.click('#rail [data-tool=pdf]');

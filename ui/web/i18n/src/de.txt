@@ -536,3 +536,26 @@
 538|Kein PDF geöffnet
 539|{x} konnte nicht geöffnet werden
 540|Unterschrift eintippen
+541|PDF hochladen
+542|Alle Dateien
+543|Anzeigen
+544|Autor
+545|Größe
+546|Aktualisiert
+547|Aktionen
+548|Verschieben
+549|Keine Treffer
+550|Hier sind keine Dateien
+551|{x} hochgeladen
+552|Archiviert. Sie können es in Hearth wiederherstellen.
+553|Verbinden Sie zuerst Hearth
+554|In Hearth gespeichert
+555|In Hearth speichern
+556|Bei Hearth angemeldet als {x}
+557|Hearth verbinden
+558|Hearth-Adresse
+559|Token
+560|Hearth trennen
+561|Zu Dateien
+562|Ihre Dateien bleiben in Hearth, geordnet nach Abteilung und Ordner. Erstellen Sie in Hearth ein Token (Einstellungen, API-Tokens) und fügen Sie es hier mit der Hearth-Adresse ein.
+563|Kein Ordner

@@ -50,7 +50,7 @@ H.tools.add({
     const side = root.querySelector('.toolside');
     const slim = () => side.classList.toggle('slim', open.length > 0);
     const pick = i => { open.forEach((o, j) => { o.host.hidden = j !== i; o.tab.classList.toggle('on', j === i); o.tab.setAttribute('aria-selected', j === i); }); };
-    async function add(file) {
+    async function add(file, meta) {
       const host = document.createElement('div'); host.className = 'pdfhost tabhost';
       const tab = document.createElement('button'); tab.className = 'tab'; tab.setAttribute('role', 'tab');
       const label = document.createElement('span'); label.textContent = file.name; label.setAttribute('data-no-i18n', '');
@@ -62,7 +62,7 @@ H.tools.add({
       open.push(entry); tabs.append(tab); hosts.append(host); slim();
       tab.onclick = e => { const i = open.indexOf(entry); if (e.target === x) { open.splice(i, 1); tab.remove(); host.remove(); URL.revokeObjectURL(url); slim(); if (!open.length) hosts.innerHTML = '<div class="empty"><div><h2 style="font-weight:500">No PDF open</h2></div></div>'; else pick(Math.max(0, i - 1)); } else pick(i); };
       pick(open.length - 1);
-      try { await mountPdf(host, url); } catch (e) { toast(t('Could not open {x}', { x: file.name }), { err: true }); tab.onclick({ target: x }); }
+      try { const viewer = await mountPdf(host, url); if (meta && meta.hearthId) addHearthSave(host, viewer, meta, file.name); } catch (e) { toast(t('Could not open {x}', { x: file.name }), { err: true }); tab.onclick({ target: x }); }
     }
     const input = root.querySelector('[data-pdffile]');
     root.querySelector('[data-openpdf]').onclick = () => input.click();
@@ -75,3 +75,21 @@ H.tools.add({
 });
 
 cmd('tool-pdf-open', 'Open a PDF', 'Ctrl+O', () => { H.tools.show('pdf'); if (H.tools.openPdfDialog) H.tools.openPdfDialog(); });
+
+// A PDF opened from Hearth Files gets a Save to Hearth button that puts the edited file back on the same file in Hearth.
+function addHearthSave(host, viewer, meta, name) {
+  const b = document.createElement('button');
+  b.className = 'btn primary hearthsave'; b.textContent = 'Save to Hearth';
+  host.style.position = 'relative'; host.append(b);
+  b.onclick = async () => {
+    b.disabled = true;
+    try {
+      const reg = await viewer.registry;
+      const data = await reg.getPlugin('export').provides().saveAsCopy().toPromise();
+      const r = await fetch('/api/hearth/save?id=' + encodeURIComponent(meta.hearthId) + '&name=' + encodeURIComponent(name), { method: 'POST', body: new Blob([data], { type: 'application/pdf' }), headers: TOKEN ? { 'X-Token': TOKEN } : {} });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(j.error || 'could not save it');
+      toast(t('Saved to Hearth'), {});
+    } catch (e) { toast(e.message, { err: true }); } finally { b.disabled = false; }
+  };
+}

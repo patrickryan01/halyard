@@ -536,3 +536,26 @@
 538|Aucun PDF ouvert
 539|Impossible d'ouvrir {x}
 540|Taper une signature
+541|Téléverser un PDF
+542|Tous les fichiers
+543|Afficher
+544|Auteur
+545|Taille
+546|Mis à jour
+547|Actions
+548|Déplacer
+549|Aucun résultat
+550|Aucun fichier ici
+551|{x} téléversé
+552|Archivé. Vous pouvez le restaurer dans Hearth.
+553|Connectez d'abord Hearth
+554|Enregistré dans Hearth
+555|Enregistrer dans Hearth
+556|Connecté à Hearth en tant que {x}
+557|Connecter Hearth
+558|Adresse de Hearth
+559|Jeton
+560|Déconnecter Hearth
+561|Aller à Fichiers
+562|Vos fichiers restent dans Hearth, classés par service et par dossier. Créez un jeton dans Hearth (Paramètres, jetons d'API), puis collez-le ici avec l'adresse de Hearth.
+563|Aucun dossier

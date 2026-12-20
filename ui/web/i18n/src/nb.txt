@@ -536,3 +536,26 @@
 538|Ingen PDF åpen
 539|Kunne ikke åpne {x}
 540|Skriv en signatur
+541|Last opp en PDF
+542|Alle filer
+543|Vis
+544|Forfatter
+545|Størrelse
+546|Oppdatert
+547|Handlinger
+548|Flytt
+549|Ingen treff
+550|Ingen filer her
+551|{x} lastet opp
+552|Arkivert. Du kan gjenopprette den i Hearth.
+553|Koble til Hearth først
+554|Lagret i Hearth
+555|Lagre i Hearth
+556|Logget inn på Hearth som {x}
+557|Koble til Hearth
+558|Hearth-adresse
+559|Token
+560|Koble fra Hearth
+561|Gå til Filer
+562|Filene dine blir i Hearth, ordnet etter avdeling og mappe. Lag et token i Hearth (Innstillinger, API-tokens), og lim det inn her sammen med Hearth-adressen.
+563|Ingen mappe

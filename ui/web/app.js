@@ -245,7 +245,7 @@ function convoHtml() {
     if (open) {
       h += '<div class="body"><div class="bodyhost" data-body="' + i + '"></div></div>';
       const atts = (m.attachments || []).filter(a => !a.inline);
-      if (atts.length) h += '<div class="atts">' + atts.map(a => '<a class="att" href="' + attUrl(m, a) + '" download="' + esc(a.filename) + '" data-att' + (isPdf(a) ? ' data-pdf="' + esc(a.filename) + '"' : isImg(a) ? ' data-img="' + esc(a.filename) + '"' : '') + '>' + IC.clip + esc(a.filename) + ' <small>' + fmtSize(a.size) + '</small></a>').join('') + '</div>';
+      if (atts.length) h += '<div class="atts">' + atts.map(a => '<a class="att" href="' + attUrl(m, a) + '" download="' + esc(a.filename) + '" data-att' + (isPdf(a) ? ' data-pdf="' + esc(a.filename) + '"' : isImg(a) ? ' data-img="' + esc(a.filename) + '"' : '') + '>' + IC.clip + esc(a.filename) + ' <small>' + fmtSize(a.size) + '</small></a>' + (isPdf(a) ? '<button class="att hsave" data-hsave data-account="' + esc(m.accountId) + '" data-msg="' + esc(m.remoteId) + '" data-attid="' + esc(a.id) + '" data-name="' + esc(a.filename) + '">Save to Hearth</button>' : '')).join('') + '</div>';
       h += '<div class="foot"><button class="btn" data-reply="' + i + '">Reply</button><button class="btn" data-replyall="' + i + '">Reply all</button><button class="btn" data-fwd="' + i + '">Forward</button></div>';
     }
     h += '</div>';
