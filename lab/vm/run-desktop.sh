@@ -133,12 +133,12 @@ with smtplib.SMTP_SSL("127.0.0.1", 18465, context=ctx) as s:
 PY
 }
 sendmail 'A new message while you work'
-sleep 7; shot "$OUT/desktop-3-notification.ppm"
+sleep 2; shot "$OUT/desktop-3-notification.ppm"; sleep 2; shot "$OUT/desktop-3b-notification.ppm"
 $SSH 'journalctl --user --no-pager 2>/dev/null | tail -3; pgrep -x mako >/dev/null && echo "mako running"; busctl --user --no-pager 2>/dev/null | head -0' > "$OUT/desktop-notify.txt" || true
 # the window closes, the app keeps running in the tray
 $SSH 'export SWAYSOCK=$(ls /run/user/1000/sway-ipc.*.sock | head -1); swaymsg "[app_id=.*] kill"; sleep 3; pgrep -x halyard >/dev/null && echo "halyard still running after the window closed"' | tee "$OUT/desktop-after-close.txt"
 sleep 3; shot "$OUT/desktop-4-window-closed-tray.ppm"
 sendmail 'A new message after the window closed'
-sleep 8; shot "$OUT/desktop-5-notification-window-closed.ppm"
+sleep 2; shot "$OUT/desktop-5-notification-window-closed.ppm"; sleep 2; shot "$OUT/desktop-5b-notification-window-closed.ppm"
 $SSH 'journalctl -u halyard-desktop --no-pager | grep -i "mako" | tail -5; f=$(find ~ -name halyard.log | head -1); echo "app log $f"; grep -i "notification" "$f" | tail -10; pgrep -a mako || echo "mako is not running"' > "$OUT/desktop-session.log" || true
 echo "done: $OUT"
