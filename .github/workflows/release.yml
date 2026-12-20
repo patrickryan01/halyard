@@ -105,8 +105,26 @@ jobs:
           path: halyard-*.rpm
           retention-days: 90
 
+  deb:
+    needs: [test]
+    runs-on: ubuntu-latest
+    container: golang:1.27.5-bookworm
+    steps:
+      - run: apt-get update -qq && apt-get install -y -qq git libgtk-3-dev libwebkit2gtk-4.1-dev libsecret-1-dev dpkg-dev xz-utils
+      - uses: actions/checkout@v4
+      - name: build the deb
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          export HALYARD_VERSION="${GITHUB_REF_NAME#v}"
+          sh packaging/deb/build-deb.sh "$GITHUB_WORKSPACE"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: deb
+          path: halyard_*_amd64.deb
+          retention-days: 90
+
   publish:
-    needs: [windows, arch, rpm]
+    needs: [windows, arch, rpm, deb]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -122,4 +140,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           V="${GITHUB_REF_NAME#v}"
+          # the Linux installer, with this release's version written in, and one checksum file for every package it can fetch
+          sed "s/@VERSION@/$V/" packaging/install.sh > dist/install.sh
+          (cd dist && sha256sum halyard-"$V"-1-x86_64.pkg.tar.zst halyard-"$V"-0.x86_64.rpm halyard_"$V"_amd64.deb > SHA256SUMS)
           gh release create "$GITHUB_REF_NAME" --title "Halyard $V" --notes-file "release-notes/$V.md" dist/*

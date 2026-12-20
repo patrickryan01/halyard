@@ -19,13 +19,20 @@ Halyard is one desktop application, built three ways (Arch, EmberRTOS Desktop wh
 4. The browser tests pass: `node ui/test/smoke.mjs <demo build of halyardd>` (`go build -tags demo ./cmd/halyardd`), `node ui/test/features.mjs <halyardd>`, `node ui/test/live_add.mjs <halyardd>` and `node tools/i18n-check.mjs <demo build>`.
 5. `COMPLETENESS_DOC=<list> tools/completeness.sh <outdir>` runs all of the above and the list check, and prints COMPLETE.
 
-## 3. Build the three packages (`packaging/build.sh <version> arch|rpm|windows <dir>`, one at a time)
+## 3. Build the four packages (`packaging/build.sh <version> arch|rpm|deb|windows <dir>`, one at a time)
 
 | Target | Build | Gate |
 |---|---|---|
 | Arch | `makepkg` in an `archlinux` container from the `git archive` tarball | `halyard-<v>-1-x86_64.pkg.tar.zst` exists; `pacman -Qip` shows version and deps; the file list has `usr/bin/halyard`, `usr/bin/halyardd`, `usr/bin/halyardctl`, the desktop file and icons |
 | EmberRTOS Desktop (openSUSE Tumbleweed) | `rpmbuild` in a `tumbleweed` container | `halyard-<v>-0.x86_64.rpm` exists; `rpm -qpl` lists the same files; `rpm -qpR` shows the library deps |
+| Debian and Ubuntu | `packaging/deb/build-deb.sh` in a `golang` bookworm container with the GTK and WebKit headers | `halyard_<v>_amd64.deb` exists; `dpkg-deb -I` shows version and `Depends`; `dpkg-deb -c` lists the three binaries, the desktop file and icons |
 | Windows | `GOOS=windows` Go build, `makensis`, then `packaging/windows/sign.sh` on `halyard.exe`, `halyardd.exe`, `halyardctl.exe` and the installer with the release signing certificate (`SIGN_CERT_PFX_BASE64`, `SIGN_CERT_PASSWORD`) | `halyard-<v>-setup.exe` exists; `packaging/windows/verify-signed.sh` prints `signature ok` for every file against `packaging/windows/trust/halyard-code-signing.pem`; the build and the tag workflow both refuse to produce an unsigned release (`HALYARD_REQUIRE_SIGNING=1`) |
+
+## 3b. The Linux installer (`packaging/install.sh`, attached to every release with its version written in, next to `SHA256SUMS`)
+
+1. `SHA256SUMS` lists the Arch, rpm and deb packages and each checksum matches the file.
+2. In a clean container for each family (Arch, Tumbleweed or Fedora, Ubuntu), served the release's files, `curl ... | sh` installs the package, `halyard --version` runs, and a changed byte in the package makes it refuse and install nothing.
+3. The README install section names the same one line.
 
 ## 4. Proof in a VM (one VM at a time)
 
