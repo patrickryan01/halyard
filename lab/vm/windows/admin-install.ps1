@@ -1,7 +1,7 @@
 # Elevated part of the install. Output goes to C:\Users\Public\hp\admin-install.out.
 $o = 'C:\Users\Public\hp\admin-install.out'; Remove-Item $o -ErrorAction SilentlyContinue
 function O($m) { $m | Add-Content $o }
-$f = Get-Item C:\Users\Public\hp\halyard-1.0.0-setup.exe
+$f = Get-Item C:\Users\Public\hp\halyard-VERSION-setup.exe
 $sig = Get-AuthenticodeSignature $f.FullName
 O "installer: $($f.Name) $($f.Length) bytes"
 O "signature before trusting the certificate: $($sig.Status), signer $($sig.SignerCertificate.Subject)"

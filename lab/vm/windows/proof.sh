@@ -12,8 +12,11 @@ $V start
 for i in $(seq 1 90); do [ "$(curl -s http://127.0.0.1:$WINVM_PORT/admin/seen | cut -d. -f1)" -gt $(( $(date +%s) - 30 )) ] 2>/dev/null && break; sleep 5; done
 # the installer and uninstaller need admin; the host answers the UAC prompt with alt-y while the job runs
 uac() { (for i in $(seq 1 40); do sleep 4; $V key alt-y >/dev/null 2>&1; done) & KP=$!; "$@"; kill $KP 2>/dev/null || true; wait $KP 2>/dev/null || true; }
-for f in admin-install.ps1 admin-uninstall.ps1; do cp "$HERE/$f" "$W/files/"; done
-echo "== install"; uac $V run "$HERE/install.ps1" 600 | tee "$OUT/windows-install.txt"
+# the scripts name the installer; they follow the file being proved, so no version is written into them
+NAME=$(basename "$INST")
+for f in admin-install.ps1 admin-uninstall.ps1; do sed "s/halyard-VERSION-setup\.exe/$NAME/g" "$HERE/$f" > "$W/files/$f"; done
+sed "s/halyard-VERSION-setup\.exe/$NAME/g" "$HERE/install.ps1" > "$W/install-run.ps1"
+echo "== install"; uac $V run "$W/install-run.ps1" 600 | tee "$OUT/windows-install.txt"
 echo "== launch"; $V run "$HERE/launch.ps1" 120 | tee -a "$OUT/windows-install.txt"; sleep 5; $V shot "$OUT/win-1-first-run.png"
 echo "== account"; $V run "$HERE/account.ps1" 120 | tee -a "$OUT/windows-install.txt"; sleep 40; $V shot "$OUT/win-2-inbox.png"
 for t in dark light; do sed "s/@THEME@/$t/" "$HERE/settings.ps1.tmpl" > "$W/settings-$t.ps1"; $V run "$W/settings-$t.ps1" 60 >/dev/null; sleep 5; $V shot "$OUT/win-3-$t-theme.png"; done
