@@ -30,7 +30,7 @@ func (demoProv) Sync(_ context.Context, st string) (plugin.SyncResult, error) {
 func (demoProv) Send(context.Context, mailtypes.Outgoing) error { return nil }
 func (demoProv) Apply(context.Context, mailtypes.Action) error  { return nil }
 func (demoProv) Attachment(context.Context, string, string) ([]byte, string, error) {
-	return []byte("demo"), "text/plain", nil
+	return demoPDF(), "application/pdf", nil
 }
 func (demoProv) Contacts(context.Context, string) ([]mailtypes.Contact, error) { return nil, nil }
 func (demoProv) Watch(ctx context.Context, n func()) error                     { <-ctx.Done(); return nil }

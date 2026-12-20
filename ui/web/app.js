@@ -245,13 +245,14 @@ function convoHtml() {
     if (open) {
       h += '<div class="body"><div class="bodyhost" data-body="' + i + '"></div></div>';
       const atts = (m.attachments || []).filter(a => !a.inline);
-      if (atts.length) h += '<div class="atts">' + atts.map(a => '<a class="att" href="' + attUrl(m, a) + '" download="' + esc(a.filename) + '" data-att>' + IC.clip + esc(a.filename) + ' <small>' + fmtSize(a.size) + '</small></a>').join('') + '</div>';
+      if (atts.length) h += '<div class="atts">' + atts.map(a => '<a class="att" href="' + attUrl(m, a) + '" download="' + esc(a.filename) + '" data-att' + (isPdf(a) ? ' data-pdf="' + esc(a.filename) + '"' : '') + '>' + IC.clip + esc(a.filename) + ' <small>' + fmtSize(a.size) + '</small></a>').join('') + '</div>';
       h += '<div class="foot"><button class="btn" data-reply="' + i + '">Reply</button><button class="btn" data-replyall="' + i + '">Reply all</button><button class="btn" data-fwd="' + i + '">Forward</button></div>';
     }
     h += '</div>';
   });
   return h + '</div>';
 }
+const isPdf = a => /^application\/pdf\b/i.test(a.contentType || '') || /\.pdf$/i.test(a.filename || '');
 function attUrl(m, a, inline) {
   return '/api/attachment?account=' + encodeURIComponent(m.accountId) + '&msg=' + encodeURIComponent(m.remoteId) + '&att=' + encodeURIComponent(a.id) +
     '&name=' + encodeURIComponent(a.filename) + '&ct=' + encodeURIComponent(a.contentType || '') + (inline ? '&inline=1' : '') + tokQ();
