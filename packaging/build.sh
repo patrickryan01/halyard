@@ -1,6 +1,6 @@
 #!/bin/sh
 # Builds a package in a container, on a machine that has Podman, one at a time.
-#   packaging/build.sh VERSION arch|rpm|windows OUTDIR
+#   packaging/build.sh VERSION arch|rpm|deb|windows OUTDIR
 # Run from the repo root. The version tarball is made from HEAD. Sign-in client IDs come from the
 # environment (see packaging/common/build-flags.sh).
 set -eu
@@ -26,6 +26,11 @@ rpm)
     tar -xzOf /out/src/halyard-'"$V"'.tar.gz halyard-'"$V"'/packaging/rpm/halyard.spec > /root/rpmbuild/SPECS/halyard.spec
     rpmbuild -bb --define "_topdir /root/rpmbuild" --define "hver '"$V"'" /root/rpmbuild/SPECS/halyard.spec
     cp /root/rpmbuild/RPMS/*/halyard-*.rpm /out/pkg/' ;;
+deb)
+  podman run --rm --cpus "${HALYARD_BUILD_CPUS:-2}" $ENVS -v "$OUT:/out:Z" docker.io/library/golang:1.27.5-bookworm sh -ec '
+    apt-get update -qq >/dev/null && apt-get install -y -qq libgtk-3-dev libwebkit2gtk-4.1-dev libsecret-1-dev dpkg-dev xz-utils >/dev/null
+    mkdir -p /src && tar -xzf /out/src/halyard-'"$V"'.tar.gz -C /src && cd /src/halyard-'"$V"'
+    sh packaging/deb/build-deb.sh /out/pkg' ;;
 windows)
   # Signing: SIGN_CERT_PFX_BASE64 and SIGN_CERT_PASSWORD (the house certificate). HALYARD_REQUIRE_SIGNING=1 refuses to
   # produce an unsigned installer; every release build sets it. A rehearsal without the certificate says so.
