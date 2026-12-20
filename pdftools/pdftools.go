@@ -18,6 +18,11 @@ import (
 	"github.com/pdfcpu/pdfcpu/pkg/pdfcpu/types"
 )
 
+func init() {
+	// pdfcpu keeps a config folder under the user's config directory, which a phone app does not have: it must not try to make one.
+	api.DisableConfigDir()
+}
+
 func conf() *model.Configuration {
 	c := model.NewDefaultConfiguration()
 	c.ValidationMode = model.ValidationRelaxed

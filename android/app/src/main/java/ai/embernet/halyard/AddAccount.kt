@@ -5,6 +5,8 @@ import android.net.Uri
 import androidx.browser.customtabs.CustomTabsIntent
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -117,7 +119,7 @@ fun AddAccountScreen(m: Model, firstRun: Boolean) {
                         OutlinedTextField(smtpHost, { smtpHost = it }, Modifier.fillMaxWidth(), label = { Text(t("Outgoing server")) }, singleLine = true)
                         OutlinedTextField(smtpPort, { smtpPort = it }, Modifier.fillMaxWidth(), label = { Text(t("Outgoing port")) }, singleLine = true,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
-                        Row(verticalAlignment = Alignment.CenterVertically) { Switch(skipVerify, { skipVerify = it }); Spacer(Modifier.width(8.dp)); Text(t("Trust this server's certificate")) }
+                        Row(Modifier.toggleable(skipVerify, onValueChange = { skipVerify = it }, role = Role.Switch), verticalAlignment = Alignment.CenterVertically) { Switch(skipVerify, null); Spacer(Modifier.width(8.dp)); Text(t("Trust this server's certificate")) }
                         OutlinedTextField(username, { username = it }, Modifier.fillMaxWidth(), label = { Text(t("User name (if not the address)")) }, singleLine = true)
                     }
                     Button({ addPassword() }, Modifier.fillMaxWidth(), enabled = password.isNotEmpty() && !busy) { Text(t("Add account")) }

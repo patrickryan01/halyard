@@ -6,6 +6,7 @@ import (
 	"image/color"
 	"image/jpeg"
 	"image/png"
+	"os"
 	"testing"
 )
 
@@ -54,5 +55,20 @@ func TestScanThenSign(t *testing.T) {
 	// write for a visual check when asked
 	if p := testOut; p != "" {
 		writeFile(p, out)
+	}
+}
+
+// A phone app has no user config directory, and pdfcpu must not try to make one (it aborted the app until this test).
+func TestNoConfigFolderIsMade(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("XDG_CONFIG_HOME", home)
+	var b bytes.Buffer
+	_ = jpeg.Encode(&b, solid(100, 100, color.White), nil)
+	if _, err := FromImages([][]byte{b.Bytes()}); err != nil {
+		t.Fatal(err)
+	}
+	if es, _ := os.ReadDir(home); len(es) != 0 {
+		t.Fatalf("pdfcpu made %d entries under the config directory", len(es))
 	}
 }
