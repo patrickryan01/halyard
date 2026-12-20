@@ -1,3 +1,4 @@
+$ProgressPreference = "SilentlyContinue"  # the progress bar makes Invoke-WebRequest crawl
 New-Item -ItemType Directory -Force C:\Users\Public\hp | Out-Null
 Get-Process halyard -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 2
 # Fetches the installer, the certificate and the admin script, then runs the admin part elevated (the host answers the UAC prompt).
