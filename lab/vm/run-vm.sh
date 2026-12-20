@@ -19,8 +19,8 @@ SERVE=$W/serve; rm -rf "$SERVE"; mkdir -p "$SERVE"; cp "$PKG" "$SERVE/"
 (cd "$SERVE" && exec python3 -m http.server 8099 --bind 127.0.0.1 >/dev/null 2>&1) & HTTP=$!
 trap 'kill $HTTP $QEMU 2>/dev/null || true' EXIT
 PKGNAME=$(basename "$PKG")
-# seatd: Arch ships a unit and a seat group; openSUSE ships neither, so write the unit and use video
-if [ $KIND = arch ]; then SEATGRP=seat; SEATUNIT=""; else SEATGRP=video; SEATUNIT=true; fi
+# seatd: Arch's own unit is locked down and no longer starts here, and openSUSE ships none, so both get this unit and the video group
+SEATGRP=video; SEATUNIT=true
 if [ $KIND = arch ]; then
   INSTALL="pacman -Syu --noconfirm --needed cage seatd mesa ttf-dejavu libinput xorg-xwayland python && pacman -U --noconfirm /tmp/$PKGNAME"
 else
