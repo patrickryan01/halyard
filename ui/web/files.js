@@ -55,7 +55,7 @@ H.tools.add({
       drawTree(); await loadFiles();
     }
     async function openFile(f) {
-      if (f.kind !== 'pdf') { const seg = { doc: 'documents', sheet: 'sheets', deck: 'slides' }[f.kind]; api('open', { url: hearthUrl + '/' + seg + '/' + f.id }).catch(e => toast(e.message, { err: true })); return; }
+      if (f.kind !== 'pdf') { await H.tools.openEditor(f); return; }
       try {
         const r = await fetch('/api/hearth/file?id=' + encodeURIComponent(f.id), { headers: TOKEN ? { 'X-Token': TOKEN } : {} });
         if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'could not open it');

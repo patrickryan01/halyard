@@ -12,7 +12,7 @@ H.tools = (function () {
   document.body.classList.add('hasrail');
 
   function draw() {
-    rail.innerHTML = list.map(t => '<button class="railbtn' + (t.id === cur ? ' on' : '') + '" data-tool="' + t.id + '" title="' + esc(t.name) + '" aria-label="' + esc(t.name) + '"' + (t.id === cur ? ' aria-current="page"' : '') + '>' + t.icon + '<span>' + esc(t.name) + '</span></button>').join('');
+    rail.innerHTML = list.map(t => '<button class="railbtn' + (t.id === cur ? ' on' : '') + '" data-tool="' + t.id + '" title="' + esc(t.name) + '" aria-label="' + esc(t.name) + '"' + (t.id === cur ? ' aria-current="page"' : '') + '>' + t.icon + '<span' + (t.plain ? ' data-no-i18n' : '') + '>' + esc(t.name) + '</span></button>').join('');
     
   }
   function show(id) {
@@ -26,11 +26,17 @@ H.tools = (function () {
     if (id === 'mail' && typeof render === 'function') render();
     if (t.shown) t.shown();
   }
+  // An editor drawn by Hearth inside a tab holds the keyboard, so it hands Ctrl+1 to 6 up to the window with a message.
+  window.addEventListener('message', e => {
+    if (!e.data || e.data.halyard !== 'tool' || !/^http:\/\/127\.0\.0\.1:\d+$/.test(e.origin)) return;
+    const t = list.find(x => String(x.key) === String(e.data.key));
+    if (t) show(t.id);
+  });
   rail.addEventListener('click', e => { const b = e.target.closest('[data-tool]'); if (b) show(b.dataset.tool); });
   return {
     list, show, current: () => cur,
     add(t) {
-      list.push(t); draw();
+      list.push(t); list.sort((a, b) => a.key - b.key); draw();
       cmd('tool-' + t.id, 'Go to ' + t.name, t.key ? 'Ctrl+' + t.key : '', () => show(t.id));
     },
   };
@@ -41,7 +47,7 @@ H.tools.add({ id: 'mail', name: 'Mail', key: 1, icon: IC.mail });
 // ---------- PDF: open a PDF from the computer, one tab each, in the whole window ----------
 const PDF_ICON = '<svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6zm-1 7V3.500L18.500 9H13zM8 13h8v1.500H8V13zm0 3h8v1.500H8V16z"/></svg>';
 H.tools.add({
-  id: 'pdf', name: 'PDF', key: 2, icon: PDF_ICON,
+  id: 'pdf', name: 'PDF', key: 5, icon: PDF_ICON,
   mount(root) {
     root.innerHTML = '<aside class="toolside"><button class="btn primary newbtn" data-openpdf aria-label="Open a PDF" title="Open a PDF"><b class="plus">+</b><span class="lbl">Open a PDF</span></button><input type="file" accept="application/pdf,.pdf" multiple hidden data-pdffile><p class="hint lbl">Open a PDF from your computer. Mark it up, fill it in, sign it, redact it, and save it where you like.</p></aside>' +
       '<div class="toolmain"><div class="tabstrip" role="tablist"></div><div class="tabhosts"><div class="empty"><div><h2 style="font-weight:500">No PDF open</h2></div></div></div></div>';

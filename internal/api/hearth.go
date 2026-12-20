@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/patrickryan01/halyard/internal/hearthfiles"
+	"github.com/patrickryan01/halyard/internal/hearthproxy"
 )
 
 // hearthCall wraps the work that talks to Hearth: it first sends anything that was waiting, so the window sees the queue shrink as
@@ -78,7 +79,60 @@ func (s *Server) hearth() (*hearthfiles.Client, error) {
 	return hearthfiles.New(base, string(tok))
 }
 
+// editorDoor is the loopback door to the signed-in Hearth's editors, opened on first use and made again when the address or token changes.
+func (s *Server) editorDoor() (*hearthproxy.Door, error) {
+	c, err := s.hearth()
+	if err != nil {
+		return nil, err
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.door != nil && s.door.Same(c.Base, c.Token) {
+		return s.door, nil
+	}
+	if s.door != nil {
+		s.door.Close()
+		s.door = nil
+	}
+	d, err := hearthproxy.Open(c.Base, c.Token)
+	if err != nil {
+		return nil, err
+	}
+	s.door = d
+	return d, nil
+}
+
+var editorPaths = map[string]string{"doc": "/write/", "sheet": "/sheets/", "deck": "/slides/"}
+
 func (s *Server) hearthRoutes(h func(string, func(http.ResponseWriter, *http.Request))) {
+	// The address that draws one Hearth Documents, Sheets or Slides file as an editor on its own, for the tool's tab.
+	h("GET /api/hearth/editor", view(s, func(ctx context.Context, q func(string) string) (any, error) {
+		seg, ok := editorPaths[q("kind")]
+		id := q("id")
+		if !ok || id == "" || strings.ContainsAny(id, "/?#") {
+			return nil, errors.New("that is not a Documents, Sheets or Slides file")
+		}
+		d, err := s.editorDoor()
+		if err != nil {
+			return nil, err
+		}
+		return map[string]string{"url": d.URL(seg + id)}, nil
+	}))
+	// A new Documents, Sheets or Slides file in Hearth, in the folder the person is looking at.
+	h("POST /api/hearth/create", call(s, func(ctx context.Context, in struct {
+		Kind  string `json:"kind"`
+		Title string `json:"title"`
+		Space string `json:"space"`
+	}) (any, error) {
+		if _, ok := editorPaths[in.Kind]; !ok {
+			return nil, errors.New("that is not a Documents, Sheets or Slides file")
+		}
+		c, err := s.hearth()
+		if err != nil {
+			return nil, err
+		}
+		return c.Create(ctx, in.Kind, in.Title, "", in.Space)
+	}))
 	h("GET /api/hearth/status", func(w http.ResponseWriter, r *http.Request) {
 		c, err := s.hearth()
 		if err != nil {

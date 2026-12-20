@@ -1,0 +1,129 @@
+// Package hearthproxy opens Hearth's own Documents, Sheets and Slides editors inside Halyard. The editors are Hearth's pages and talk
+// to Hearth by plain same-origin requests, so this is a small loopback door in front of the signed-in Hearth: it carries the person's
+// token on every request, so no browser sign-in is needed, and it lets the editor page sit inside Halyard's window. Nothing in the
+// editors is copied or rewritten, so they stay as capable as Hearth's own and follow Hearth's releases.
+package hearthproxy
+
+import (
+	"context"
+	"crypto/rand"
+	"crypto/subtle"
+	"encoding/hex"
+	"errors"
+	"net"
+	"net/http"
+	"net/http/httputil"
+	"net/url"
+	"regexp"
+	"strings"
+	"time"
+)
+
+const cookieName = "halyard_editor"
+
+// Door is one running loopback listener for one Hearth and one token.
+type Door struct {
+	base   *url.URL
+	token  string
+	secret string
+	srv    *http.Server
+	Addr   string // 127.0.0.1:port
+}
+
+// Open starts the door. The secret is what makes the address useless to anything else on the computer: a page of Halyard opens
+// Door.URL(...), which carries it once and then holds it in a cookie.
+func Open(base, token string) (*Door, error) {
+	u, err := url.Parse(strings.TrimRight(base, "/"))
+	if err != nil || u.Host == "" {
+		return nil, errors.New("the Hearth address is not valid")
+	}
+	b := make([]byte, 24)
+	if _, err := rand.Read(b); err != nil {
+		return nil, err
+	}
+	d := &Door{base: u, token: token, secret: hex.EncodeToString(b)}
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		return nil, err
+	}
+	d.Addr = ln.Addr().String()
+	d.srv = &http.Server{Handler: d.handler(), ReadHeaderTimeout: 15 * time.Second}
+	go d.srv.Serve(ln)
+	return d, nil
+}
+
+// Close stops the door.
+func (d *Door) Close() error {
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	return d.srv.Shutdown(ctx)
+}
+
+// Same reports whether the door still serves this Hearth with this token.
+func (d *Door) Same(base, token string) bool {
+	return strings.TrimRight(base, "/") == d.base.String() && token == d.token
+}
+
+// URL is the address of one Hearth page, drawn without Hearth's menu and top bar.
+func (d *Door) URL(path string) string {
+	sep := "?"
+	if strings.Contains(path, "?") {
+		sep = "&"
+	}
+	return "http://" + d.Addr + path + sep + "embed=1&halyard=" + d.secret
+}
+
+var frameAncestors = regexp.MustCompile(`(^|;)\s*frame-ancestors[^;]*`)
+
+func (d *Door) handler() http.Handler {
+	origin := d.base.Scheme + "://" + d.base.Host
+	rp := &httputil.ReverseProxy{
+		FlushInterval: -1, // the live stream must not wait for a buffer to fill
+		Rewrite: func(r *httputil.ProxyRequest) {
+			r.SetURL(d.base)
+			r.Out.Host = d.base.Host
+			r.Out.Header.Set("Authorization", "Bearer "+d.token)
+			r.Out.Header.Del("Cookie")
+			if r.In.Header.Get("Origin") != "" {
+				r.Out.Header.Set("Origin", origin)
+			}
+			if r.In.Header.Get("Referer") != "" {
+				r.Out.Header.Set("Referer", origin+"/")
+			}
+			// Hearth's own check that a write comes from its own page: this door is that page.
+			r.Out.Header.Set("Sec-Fetch-Site", "same-origin")
+			q := r.Out.URL.Query()
+			q.Del("halyard")
+			r.Out.URL.RawQuery = q.Encode()
+		},
+		ModifyResponse: func(resp *http.Response) error {
+			h := resp.Header
+			h.Del("X-Frame-Options")
+			h.Del("Set-Cookie")
+			if csp := h.Get("Content-Security-Policy"); csp != "" {
+				h.Set("Content-Security-Policy", strings.TrimPrefix(frameAncestors.ReplaceAllString(csp, "${1}frame-ancestors 'self' *"), ";"))
+			}
+			if loc := h.Get("Location"); strings.HasPrefix(loc, origin) {
+				h.Set("Location", strings.TrimPrefix(loc, origin))
+			}
+			return nil
+		},
+		ErrorHandler: func(w http.ResponseWriter, r *http.Request, err error) {
+			http.Error(w, "Hearth did not answer: "+err.Error(), http.StatusBadGateway)
+		},
+	}
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		host, _, _ := net.SplitHostPort(r.Host)
+		if host != "127.0.0.1" {
+			http.Error(w, "bad host", http.StatusForbidden)
+			return
+		}
+		if s := r.URL.Query().Get("halyard"); s != "" && subtle.ConstantTimeCompare([]byte(s), []byte(d.secret)) == 1 {
+			http.SetCookie(w, &http.Cookie{Name: cookieName, Value: d.secret, Path: "/", HttpOnly: true, Secure: true, Partitioned: true, SameSite: http.SameSiteNoneMode})
+		} else if c, err := r.Cookie(cookieName); err != nil || subtle.ConstantTimeCompare([]byte(c.Value), []byte(d.secret)) != 1 {
+			http.Error(w, "unauthorized", http.StatusUnauthorized)
+			return
+		}
+		rp.ServeHTTP(w, r)
+	})
+}
