@@ -70,3 +70,16 @@ document.addEventListener('click', e => {
   e.preventDefault();
   openPdf(a.href, a.dataset.pdf);
 });
+
+// A picture attachment opens in the window too, full size, with a way to save it.
+function openImage(url, name) {
+  const el = dialog('<div class="pdfhead"><b>' + esc(name) + '</b><span><a class="btn" href="' + esc(url) + '" download="' + esc(name) + '">Save as file</a> <button class="btn" data-close>Close</button></span></div><div class="imghost"><img alt="' + esc(name) + '" src="' + esc(url) + '"></div>');
+  el.querySelector('.dialog').classList.add('pdfdialog');
+  return el;
+}
+document.addEventListener('click', e => {
+  const a = e.target.closest && e.target.closest('a.att[data-img]');
+  if (!a) return;
+  e.preventDefault();
+  openImage(a.href, a.dataset.img);
+});

@@ -183,3 +183,6 @@ body.hasrail #app{margin-left:64px;height:100%}
 .toolside.slim .newbtn{padding:10px 0;border-radius:14px}
 
 .tabhosts .empty{flex:1;height:auto}
+.imghost{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;background:var(--panel2);overflow:auto;padding:12px}
+.imghost img{max-width:100%;max-height:100%;object-fit:contain}
+.pdfhead a.btn{text-decoration:none;color:var(--text)}
