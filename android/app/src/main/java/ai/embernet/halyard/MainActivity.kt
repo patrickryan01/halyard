@@ -90,6 +90,7 @@ fun Root(m: Model) {
         else -> {
             val unread = m.folders.filter { it.role == "inbox" }.sumOf { it.unread }
             Scaffold(
+                contentWindowInsets = WindowInsets(0, 0, 0, 0),
                 snackbarHost = { SnackbarHost(snack) },
                 bottomBar = {
                     if (!wide) NavigationBar {
@@ -98,7 +99,7 @@ fun Root(m: Model) {
                     }
                 },
             ) { pad ->
-                Row(Modifier.padding(pad).fillMaxSize()) {
+                Row(Modifier.padding(pad).consumeWindowInsets(pad).fillMaxSize()) {
                     if (wide) NavigationRail {
                         Spacer(Modifier.height(8.dp))
                         for ((tb, ic, label) in tabs()) NavigationRailItem(selected = m.tab == tb, onClick = { m.tab = tb },

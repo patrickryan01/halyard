@@ -196,7 +196,7 @@ fun SignatureSheet(onDismiss: () -> Unit, onPick: (Bitmap) -> Unit) {
     var keep by remember { mutableStateOf(true) }
     var canvasSize by remember { mutableStateOf(androidx.compose.ui.unit.IntSize(1, 1)) }
     ModalBottomSheet(onDismiss) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.navigationBarsPadding().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             SecondaryTabRow(mode) {
                 listOf(t("Draw"), t("Type"), t("Saved")).forEachIndexed { i, s -> Tab(mode == i, { mode = i }, text = { Text(s) }, enabled = i != 2 || saved.exists()) }
             }
