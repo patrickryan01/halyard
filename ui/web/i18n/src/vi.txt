@@ -536,3 +536,26 @@
 538|Không có PDF nào đang mở
 539|Không mở được {x}
 540|Gõ chữ ký
+541|Tải lên PDF
+542|Tất cả tệp
+543|Hiển thị
+544|Tác giả
+545|Kích thước
+546|Cập nhật
+547|Thao tác
+548|Di chuyển
+549|Không có kết quả
+550|Chưa có tệp nào ở đây
+551|Đã tải lên {x}
+552|Đã lưu trữ. Bạn có thể khôi phục trong Hearth.
+553|Hãy kết nối Hearth trước
+554|Đã lưu vào Hearth
+555|Lưu vào Hearth
+556|Đã đăng nhập Hearth với tên {x}
+557|Kết nối Hearth
+558|Địa chỉ Hearth
+559|Mã thông báo
+560|Ngắt kết nối Hearth
+561|Đến Tệp
+562|Tệp của bạn vẫn nằm trong Hearth, được sắp xếp theo phòng ban và thư mục. Hãy tạo mã thông báo trong Hearth (Cài đặt, mã thông báo API) rồi dán vào đây cùng địa chỉ Hearth.
+563|Không có thư mục

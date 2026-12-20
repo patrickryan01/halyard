@@ -127,6 +127,7 @@ func (s *Server) Handler() http.Handler {
 		writeJSON(w, map[string]any{"enabled": s.MCPURL != "", "url": s.MCPURL, "token": s.MCPToken})
 	})
 	s.features(h)
+	s.hearthRoutes(h)
 	if s.UI != nil {
 		mux.Handle("/", s.UI)
 	}

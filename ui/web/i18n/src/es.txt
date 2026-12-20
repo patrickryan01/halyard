@@ -536,3 +536,26 @@
 538|Ningún PDF abierto
 539|No se pudo abrir {x}
 540|Escribir una firma
+541|Subir un PDF
+542|Todos los archivos
+543|Mostrar
+544|Autor
+545|Tamaño
+546|Actualizado
+547|Acciones
+548|Mover
+549|Nada coincide
+550|No hay archivos aquí
+551|{x} subido
+552|Archivado. Puede restaurarlo en Hearth.
+553|Conecte Hearth primero
+554|Guardado en Hearth
+555|Guardar en Hearth
+556|Sesión iniciada en Hearth como {x}
+557|Conectar Hearth
+558|Dirección de Hearth
+559|Token
+560|Desconectar Hearth
+561|Ir a Archivos
+562|Sus archivos se quedan en Hearth, organizados por departamento y carpeta. Cree un token en Hearth (Ajustes, tokens de API) y péguelo aquí junto con la dirección de Hearth.
+563|Sin carpeta
