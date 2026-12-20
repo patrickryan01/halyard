@@ -1,0 +1,25 @@
+# XcodeGen project for Halyard on iPhone and iPad (https://github.com/yonaskolb/XcodeGen). Written from the same Go core as the Android app and
+# built on the Mac mini once the Apple Developer enrollment clears:  sh ios/build-core.sh && xcodegen --spec ios/project.yml && xcodebuild ...
+name: Halyard
+options:
+  bundleIdPrefix: ai.embernet
+  deploymentTarget:
+    iOS: "16.0"
+targets:
+  Halyard:
+    type: application
+    platform: iOS
+    deploymentTarget: "16.0"
+    sources: [Halyard]
+    dependencies:
+      - framework: Core/Halyardcore.xcframework
+        embed: true
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: ai.embernet.halyard
+        MARKETING_VERSION: "1.0.0"
+        CURRENT_PROJECT_VERSION: "1"
+        TARGETED_DEVICE_FAMILY: "1,2"
+        INFOPLIST_FILE: Halyard/Info.plist
+        SWIFT_VERSION: "5.9"
+        ENABLE_BITCODE: NO

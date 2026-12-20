@@ -1,0 +1,75 @@
+name: android-release
+
+# Builds the Android App Bundle the stores take, signed with the UPLOAD key held in the Actions secrets ANDROID_KEYSTORE_B64 and
+# ANDROID_KEYSTORE_PASSWORD (the PKCS12 upload key in the codex, secrets/halyard-android/). The stores re-sign it. Run by hand, on main,
+# by the lead; never on push and never on the desktop's v* tag.
+on:
+  workflow_dispatch:
+    inputs:
+      version_code:
+        description: versionCode (above the last bundle a store holds)
+        required: true
+        default: '1'
+      version_name:
+        description: versionName
+        required: true
+        default: '1.0.0'
+
+permissions:
+  contents: read
+
+jobs:
+  release-aab:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.13'
+      - run: go test ./mobile ./internal/pdfsign
+      - name: Build the signed bundle and apk
+        env:
+          KS_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          VCODE: ${{ inputs.version_code }}
+          VNAME: ${{ inputs.version_name }}
+        run: |
+          set -eo pipefail
+          test -n "$KS_B64" && test -n "$KS_PASS" || { echo "the upload key is not set: refusing an unsigned release"; exit 1; }
+          export ANDROID_HOME=/usr/local/lib/android/sdk ANDROID_SDK_ROOT=/usr/local/lib/android/sdk
+          yes | sudo -E "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          sudo -E "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "ndk;27.2.12479018"
+          sudo chmod -R a+rwX "$ANDROID_HOME" || true
+          export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/27.2.12479018"
+          export ANDROID_USER_HOME="$RUNNER_TEMP/android-user"; mkdir -p "$ANDROID_USER_HOME"
+          go install golang.org/x/mobile/cmd/gomobile@$(go list -m -f '{{.Version}}' golang.org/x/mobile) golang.org/x/mobile/cmd/gobind@$(go list -m -f '{{.Version}}' golang.org/x/mobile)
+          export PATH="$PATH:$(go env GOPATH)/bin"
+          mkdir -p android/core
+          LDF=$(HALYARD_VERSION="$VNAME" sh packaging/common/build-flags.sh)
+          gomobile bind -target=android/arm64,android/arm,android/amd64 -androidapi 28 -javapkg ai.embernet -ldflags "$LDF" -o android/core/halyardcore.aar github.com/patrickryan01/halyard/mobile
+          printf '%s' "$KS_B64" | base64 -d > "$RUNNER_TEMP/upload.p12"
+          export HALYARD_ANDROID_KEYSTORE="$RUNNER_TEMP/upload.p12" HALYARD_ANDROID_KEYSTORE_PASSWORD="$KS_PASS" HALYARD_ANDROID_KEY_ALIAS=halyard-upload
+          gradle -p android bundleRelease assembleRelease --stacktrace -PhalyardVersionCode="$VCODE" -PhalyardVersionName="$VNAME"
+          AAB=$(find android/app/build/outputs/bundle/release -name '*.aab' | head -1); test -n "$AAB"
+          APK=$(find android/app/build/outputs/apk/release -name '*.apk' | head -1); test -n "$APK"
+          jarsigner -storetype PKCS12 -keystore "$RUNNER_TEMP/upload.p12" -storepass:env HALYARD_ANDROID_KEYSTORE_PASSWORD -sigalg SHA256withRSA -digestalg SHA-256 "$AAB" halyard-upload
+          jarsigner -verify -certs "$AAB" | sed -n '1,6p'
+          cp "$AAB" halyard-release.aab; cp "$APK" halyard-release.apk
+          rm -f "$RUNNER_TEMP/upload.p12"
+      - name: Read back the upload certificate fingerprint
+        run: keytool -printcert -jarfile halyard-release.aab | grep -E "Owner|SHA256"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: halyard-release
+          path: |
+            halyard-release.aab
+            halyard-release.apk
+          retention-days: 30

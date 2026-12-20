@@ -46,6 +46,7 @@ func Start(dataDir string) (*Core, error) {
 	}
 	os.Setenv("HALYARD_NO_KEYRING", "1")
 	os.Setenv("HALYARD_NO_MCP_HTTP", "1")
+	os.Setenv("HALYARD_NO_BROWSER", "1") // the app opens the sign-in page itself, in a browser tab
 	token := app.NewToken()
 	a, err := app.StartWith(dataDir, token, nil, false)
 	if err != nil {
@@ -89,8 +90,6 @@ func (c *Core) Close() {
 func SignPDF(pdf []byte, page int, png []byte, x, y, w, h, rotation float64) ([]byte, error) {
 	return pdfsign.Stamp(pdf, page, png, x, y, w, h, rotation)
 }
-
-
 
 // PDFBuilder collects scanned pages, in order, and writes them as one PDF.
 type PDFBuilder struct{ pages [][]byte }

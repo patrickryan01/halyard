@@ -1,0 +1,72 @@
+package ai.embernet.halyard
+
+import android.content.Intent
+import android.net.Uri
+import android.os.PowerManager
+import android.provider.Settings
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
+import org.json.JSONObject
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SettingsScreen(m: Model) {
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var remove by remember { mutableStateOf<Acct?>(null) }
+    fun set(k: String, v: String) = scope.launch {
+        try { Api.post("/api/settings", JSONObject().put(k, v)); m.refreshState() } catch (e: Exception) { m.say(e.message ?: "error") }
+    }
+    Scaffold(topBar = { TopAppBar(title = { Text(t("Settings")) }) }) { pad ->
+        Column(Modifier.padding(pad).fillMaxSize().verticalScroll(rememberScrollState())) {
+            Text(t("Accounts"), Modifier.padding(16.dp, 12.dp), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+            m.accounts.forEach { a ->
+                ListItem(headlineContent = { Text(a.email) }, supportingContent = { Text(if (a.lastError.isNotEmpty()) a.lastError else kindName(a.kind)) },
+                    leadingContent = { Box(Modifier.size(14.dp).clip(CircleShape).background(acctColor(a))) },
+                    trailingContent = { IconButton({ remove = a }) { Icon(Icons.Filled.Delete, t("Remove")) } })
+            }
+            ListItem(headlineContent = { Text(t("Add account")) }, leadingContent = { Icon(Icons.Filled.Add, null) }, modifier = Modifier.clickableRow { m.addingAccount = true })
+            HorizontalDivider()
+            Text(t("Mail"), Modifier.padding(16.dp, 12.dp), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+            SwitchRow(t("Notifications"), m.settings["notifications"] != "false") { set("notifications", if (it) "true" else "false") }
+            SwitchRow(t("Conversations"), m.settings["conversations"] != "false") { set("conversations", if (it) "true" else "false"); m.reload() }
+            SwitchRow(t("Load images in messages"), m.settings["loadImages"] == "true") { set("loadImages", if (it) "true" else "false") }
+            SwitchRow(t("Archive after reply"), m.settings["archiveAfterReply"] == "true") { set("archiveAfterReply", if (it) "true" else "false") }
+            HorizontalDivider()
+            Text(t("New mail while the app is closed"), Modifier.padding(16.dp, 12.dp), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+            val pm = ctx.getSystemService(PowerManager::class.java)
+            val exempt = pm.isIgnoringBatteryOptimizations(ctx.packageName)
+            ListItem(headlineContent = { Text(if (exempt) t("Halyard stays connected") else t("Let Halyard stay connected")) },
+                supportingContent = { Text(t("Your phone may pause mail to save battery. Allowing Halyard keeps new mail arriving.")) },
+                leadingContent = { Icon(Icons.Filled.BatteryChargingFull, null) },
+                modifier = Modifier.clickableRow { if (!exempt) ctx.startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + ctx.packageName)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) })
+            HorizontalDivider()
+            Text("Halyard " + BuildConfig.VERSION_NAME, Modifier.padding(16.dp), style = MaterialTheme.typography.bodySmall)
+        }
+    }
+    remove?.let { a ->
+        AlertDialog({ remove = null }, title = { Text(t("Remove account")) }, text = { Text(a.email) },
+            confirmButton = { TextButton({ m.removeAccount(a); remove = null }) { Text(t("Remove")) } }, dismissButton = { TextButton({ remove = null }) { Text(t("Cancel")) } })
+    }
+}
+
+private fun kindName(k: String) = when (k) { "google" -> "Gmail"; "microsoft" -> "Microsoft"; "imap" -> "IMAP"; "pop3" -> "POP3"; "jmap" -> "JMAP"; else -> k }
+
+@Composable
+private fun SwitchRow(label: String, on: Boolean, f: (Boolean) -> Unit) =
+    ListItem(headlineContent = { Text(label) }, trailingContent = { Switch(on, f) })
+
+private fun Modifier.clickableRow(f: () -> Unit) = this.then(Modifier.clickable { f() })

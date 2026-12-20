@@ -1,0 +1,281 @@
+package ai.embernet.halyard
+
+import android.content.Context
+import android.net.Uri
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import org.json.JSONArray
+import org.json.JSONObject
+import java.text.DateFormat
+import java.util.Date
+
+data class Acct(val id: String, val kind: String, val email: String, val name: String, val color: String, val lastError: String)
+data class Folder(val id: String, val accountId: String, val remoteId: String, val name: String, val role: String, val unread: Int, val total: Int, val isLabel: Boolean)
+data class Thr(val id: String, val accountId: String, val subject: String, val snippet: String, val people: List<String>, val date: Long, val count: Int, val unread: Int, val starred: Boolean, val attach: Boolean)
+data class Att(val id: String, val filename: String, val type: String, val size: Long, val inline: Boolean)
+data class Msg(
+    val id: String, val accountId: String, val remoteId: String, val threadId: String, val subject: String,
+    val fromName: String, val fromEmail: String, val to: List<String>, val cc: List<String>, val date: Long,
+    val text: String, val html: String, val messageId: String, val references: List<String>, val read: Boolean,
+    val starred: Boolean, val attachments: List<Att>,
+)
+
+fun JSONObject.str(k: String) = if (isNull(k)) "" else optString(k, "")
+
+fun parseAcct(o: JSONObject) = Acct(o.str("id"), o.str("kind"), o.str("email"), o.str("name"), o.str("color"), o.str("lastError"))
+fun parseFolder(o: JSONObject) = Folder(o.str("id"), o.str("accountId"), o.str("remoteId"), o.str("name"), o.str("role"), o.optInt("unread"), o.optInt("total"), o.optBoolean("isLabel"))
+fun parseThread(o: JSONObject) = Thr(
+    o.str("id"), o.str("accountId"), o.str("subject"), o.str("snippet"),
+    o.optJSONArray("participants")?.strings() ?: emptyList(), parseTime(o.str("date")), o.optInt("count", 1), o.optInt("unread"),
+    o.optBoolean("starred"), o.optBoolean("hasAttachments"),
+)
+fun addr(o: JSONObject?) = if (o == null) "" else o.str("email").let { e -> o.str("name").let { n -> if (n.isEmpty()) e else "$n <$e>" } }
+fun parseMsg(o: JSONObject): Msg {
+    fun list(k: String) = o.optJSONArray(k)?.objects()?.map { addr(it) } ?: emptyList()
+    val from = o.optJSONObject("from")
+    return Msg(
+        o.str("id"), o.str("accountId"), o.str("remoteId"), o.str("threadId"), o.str("subject"),
+        from?.str("name") ?: "", from?.str("email") ?: "", list("to"), list("cc"), parseTime(o.str("date")),
+        o.str("bodyText"), o.str("bodyHtml"), o.str("messageId"), o.optJSONArray("references")?.strings() ?: emptyList(),
+        o.optBoolean("read"), o.optBoolean("starred"),
+        o.optJSONArray("attachments")?.objects()?.map { Att(it.str("id"), it.str("filename"), it.str("contentType"), it.optLong("size"), it.optBoolean("inline")) } ?: emptyList(),
+    )
+}
+
+fun parseTime(s: String): Long = try {
+    java.time.OffsetDateTime.parse(s).toInstant().toEpochMilli()
+} catch (_: Exception) { 0L }
+
+fun whenText(ms: Long): String {
+    if (ms == 0L) return ""
+    val now = System.currentTimeMillis()
+    val d = Date(ms)
+    return if (now - ms < 20 * 3600_000L) DateFormat.getTimeInstance(DateFormat.SHORT).format(d) else DateFormat.getDateInstance(DateFormat.MEDIUM).format(d)
+}
+
+enum class Section { Mail, Files, Pdf, Scan, More }
+
+/** A message being written. */
+class Draft(var accountId: String = "", var to: String = "", var cc: String = "", var subject: String = "", var body: String = "",
+            var inReplyTo: String = "", var references: String = "", var threadHint: String = "") {
+    val files = mutableStateListOf<Api.Part>()
+}
+
+class Model : ViewModel() {
+    var ready by mutableStateOf(false)
+    var accounts by mutableStateOf<List<Acct>>(emptyList())
+    var folders by mutableStateOf<List<Folder>>(emptyList())
+    var settings by mutableStateOf<Map<String, String>>(emptyMap())
+    var tab by mutableStateOf(Section.Mail)
+    var accountFilter by mutableStateOf("") // empty is every account
+    var folderRole by mutableStateOf("inbox")
+    var folderId by mutableStateOf("")
+    var query by mutableStateOf("")
+    var threads by mutableStateOf<List<Thr>>(emptyList())
+    var loading by mutableStateOf(false)
+    var syncing by mutableStateOf(false)
+    var syncText by mutableStateOf("")
+    var openThread by mutableStateOf<Thr?>(null)
+    var messages by mutableStateOf<List<Msg>>(emptyList())
+    var draft by mutableStateOf<Draft?>(null)
+    var addingAccount by mutableStateOf(false)
+    var toast by mutableStateOf<String?>(null)
+    var outbox by mutableStateOf<List<JSONObject>>(emptyList())
+    var undoId by mutableStateOf<String?>(null)
+    var pdf by mutableStateOf<PdfDoc?>(null)
+    var hearth by mutableStateOf<JSONObject?>(null)
+    /** A message being written when the person went off to scan or sign something for it. */
+    var pendingDraft by mutableStateOf<Draft?>(null)
+    private var eventSeq = 0
+    private var poller: Job? = null
+
+    fun start() {
+        viewModelScope.launch {
+            try { Core.start(App.instance) } catch (e: Exception) { toast = e.message; return@launch }
+            refreshState()
+            ready = true
+            if (accounts.isEmpty()) addingAccount = true
+            reload()
+            pollEvents()
+        }
+    }
+
+    fun say(s: String) { toast = s }
+
+    suspend fun refreshState() {
+        try {
+            val st = Api.getObj("/api/state")
+            accounts = st.getJSONArray("accounts").objects().map(::parseAcct)
+            folders = st.getJSONArray("folders").objects().map(::parseFolder)
+            outbox = st.optJSONArray("outbox")?.objects() ?: emptyList()
+            val s = st.getJSONObject("settings")
+            settings = s.keys().asSequence().associateWith { s.getString(it) }
+        } catch (e: Exception) { say(e.message ?: "error") }
+    }
+
+    fun reload() {
+        viewModelScope.launch {
+            loading = true
+            try {
+                val folder = if (query.isNotEmpty()) "" else folderFor()
+                threads = Api.getArr("/api/threads", "account" to accountFilter, "folder" to folder, "q" to if (query.isEmpty() && folderRole == "starred" && folderId.isEmpty()) "is:starred" else query, "limit" to 200,
+                    "flat" to if (settings["conversations"] == "false") "1" else "")
+                    .objects().map(::parseThread)
+            } catch (e: Exception) { say(e.message ?: "error") }
+            loading = false
+        }
+    }
+
+    /** What the thread list asks for: a folder id, or "role:inbox" for that role across the chosen accounts. */
+    private fun folderFor(): String = when {
+        folderId.isNotEmpty() -> folderId
+        folderRole == "starred" || folderRole == "snoozed" -> if (folderRole == "starred") "" else "snoozed"
+        else -> "role:$folderRole"
+    }
+
+    fun pickRole(role: String) { folderRole = role; folderId = ""; openThread = null; reload() }
+    fun pickFolder(f: Folder) { folderId = f.id; folderRole = f.role; accountFilter = f.accountId; openThread = null; reload() }
+    fun pickAccount(id: String) { accountFilter = id; folderId = ""; openThread = null; reload() }
+    fun search(q: String) { query = q; reload() }
+
+    fun syncNow() {
+        if (syncing) return
+        viewModelScope.launch {
+            syncing = true
+            try { Api.post("/api/sync", timeoutMs = 300_000) } catch (e: Exception) { say(e.message ?: "error") }
+            syncing = false
+            refreshState(); reload()
+        }
+    }
+
+    fun open(t: Thr) {
+        openThread = t
+        messages = emptyList()
+        viewModelScope.launch {
+            try {
+                messages = Api.getArr("/api/thread", "id" to t.id).objects().map(::parseMsg)
+                if (t.unread > 0) { act("read", listOf(t.id), quiet = true) }
+            } catch (e: Exception) { say(e.message ?: "error") }
+        }
+    }
+
+    fun act(kind: String, ids: List<String>, folder: String = "", quiet: Boolean = false) {
+        val acct = ids.firstOrNull()?.substringBefore("/") ?: ""
+        viewModelScope.launch {
+            try {
+                Api.post("/api/act", JSONObject().put("kind", kind).put("threadIds", JSONArray(ids)).put("folderId", folder).put("accountId", acct))
+                if (!quiet && kind in setOf("archive", "trash", "spam", "move")) { openThread = null }
+                refreshState(); reload()
+            } catch (e: Exception) { say(e.message ?: "error") }
+        }
+    }
+
+    fun compose(d: Draft = Draft()) {
+        if (d.accountId.isEmpty()) d.accountId = accountFilter.ifEmpty { accounts.firstOrNull()?.id ?: "" }
+        draft = d
+        tab = Section.Mail
+    }
+
+    fun replyTo(m: Msg, all: Boolean) {
+        val me = accounts.firstOrNull { it.id == m.accountId }?.email ?: ""
+        val to = (listOf(m.fromEmail.ifEmpty { "" }) + if (all) m.to.map { it.substringAfter("<", it).trimEnd('>') } else emptyList()).filter { it.isNotEmpty() && !it.equals(me, true) }
+        val cc = if (all) m.cc.map { it.substringAfter("<", it).trimEnd('>') }.filter { !it.equals(me, true) } else emptyList()
+        val subj = if (m.subject.startsWith("Re:", true)) m.subject else "Re: ${m.subject}"
+        compose(Draft(m.accountId, to.distinct().joinToString(", "), cc.joinToString(", "), subj, "\n\n" + t("On") + " " + whenText(m.date) + ", " + m.fromName.ifEmpty { m.fromEmail } + ":\n" +
+            m.text.lines().take(200).joinToString("\n") { "> $it" }, m.messageId, (m.references + m.messageId).joinToString(" "), m.threadId))
+    }
+
+    fun forward(m: Msg) {
+        val subj = if (m.subject.startsWith("Fwd:", true)) m.subject else "Fwd: ${m.subject}"
+        val d = Draft(m.accountId, "", "", subj, "\n\n---------- " + t("Forwarded message") + " ----------\n" + t("From") + ": " + addr(JSONObject().put("name", m.fromName).put("email", m.fromEmail)) + "\n" + t("Subject") + ": " + m.subject + "\n\n" + m.text)
+        compose(d)
+    }
+
+    fun send(d: Draft) {
+        viewModelScope.launch {
+            try {
+                val j = JSONObject().put("accountId", d.accountId).put("to", d.to).put("cc", d.cc).put("subject", d.subject).put("bodyText", d.body)
+                    .put("inReplyTo", d.inReplyTo).put("references", d.references).put("threadHint", d.threadHint)
+                val r = Api.send(j, d.files.toList())
+                draft = null
+                undoId = r.optString("id")
+                val ms = r.optLong("undoMs", 0)
+                say(t("Sent"))
+                if (ms > 0) { delay(ms + 500) }
+                if (undoId == r.optString("id")) undoId = null
+                refreshState()
+            } catch (e: Exception) { say(e.message ?: "error") }
+        }
+    }
+
+    fun undoSend() {
+        val id = undoId ?: return
+        undoId = null
+        viewModelScope.launch {
+            try {
+                val r = Api.post("/api/undo", JSONObject().put("ID", id))
+                say(if (r.optBoolean("undone")) t("Undone") else t("Already sent"))
+            } catch (e: Exception) { say(e.message ?: "error") }
+        }
+    }
+
+    private fun pollEvents() {
+        poller?.cancel()
+        poller = viewModelScope.launch {
+            while (true) {
+                try {
+                    val r = Api.getObj("/api/events", "since" to eventSeq, timeoutMs = 40_000)
+                    eventSeq = r.optInt("seq", eventSeq)
+                    val evs = r.optJSONArray("events")?.objects() ?: emptyList()
+                    var changed = false
+                    for (e in evs) {
+                        when (e.str("type")) {
+                            "new", "synced", "syncdone", "accounts", "outbox", "sent", "snooze" -> changed = true
+                            "syncing" -> syncText = e.str("text")
+                            "error" -> if (e.str("text").isNotEmpty()) syncText = e.str("text")
+                        }
+                    }
+                    if (changed) { refreshState(); if (openThread == null) reload() }
+                } catch (_: Exception) { delay(3000) }
+            }
+        }
+    }
+
+    // ---- accounts ----
+
+    fun removeAccount(a: Acct) {
+        viewModelScope.launch {
+            try {
+                Api.post("/api/accounts/remove", JSONObject().put("id", a.id))
+                if (accountFilter == a.id) accountFilter = ""
+                refreshState(); reload()
+            } catch (e: Exception) { say(e.message ?: "error") }
+        }
+    }
+
+    fun accountAdded() {
+        viewModelScope.launch { refreshState(); addingAccount = false; reload() }
+    }
+
+    // ---- Hearth Files ----
+
+    fun hearthStatus() {
+        viewModelScope.launch {
+            hearth = try { Api.getObj("/api/hearth/status") } catch (_: Exception) { JSONObject().put("connected", false) }
+        }
+    }
+
+    fun uriName(ctx: Context, u: Uri): String {
+        ctx.contentResolver.query(u, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+            if (c.moveToFirst()) return c.getString(0) ?: "file"
+        }
+        return u.lastPathSegment ?: "file"
+    }
+}

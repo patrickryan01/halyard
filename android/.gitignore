@@ -1,0 +1,5 @@
+core/
+build/
+.gradle/
+local.properties
+*.aar

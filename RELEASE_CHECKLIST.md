@@ -49,3 +49,14 @@ Anything above that did not run, such as a sign in that waits on a client regist
 ## 6. Publish
 
 Only the maintainer pushes the version tag. The tag workflow builds the packages and refuses an unsigned Windows installer. After it finishes, install each package once from the release page and read the logs.
+
+## 7. The phone and tablet app (Android, `android/`)
+
+Halyard for Android (`ai.embernet.halyard`) is the same Go core as the desktop app, compiled into the app with gomobile under Kotlin and Compose screens. It carries mail, a PDF viewer and signer, and a document scanner. It never carries the Documents, Sheets or Slides editors; those are desktop only. It ships on Google Play, the Samsung Galaxy Store and the Amazon Appstore from one signed bundle. The iPhone and iPad app is written from the same core and built on the Mac mini once the Apple Developer enrollment clears.
+
+1. `main` is the commit you mean to release, the desktop release it rides on (if any) is tagged and green, and `android` is green on it: it runs the Go tests for `mobile` and `internal/pdfsign`, builds the core with gomobile, then runs the unit tests, lint and the debug build.
+2. Parity: every mail feature the desktop's `COMPLETENESS.md` lists that the phone can do has its phone side in this release, or the line names the bead that carries it.
+3. `versionCode` is above the last bundle any store holds. Play and Amazon refuse a code that is not above the last one.
+4. Run the `android-release` workflow by hand on `main` with the `version_code` and `version_name`. It builds the core with the version, builds `bundleRelease` and `assembleRelease` with R8, signs the bundle with the upload key in the Actions secrets (`ANDROID_KEYSTORE_B64`, `ANDROID_KEYSTORE_PASSWORD`, the PKCS12 key in the codex `secrets/halyard-android/`), and reads the fingerprint back. The fingerprint is the one in that folder's README.
+5. Proof on an emulator at phone, 7 inch and 10 inch tablet sizes against the mail lab (`lab/stalwart.sh`): add an account by app password, read, search, reply, forward, send with an attachment, open a PDF attachment, sign it and reply with it, scan two pages into a PDF, connect Hearth Files and open a PDF from it. Screens go in the maintainer's evidence folder.
+6. Stores: the listing and Data safety answers are in `android/store/`. Only the lead posts READY TO TAG, with the commit, the run link, the bundle's sha256 and the fingerprint line. Uploading to a store is done by the maintainer from the prompts in the maintainer's records.

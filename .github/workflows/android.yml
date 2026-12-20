@@ -1,0 +1,54 @@
+name: android
+
+# Builds the Android app (Kotlin, in android/) with the Halyard core compiled in by gomobile, to a debug APK, and runs the Go tests for the
+# phone core and the unit tests and lint for the app. The debug APK is for testing and is never uploaded to a store. The signed release
+# bundle is the separate "android-release" workflow, run by hand.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: ['android/**', 'mobile/**', 'internal/pdfsign/**', 'internal/app/**', '.github/workflows/android*.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  debug-apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.13'
+      - run: go test ./mobile ./internal/pdfsign
+      - name: The core as an AAR
+        run: |
+          set -eo pipefail
+          export ANDROID_HOME=/usr/local/lib/android/sdk ANDROID_SDK_ROOT=/usr/local/lib/android/sdk
+          yes | sudo -E "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          sudo -E "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "ndk;27.2.12479018"
+          sudo chmod -R a+rwX "$ANDROID_HOME" || true
+          export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/27.2.12479018"
+          go install golang.org/x/mobile/cmd/gomobile@$(go list -m -f '{{.Version}}' golang.org/x/mobile) golang.org/x/mobile/cmd/gobind@$(go list -m -f '{{.Version}}' golang.org/x/mobile)
+          export PATH="$PATH:$(go env GOPATH)/bin"
+          mkdir -p android/core
+          gomobile bind -target=android/arm64,android/arm,android/amd64 -androidapi 28 -javapkg ai.embernet -o android/core/halyardcore.aar github.com/patrickryan01/halyard/mobile
+      - name: Build the debug APK, run the tests and lint
+        run: |
+          set -eo pipefail
+          export ANDROID_HOME=/usr/local/lib/android/sdk ANDROID_SDK_ROOT=/usr/local/lib/android/sdk
+          export ANDROID_USER_HOME="$RUNNER_TEMP/android-user"; mkdir -p "$ANDROID_USER_HOME"
+          gradle -p android testDebugUnitTest assembleDebug lintDebug --stacktrace
+          cp "$(find android/app/build/outputs/apk/debug -name '*.apk' | head -1)" halyard-debug.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: halyard-debug-apk
+          path: halyard-debug.apk
+          retention-days: 14
