@@ -20,6 +20,9 @@ const must = (c, m) => { if (!c) errors.push('FAILED: ' + m); };
 await pg.goto(url); await pg.waitForSelector('.row');
 await pg.click('.row >> text=Weekly safety walk notes'); await pg.waitForSelector('.convo');
 await pg.waitForSelector('a.att[data-pdf]');
+// a link that has keyboard focus shows the same accent ring as a button
+const ring = await pg.evaluate(() => { const a = document.querySelector('a.att[data-pdf]'); a.focus({ focusVisible: true }); const c = getComputedStyle(a); return c.outlineStyle !== 'none' && c.outlineWidth === '2px'; });
+must(ring, 'a focused attachment link shows the accent ring');
 await pg.click('a.att[data-pdf] >> nth=0');
 await pg.waitForSelector('.pdfdialog');
 await pg.locator('.pdfdialog >> text=Annotate').first().waitFor({ timeout: 60000 });
