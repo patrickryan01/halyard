@@ -181,3 +181,5 @@ body.hasrail #app{margin-left:64px;height:100%}
 .toolside.slim .lbl{display:none}
 .toolside.slim .plus{display:inline}
 .toolside.slim .newbtn{padding:10px 0;border-radius:14px}
+
+.tabhosts .empty{flex:1;height:auto}

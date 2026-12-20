@@ -42,6 +42,12 @@ await shot('rail-pdf-empty');
 // keys typed in a tool are not mail shortcuts: e archives and # deletes in Mail, and nothing may happen here
 await pg.keyboard.press('e'); await pg.keyboard.press('#'); await pg.keyboard.press('g'); await pg.keyboard.press('i');
 must((await pg.locator('.toast, #toasts > *').count()) === 0, 'no mail shortcut ran in the PDF tool');
+// Tab never reaches the mail window hidden behind the tool
+for (let i = 0; i < 6; i++) await pg.keyboard.press('Tab');
+must(await pg.evaluate(() => !document.getElementById('app').contains(document.activeElement)), 'Tab stays out of the mail window behind a tool');
+// Ctrl+O asks for a PDF with the system file chooser
+const [chooser] = await Promise.all([pg.waitForEvent('filechooser', { timeout: 5000 }).catch(() => null), pg.keyboard.press('Control+o')]);
+must(!!chooser, 'Ctrl+O opens the file chooser');
 await pg.setInputFiles('[data-pdffile]', { name: 'rail-test.pdf', mimeType: 'application/pdf', buffer: pdf() });
 await pg.waitForSelector('.tabstrip .tab');
 must((await pg.locator('.tabstrip .tab').count()) === 1, 'the PDF is a tab');
