@@ -139,11 +139,9 @@ func fileArgs(args []string) []string {
 			continue
 		}
 		if st, err := os.Stat(a); err == nil && !st.IsDir() {
-			for _, e := range office.Readable {
-				if office.Ext(a) == e && e != "pdf" {
-					abs, _ := filepath.Abs(a)
-					out = append(out, abs)
-				}
+			if k := office.KindOf(office.Ext(a)); k != "" && office.Ext(a) != "pdf" {
+				abs, _ := filepath.Abs(a)
+				out = append(out, abs)
 			}
 		}
 	}

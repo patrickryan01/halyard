@@ -25,8 +25,8 @@
   const ONE = { doc: 'Document', sheet: 'Sheet', deck: 'Slides' };
   const KEY = { doc: 2, sheet: 3, deck: 4 };
   const tools = {};
-  // the kinds that open files from this computer (Sheets and Slides join as their offline editors land)
-  const LOCAL = { doc: true };
+  // every kind opens files from this computer, with no network
+  const LOCAL = { doc: true, sheet: true, deck: true };
 
   function make(kind) {
     H.tools.add({
@@ -98,7 +98,8 @@
         // the editor tells its tab when the file changed or was saved, or got a new name
         window.addEventListener('message', ev => {
           const m = ev.data;
-          if (kind === 'doc' && m && m.halyard === 'openfile' && m.file && ev.source) { tools.doc.openLocal(m.file); return; }
+          // an editor's own Open a file asks the window to open what was chosen, in the tool that file belongs to
+          if (m && m.halyard === 'openfile' && m.file && ev.source) { if (kind === (m.file.kind || 'doc')) { H.tools.show(kind); tools[kind].openLocal(m.file); } return; }
           if (!m || m.halyard !== 'doc') return;
           const en = entries.find(o => o.frame && o.frame.contentWindow === ev.source);
           if (!en) return;
@@ -119,13 +120,13 @@
   for (const k of ['doc', 'sheet', 'deck']) make(k);
   // a file handed to the program (double click, "open with", the command line) opens in Documents; closing the window with unsaved changes asks first
   if (window.runtime && window.runtime.EventsOn) {
-    window.runtime.EventsOn('openfile', async f => { if (!f || !f.id) return; H.tools.show('doc'); if (tools.doc) await tools.doc.openLocal(f); });
+    window.runtime.EventsOn('openfile', async f => { if (!f || !f.id) return; const k = tools[f.kind] ? f.kind : 'doc'; H.tools.show(k); if (tools[k]) await tools[k].openLocal(f); });
     window.runtime.EventsOn('beforeclose', async () => {
-      const dirty = ((tools.doc && tools.doc.entries) || []).filter(o => o.local && o.dirty);
+      const dirty = ['doc', 'sheet', 'deck'].flatMap(k => ((tools[k] && tools[k].entries) || []).map(o => ({ o, k }))).filter(x => x.o.local && x.o.dirty).map(x => ({ ...x.o, kind: x.k }));
       if (!dirty.length) return api('office/quit', {}).catch(() => {});
       const a = await askSave(dirty.map(o => o.title));
       if (a === 'cancel') return;
-      if (a === 'save') for (const o of dirty) if (!(await tools.doc.saveEntry(o))) return;
+      if (a === 'save') for (const o of dirty) if (!(await tools[o.kind].saveEntry(o))) return;
       api('office/quit', {}).catch(() => {});
     });
   }

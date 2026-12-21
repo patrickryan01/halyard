@@ -103,10 +103,17 @@ func (s *Server) Open(p string) (Info, error) {
 
 // New makes a blank document that has no file yet.
 func (s *Server) New(kind, title string) (Info, error) {
-	if kind != KindDoc {
-		return Info{}, errors.New("that kind of file is not open here yet")
+	var d *Doc
+	switch kind {
+	case KindDoc:
+		d = newDoc(title)
+	case KindSheet:
+		d = newSheet(title)
+	case KindDeck:
+		d = newDeck(title)
+	default:
+		return Info{}, errors.New("that kind of file cannot be made here")
 	}
-	d := newDoc(title)
 	s.mu.Lock()
 	s.docs[d.ID] = d
 	s.mu.Unlock()
@@ -141,7 +148,14 @@ func (s *Server) URL(id string) (string, error) {
 	if d == nil {
 		return "", errors.New("that file is not open")
 	}
-	return "http://" + s.Addr + "/write/" + id + "?embed=1&halyard=" + s.ticket(), nil
+	base := "/write/"
+	switch d.Kind {
+	case KindSheet:
+		base = "/sheets/"
+	case KindDeck:
+		base = "/slides/"
+	}
+	return "http://" + s.Addr + base + id + "?embed=1&halyard=" + s.ticket(), nil
 }
 
 func (s *Server) ticket() string {
@@ -195,10 +209,13 @@ func (s *Server) SaveAs(id, p string) (Info, error) {
 		return Info{}, errors.New("that file is not open")
 	}
 	if Ext(p) == "" {
-		p += ".docx"
+		p += "." + defaultExt(d.Kind)
 	}
-	if Ext(p) == "pdf" || Ext(p) == "epub" {
-		return Info{}, errors.New("a PDF or EPUB is an export: it cannot be opened for editing again, so use Export")
+	if !contains(writableFor(d.Kind), Ext(p)) {
+		return Info{}, fmt.Errorf("a .%s file cannot be saved here", Ext(p))
+	}
+	if Ext(p) == "pdf" || Ext(p) == "epub" || Ext(p) == "html" && d.Kind == KindSheet {
+		return Info{}, errors.New("a PDF, EPUB or web page is an export: it cannot be opened for editing again, so use Export")
 	}
 	return s.write(d, p, Ext(p), true)
 }
@@ -253,9 +270,57 @@ func (s *Server) writeBody(d *Doc, p, format string, becomes bool, body string) 
 
 // Filters for an open or save window.
 func Filters(kind string) []Filter {
+	switch kind {
+	case KindSheet:
+		return []Filter{{Name: "Sheets", Pattern: pattern(ReadableSheets)}}
+	case KindDeck:
+		return []Filter{{Name: "Presentations", Pattern: pattern(ReadableDecks)}}
+	}
 	return []Filter{
 		{Name: "Documents", Pattern: "*.docx;*.odt;*.rtf;*.md;*.txt;*.html;*.epub;*.pdf"},
 	}
+}
+
+func defaultExt(kind string) string {
+	switch kind {
+	case KindSheet:
+		return "xlsx"
+	case KindDeck:
+		return "pptx"
+	}
+	return "docx"
+}
+
+func writableFor(kind string) []string {
+	switch kind {
+	case KindSheet:
+		return WritableSheets
+	case KindDeck:
+		return WritableDecks
+	}
+	return Writable
+}
+
+func contains(l []string, e string) bool {
+	for _, x := range l {
+		if x == e {
+			return true
+		}
+	}
+	return false
+}
+
+// saveFilters are the formats the save window offers for a kind: the ones a file can be opened from again.
+func saveFilters(kind string) []Filter {
+	switch kind {
+	case KindSheet:
+		return []Filter{{Name: "Excel workbook (.xlsx)", Pattern: "*.xlsx"}, {Name: "OpenDocument spreadsheet (.ods)", Pattern: "*.ods"}, {Name: "Comma separated (.csv)", Pattern: "*.csv"}, {Name: "Tab separated (.tsv)", Pattern: "*.tsv"}}
+	case KindDeck:
+		return []Filter{{Name: "PowerPoint presentation (.pptx)", Pattern: "*.pptx"}, {Name: "OpenDocument presentation (.odp)", Pattern: "*.odp"}}
+	}
+	return []Filter{
+		{Name: "Word document (.docx)", Pattern: "*.docx"}, {Name: "OpenDocument text (.odt)", Pattern: "*.odt"}, {Name: "Rich Text (.rtf)", Pattern: "*.rtf"},
+		{Name: "Markdown (.md)", Pattern: "*.md"}, {Name: "Plain text (.txt)", Pattern: "*.txt"}, {Name: "Web page (.html)", Pattern: "*.html"}}
 }
 
 // ---- HTTP ----
@@ -301,6 +366,20 @@ func (s *Server) handler() http.Handler {
 	mux.HandleFunc("GET /static/", serveStatic)
 	mux.HandleFunc("GET /favicon.ico", func(w http.ResponseWriter, r *http.Request) { r.URL.Path = "/static/favicon.ico"; serveStatic(w, r) })
 	mux.HandleFunc("GET /write/{id}", s.page)
+	// Sheets and Slides: the same page, title, export and outside-the-file routes Hearth's pages call
+	mux.HandleFunc("GET /sheets/{id}", s.editorPage)
+	mux.HandleFunc("POST /sheets/{id}/title", s.rename)
+	mux.HandleFunc("GET /sheets/{id}/export/{ext}", s.exportGet)
+	mux.HandleFunc("POST /sheets/{id}/imports", s.sheetImports)
+	mux.HandleFunc("GET /sheets/{id}/image", s.sheetImage)
+	mux.HandleFunc("GET /sheets/{id}/history", emptyJSON(map[string]any{"entries": []any{}, "kept": 0}))
+	mux.HandleFunc("GET /slides/{id}", s.editorPage)
+	mux.HandleFunc("POST /slides/{id}/title", s.rename)
+	mux.HandleFunc("GET /slides/{id}/export/{ext}", s.exportGet)
+	mux.HandleFunc("GET /slides/{id}/image-files", emptyJSON(map[string]any{"files": []any{}}))
+	mux.HandleFunc("GET /slides/{id}/qa", notOffline("audience questions need a presentation published from Hearth"))
+	mux.HandleFunc("POST /slides/{id}/qa", notOffline("audience questions need a presentation published from Hearth"))
+	mux.HandleFunc("POST /slides/{id}/qa/{act}", notOffline("audience questions need a presentation published from Hearth"))
 	mux.HandleFunc("POST /write/{id}/title", s.rename)
 	mux.HandleFunc("GET /collab/{id}/open", s.collabOpen)
 	mux.HandleFunc("GET /collab/{id}/ops", s.collabOps)
@@ -310,6 +389,7 @@ func (s *Server) handler() http.Handler {
 		writeJSON(w, http.StatusConflict, map[string]string{"error": "this document is already open for editing", "reload": "1"})
 	})
 	mux.HandleFunc("GET /documents/{id}/last-edit", s.lastEdit)
+	mux.HandleFunc("GET /documents/{id}/esign.json", emptyJSON(map[string]any{"request": nil}))
 	mux.HandleFunc("POST /documents/{id}/export/{format}", s.export)
 	mux.HandleFunc("GET /documents/{id}/export/{format}", s.export)
 	mux.HandleFunc("POST /documents/{id}/files", s.upload)
@@ -385,7 +465,11 @@ func (s *Server) collabOpen(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	d.mu.Lock()
-	st := map[string]any{"kind": d.Kind, "format": "rich", "body": d.Body, "rev": d.Rev, "title": d.Title, "version": d.Version}
+	format := "rich"
+	if d.Kind != KindDoc {
+		format = "plain"
+	}
+	st := map[string]any{"kind": d.Kind, "format": format, "body": d.Body, "rev": d.Rev, "title": d.Title, "version": d.Version}
 	d.mu.Unlock()
 	writeJSON(w, 200, st)
 }
@@ -410,6 +494,10 @@ func (s *Server) collabOps(w http.ResponseWriter, r *http.Request) {
 func (s *Server) collabSubmit(w http.ResponseWriter, r *http.Request) {
 	d := s.pathDoc(w, r)
 	if d == nil {
+		return
+	}
+	if d.Kind != KindDoc {
+		s.submitOther(w, r, d)
 		return
 	}
 	var in struct {
@@ -659,14 +747,13 @@ func (s *Server) SaveAsDialog(id string) (info Info, cancelled bool, err error) 
 		return Info{}, false, errors.New("this window has no save dialog")
 	}
 	d.mu.Lock()
-	name := fileName(d.Title, "docx")
+	name := fileName(d.Title, defaultExt(d.Kind))
+	kind := d.Kind
 	if d.Path != "" {
 		name = filepath.Base(d.Path)
 	}
 	d.mu.Unlock()
-	p, err := s.Dialogs.Save("Save as", name, []Filter{
-		{Name: "Word document (.docx)", Pattern: "*.docx"}, {Name: "OpenDocument text (.odt)", Pattern: "*.odt"}, {Name: "Rich Text (.rtf)", Pattern: "*.rtf"},
-		{Name: "Markdown (.md)", Pattern: "*.md"}, {Name: "Plain text (.txt)", Pattern: "*.txt"}, {Name: "Web page (.html)", Pattern: "*.html"}})
+	p, err := s.Dialogs.Save("Save as", name, saveFilters(kind))
 	if err != nil {
 		return Info{}, false, err
 	}
@@ -723,7 +810,14 @@ func (s *Server) localOpen(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 400, map[string]string{"error": "this window has no open dialog"})
 		return
 	}
-	p, err := s.Dialogs.Open("Open a document", Filters(KindDoc))
+	var in struct {
+		Kind string `json:"kind"`
+	}
+	_ = json.NewDecoder(http.MaxBytesReader(w, r.Body, 4<<10)).Decode(&in)
+	if in.Kind == "" {
+		in.Kind = KindDoc
+	}
+	p, err := s.Dialogs.Open("Open a file", Filters(in.Kind))
 	if err != nil || p == "" {
 		writeJSON(w, 200, map[string]any{"cancelled": err == nil})
 		return
@@ -787,5 +881,12 @@ func (s *Server) rename(w http.ResponseWriter, r *http.Request) {
 	d.mu.Lock()
 	d.Title = title
 	d.mu.Unlock()
-	http.Redirect(w, r, "/write/"+d.ID+"?embed=1", http.StatusSeeOther)
+	back := "/write/"
+	switch d.Kind {
+	case KindSheet:
+		back = "/sheets/"
+	case KindDeck:
+		back = "/slides/"
+	}
+	http.Redirect(w, r, back+d.ID+"?embed=1", http.StatusSeeOther)
 }
