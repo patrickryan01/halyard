@@ -125,3 +125,29 @@ func TestServeKindsForProof(t *testing.T) {
 	signal.Notify(c, os.Interrupt)
 	<-c
 }
+
+// TestWriteKindSamples writes plan.xlsx and deck.pptx into the folder HALYARD_OFFICE_SAMPLEDIR names, for the proof scripts to open in the real window.
+func TestWriteKindSamples(t *testing.T) {
+	dir := os.Getenv("HALYARD_OFFICE_SAMPLEDIR")
+	if dir == "" {
+		t.Skip("set HALYARD_OFFICE_SAMPLEDIR to a folder")
+	}
+	g, err := sheets.FromCSV([]byte("Item,Qty,Price\nBolts,10,2.5\nNuts,20,1.25\nWashers,30,0.5\nTotal,=SUM(B2:B4),\"=SUMPRODUCT(B2:B4,C2:C4)\"\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	xb, err := g.XLSX()
+	if err != nil {
+		t.Fatal(err)
+	}
+	pb, err := slides.New("Plant floor review").PPTX()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "plan.xlsx"), xb, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "deck.pptx"), pb, 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
