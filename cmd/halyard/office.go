@@ -120,6 +120,7 @@ func (h *officeHost) Quit() {
 	}
 }
 
+func (h *officeHost) DropIfBlank(id string) bool    { return h.srv.DropIfBlank(id) }
 func (h *officeHost) URL(id string) (string, error) { return h.srv.URL(id) }
 func (h *officeHost) Close(id string)               { h.srv.Forget(id) }
 func (h *officeHost) List(kind string) any {

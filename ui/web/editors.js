@@ -35,7 +35,7 @@
         root.innerHTML = '<aside class="toolside"><button class="btn primary newbtn" data-new aria-label="New" title="New"><b class="plus">+</b><span class="lbl">New</span></button>' +
           (LOCAL[kind] ? '<button class="btn openbtn" data-openfile aria-label="Open a file" title="Open a file"><span class="lbl">Open a file</span></button>' : '') +
           '<nav class="edlist lbl" aria-label="' + NAME[kind] + '"></nav><p class="hint lbl edhint"></p></aside>' +
-          '<div class="toolmain"><div class="tabstrip" role="tablist"></div><div class="tabhosts"><div class="empty"><div><h2 style="font-weight:500">No ' + NAME[kind].toLowerCase() + ' open</h2></div></div></div></div>';
+          '<div class="toolmain"><div class="tabbar"><button class="tabback" data-back aria-label="Back" title="Back"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M20 11H7.830l5.590-5.590L12 4l-8 8 8 8 1.410-1.410L7.830 13H20v-2z" fill="currentColor"/></svg></button><div class="tabstrip" role="tablist"></div></div><div class="tabhosts"><div class="empty"><div><h2 style="font-weight:500">No ' + NAME[kind].toLowerCase() + ' open</h2></div></div></div></div>';
         const side = $('.toolside', root), list = $('.edlist', root), hint = $('.edhint', root), tabs = $('.tabstrip', root), hosts = $('.tabhosts', root);
         const open = [];
         const entries = open;
@@ -58,17 +58,37 @@
           const entry = { id: f.id, host, tab, label, frame, local: !!f.local, dirty: false, title: f.title || 'Untitled' };
           const empty = hosts.querySelector('.empty'); if (empty) empty.remove();
           open.push(entry); tabs.append(tab); hosts.append(host); slim();
+          // Asks whether this file is a new one left empty and removes it if so (a local one is only dropped, since it was never on disk; one in
+          // Hearth is archived there, restorable). The program that holds the file decides, so a file with anything in it answers no.
+          async function discardEmpty() {
+            try {
+              if (entry.local) { const r = await api('office/discard-blank', { id: entry.id }); return !!(r && r.dropped); }
+              const r = await api('hearth/discard-empty', { id: entry.id }); return !!(r && r.discarded);
+            } catch (e) { return false; }
+          }
+          function removeTab() {
+            const j = open.indexOf(entry); if (j < 0) return;
+            open.splice(j, 1); tab.remove(); host.remove(); slim();
+            if (!open.length) hosts.innerHTML = '<div class="empty"><div><h2 style="font-weight:500">No ' + NAME[kind].toLowerCase() + ' open</h2></div></div>'; else pick(Math.max(0, j - 1));
+            if (!entry.local) load();
+          }
+          async function closeEntry() {
+            if (entry.local && entry.dirty) {
+              const a = await askSave([entry.title]);
+              if (a === 'cancel') return false;
+              if (a === 'save' && !(await saveEntry(entry))) return false;
+            }
+            if (!entry.dirty && (await discardEmpty())) return removeTab(), true;
+            if (entry.local) api('office/close', { id: entry.id }).catch(() => {});
+            removeTab();
+            return true;
+          }
+          entry.discardEmpty = async () => { if (entry.dirty || !(await discardEmpty())) return false; removeTab(); return true; };
+          entry.close = closeEntry;
           tab.onclick = async e => {
             const i = open.indexOf(entry);
             if (e.target !== x) return pick(i);
-            if (entry.local && entry.dirty) {
-              const a = await askSave([entry.title]);
-              if (a === 'cancel') return;
-              if (a === 'save' && !(await saveEntry(entry))) return;
-            }
-            if (entry.local) api('office/close', { id: entry.id }).catch(() => {});
-            const j = open.indexOf(entry); open.splice(j, 1); tab.remove(); host.remove(); slim();
-            if (!open.length) hosts.innerHTML = '<div class="empty"><div><h2 style="font-weight:500">No ' + NAME[kind].toLowerCase() + ' open</h2></div></div>'; else pick(Math.max(0, j - 1));
+            await closeEntry();
           };
           pick(open.length - 1);
         }
@@ -81,6 +101,12 @@
           list._files = fs;
         }
         list.addEventListener('click', e => { const b = e.target.closest('[data-id]'); if (b) openFile((list._files || []).find(f => f.id === b.dataset.id)); });
+        // Back: leave the editor for the view the person came from. A new file left empty goes with it, removed by whatever holds it; one with something in it stays open as a tab.
+        $('[data-back]', root).onclick = async () => {
+          const en = open[open.findIndex(o => !o.host.hidden)];
+          if (en) await en.discardEmpty();
+          H.tools.back();
+        };
         $('[data-new]', root).onclick = async () => {
           try {
             let st; try { st = await api('hearth/status'); } catch (e) { st = { connected: false }; }
@@ -124,11 +150,14 @@
   if (window.runtime && window.runtime.EventsOn) {
     window.runtime.EventsOn('openfile', async f => { if (!f || !f.id) return; await openIn(f); });
     window.runtime.EventsOn('beforeclose', async () => {
+      // a file made in Hearth from here and left empty is archived there before the window goes (a local one was never on disk)
+      const sweep = () => Promise.all(['doc', 'sheet', 'deck'].flatMap(k => ((tools[k] && tools[k].entries) || []).filter(o => !o.local && o.discardEmpty).map(o => o.discardEmpty())));
       const dirty = ['doc', 'sheet', 'deck'].flatMap(k => ((tools[k] && tools[k].entries) || []).map(o => ({ o, k }))).filter(x => x.o.local && x.o.dirty).map(x => ({ ...x.o, kind: x.k }));
-      if (!dirty.length) return api('office/quit', {}).catch(() => {});
+      if (!dirty.length) { await sweep().catch(() => {}); return api('office/quit', {}).catch(() => {}); }
       const a = await askSave(dirty.map(o => o.title));
       if (a === 'cancel') return;
       if (a === 'save') for (const o of dirty) if (!(await tools[o.kind].saveEntry(o))) return;
+      await sweep().catch(() => {});
       api('office/quit', {}).catch(() => {});
     });
   }

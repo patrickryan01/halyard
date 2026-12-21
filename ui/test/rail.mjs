@@ -65,6 +65,20 @@ must((await pg.locator('#rail .railbtn.on').getAttribute('data-tool')) === 'mail
 await pg.keyboard.press('Control+2');
 must(await pg.locator('#toolview').isVisible(), 'Ctrl+2 goes to PDF');
 must((await pg.locator('.tabstrip .tab').count()) === 1, 'the open PDF is still there');
+// Back: the arrow at the start of each tool's tab bar returns to where the person came from, and is a labelled button reached by Tab
+await pg.keyboard.press('Control+1'); await pg.waitForSelector('.row');
+await pg.click('#rail [data-tool=doc]');
+const back = () => pg.locator('.toolroot:not([hidden]) [data-back]');
+await back().waitFor();
+must((await back().getAttribute('aria-label')) === 'Back', 'the back arrow in Documents is labelled Back');
+await back().focus(); await pg.keyboard.press('Enter');
+must(!(await pg.locator('#toolview').isVisible()), 'Back from Documents returns to Mail, where the person came from');
+await pg.click('#rail [data-tool=doc]'); await pg.click('#rail [data-tool=sheet]'); await back().waitFor();
+await back().click();
+must((await pg.locator('#rail .railbtn.on').getAttribute('data-tool')) === 'doc', 'Back from Sheets returns to Documents, which it was opened from');
+await pg.click('#rail [data-tool=pdf]'); await back().click();
+must((await pg.locator('#rail .railbtn.on').getAttribute('data-tool')) === 'doc', 'Back from PDF returns to the tool before it');
+await shot('rail-back');
 await b.close(); p.kill();
 if (errors.length) { console.error(errors.join('\n')); process.exit(1); }
 console.log('rail ok');

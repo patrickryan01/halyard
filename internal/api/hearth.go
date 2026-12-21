@@ -133,6 +133,23 @@ func (s *Server) hearthRoutes(h func(string, func(http.ResponseWriter, *http.Req
 		}
 		return c.Create(ctx, in.Kind, in.Title, "", in.Space)
 	}))
+	// A file made in Hearth from the window and left with nothing in it is archived on the way out, so it does not sit in Files.
+	h("POST /api/hearth/discard-empty", call(s, func(ctx context.Context, in struct {
+		ID string `json:"id"`
+	}) (any, error) {
+		if in.ID == "" || strings.ContainsAny(in.ID, "/?#") {
+			return nil, errors.New("that is not a Hearth file")
+		}
+		c, err := s.hearth()
+		if err != nil {
+			return nil, err
+		}
+		ok, err := c.DiscardEmpty(ctx, in.ID)
+		if err != nil {
+			return map[string]bool{"discarded": false}, nil
+		}
+		return map[string]bool{"discarded": ok}, nil
+	}))
 	h("GET /api/hearth/status", func(w http.ResponseWriter, r *http.Request) {
 		c, err := s.hearth()
 		if err != nil {

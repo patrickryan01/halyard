@@ -332,3 +332,16 @@ func (c *Client) Archive(ctx context.Context, id string) error {
 	res.Body.Close()
 	return nil
 }
+
+// DiscardEmpty asks Hearth to archive a Documents, Sheets or Slides file that has nothing in it and nobody else on it, and says whether it
+// did. A file with content, or one Hearth does not know the answer for (an older Hearth), is left as it is.
+func (c *Client) DiscardEmpty(ctx context.Context, id string) (bool, error) {
+	var out struct {
+		Discarded bool `json:"discarded"`
+	}
+	err := c.sendJSON(ctx, "POST", "/api/v1/documents/"+url.PathEscape(id)+"/discard-empty", struct{}{}, &out)
+	if errors.Is(err, ErrNotFound) {
+		return false, nil
+	}
+	return out.Discarded, err
+}
