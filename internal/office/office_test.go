@@ -213,3 +213,32 @@ func TestDictionaryAndBlocksSurviveARestart(t *testing.T) {
 		t.Fatalf("blocks lost: %s", b)
 	}
 }
+
+// The editor tidies a document as it opens and sends that as an edit. Tidying is not a change the person made, so the file is not marked changed until the
+// words differ from what was read, and it is not marked changed again once they match what was saved.
+func TestTidyingIsNotAChange(t *testing.T) {
+	dir := t.TempDir()
+	s, _ := Start(dir)
+	defer s.Close()
+	i, _ := s.Open(sample(t, dir, "plan.docx"))
+	_, b := call(t, s, "GET", "/collab/"+i.ID+"/open", nil)
+	var st struct{ Body string }
+	_ = json.Unmarshal(b, &st)
+	same := func(base int64, doc string) {
+		call(t, s, "POST", "/collab/"+i.ID+"/ops", map[string]any{"base": base, "op": map[string]any{"steps": []any{map[string]any{"stepType": "replace"}}, "doc": json.RawMessage(doc), "client": "t"}})
+	}
+	same(0, st.Body)
+	if in, _ := s.Info(i.ID); in.Dirty {
+		t.Fatal("the same words are not a change")
+	}
+	same(1, `{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"changed"}]}]}`)
+	if in, _ := s.Info(i.ID); !in.Dirty {
+		t.Fatal("different words are a change")
+	}
+	if _, err := s.Save(i.ID); err != nil {
+		t.Fatal(err)
+	}
+	if in, _ := s.Info(i.ID); in.Dirty {
+		t.Fatal("saved is not changed")
+	}
+}

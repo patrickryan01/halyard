@@ -19,7 +19,7 @@ var pageTmpl = template.Must(template.New("write").Parse(`<!doctype html>
 <link rel="icon" href="/favicon.ico" sizes="any">
 <link rel="stylesheet" href="/static/shell.css">
 <link rel="stylesheet" href="/static/hearth.css">
-<style>html,body{height:100%;margin:0}body{overflow:hidden}.app.embed{display:block;height:100%;background-image:none}.app.embed .workspace{height:100%}.app.embed .workspace>footer{display:none}main{height:100%;box-sizing:border-box;padding:0}.hc-head-home,.hc-share,.hc-head a.hc-link{display:none!important}</style>
+<style>html,body{height:100%;margin:0}body{overflow:hidden}.app.embed{display:block;height:100%;background-image:none}.app.embed .workspace{height:100%}.app.embed .workspace>footer{display:none}main{height:100%;box-sizing:border-box;padding:0}.hc-head-home,.hc-share,.hc-head a.hc-link,button[aria-label^="Comment on the selected"],button[aria-label^="Listen to this tab"]{display:none!important}</style>
 </head>
 <body data-doc="{{.ID}}" data-local="1">
 <div class="app embed"><div class="workspace"><main class="wide fill" data-screen="write" id="main">

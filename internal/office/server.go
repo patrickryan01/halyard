@@ -17,6 +17,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"reflect"
 	"sort"
 	"strconv"
 	"strings"
@@ -240,6 +241,7 @@ func (s *Server) writeBody(d *Doc, p, format string, becomes bool, body string) 
 		d.Path = p
 		if d.Rev == rev {
 			d.Dirty = false
+			d.saved = parseBody(body)
 		}
 		d.Title = strings.TrimSuffix(filepath.Base(p), filepath.Ext(p))
 	}
@@ -447,7 +449,8 @@ func (s *Server) collabSubmit(w http.ResponseWriter, r *http.Request) {
 	d.Body = string(op.Doc)
 	d.Rev++
 	d.Version++
-	d.Dirty = true
+	d.Dirty = !reflect.DeepEqual(parseBody(d.Body), d.saved)
+	s.debugf("submit rev=%d changed=%v steps=%.300s", d.Rev, d.Dirty, string(in.Op))
 	d.Edited = time.Now()
 	kept, _ := json.Marshal(struct {
 		Steps  []json.RawMessage `json:"steps"`
@@ -457,7 +460,7 @@ func (s *Server) collabSubmit(w http.ResponseWriter, r *http.Request) {
 	if len(d.log) > 2000 {
 		d.log = d.log[len(d.log)-2000:]
 	}
-	writeJSON(w, 200, map[string]any{"rev": d.Rev, "version": d.Version, "op": json.RawMessage(kept), "missed": []Logged{}})
+	writeJSON(w, 200, map[string]any{"rev": d.Rev, "version": d.Version, "op": json.RawMessage(kept), "missed": []Logged{}, "dirty": d.Dirty})
 }
 
 func (s *Server) collabPresence(w http.ResponseWriter, r *http.Request) {

@@ -99,6 +99,7 @@
         // the editor tells its tab when the file changed or was saved, or got a new name
         window.addEventListener('message', ev => {
           const m = ev.data;
+          if (kind === 'doc' && m && m.halyard === 'openfile' && m.file && ev.source) { tools.doc.openLocal(m.file); return; }
           if (!m || m.halyard !== 'doc') return;
           const en = entries.find(o => o.frame && o.frame.contentWindow === ev.source);
           if (!en) return;

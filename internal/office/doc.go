@@ -51,6 +51,7 @@ type Doc struct {
 	Rev     int64
 	Version int64
 	Dirty   bool
+	saved   any // the body as last read from or written to the file, to tell an edit from the editor tidying the document as it opens
 	Edited  time.Time
 	files   map[string]File
 	log     []Logged
@@ -142,6 +143,7 @@ func openDoc(path string) (*Doc, error) {
 		srcs[fmt.Sprintf("import:%d", i)] = "/documents/" + d.ID + "/files/" + fid + "?inline=1"
 	}
 	d.Body = rewriteSrcs(res.Doc, srcs)
+	d.saved = parseBody(d.Body)
 	return d, nil
 }
 
@@ -151,7 +153,7 @@ func newDoc(title string) *Doc {
 		title = "Untitled document"
 	}
 	empty := `{"type":"doc","content":[{"type":"paragraph"}]}`
-	return &Doc{ID: newID(), Kind: KindDoc, Title: title, Body: empty, Version: 1, files: map[string]File{}, Edited: time.Now()}
+	return &Doc{ID: newID(), Kind: KindDoc, Title: title, Body: empty, Version: 1, files: map[string]File{}, Edited: time.Now(), saved: parseBody(empty)}
 }
 
 // rewriteSrcs swaps the import:N placeholders for the stored pictures' addresses, and drops a picture that could not be stored.
@@ -280,4 +282,13 @@ func writeFile(path string, data []byte) error {
 		return err
 	}
 	return nil
+}
+
+// parseBody reads a body as plain values, so two bodies that say the same thing compare equal whatever order their keys came in.
+func parseBody(b string) any {
+	var v any
+	if json.Unmarshal([]byte(b), &v) != nil {
+		return nil
+	}
+	return v
 }
