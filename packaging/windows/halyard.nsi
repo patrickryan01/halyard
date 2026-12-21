@@ -58,6 +58,14 @@ Function EnsureWebView2
   ${EndIf}
 FunctionEnd
 
+!macro AssocFile EXT
+  WriteRegStr HKLM "Software\${APP}\Capabilities\FileAssociations" ".${EXT}" "Halyard.File"
+  WriteRegStr HKLM "Software\Classes\.${EXT}\OpenWithProgids" "Halyard.File" ""
+!macroend
+!macro UnassocFile EXT
+  DeleteRegValue HKLM "Software\Classes\.${EXT}\OpenWithProgids" "Halyard.File"
+!macroend
+
 Section "Halyard"
   SetRegView 64
   SetShellVarContext all
@@ -81,6 +89,21 @@ Section "Halyard"
   WriteRegStr HKLM "Software\Classes\Halyard.Url.mailto" "URL Protocol" ""
   WriteRegStr HKLM "Software\Classes\Halyard.Url.mailto\DefaultIcon" "" "$INSTDIR\halyard.ico"
   WriteRegStr HKLM "Software\Classes\Halyard.Url.mailto\shell\open\command" "" '"$INSTDIR\halyard.exe" "%1"'
+  ; open documents, spreadsheets and presentations from Explorer: Halyard is offered under Open with, and under Default apps
+  WriteRegStr HKLM "Software\Classes\Halyard.File" "" "Document"
+  WriteRegStr HKLM "Software\Classes\Halyard.File\DefaultIcon" "" "$INSTDIR\halyard.ico"
+  WriteRegStr HKLM "Software\Classes\Halyard.File\shell\open\command" "" '"$INSTDIR\halyard.exe" "%1"'
+  !insertmacro AssocFile "docx"
+  !insertmacro AssocFile "odt"
+  !insertmacro AssocFile "rtf"
+  !insertmacro AssocFile "md"
+  !insertmacro AssocFile "xlsx"
+  !insertmacro AssocFile "xls"
+  !insertmacro AssocFile "ods"
+  !insertmacro AssocFile "csv"
+  !insertmacro AssocFile "tsv"
+  !insertmacro AssocFile "pptx"
+  !insertmacro AssocFile "odp"
   ; Add or remove programs
   WriteRegStr HKLM "${REG}" "DisplayName" "${APP}"
   WriteRegStr HKLM "${REG}" "DisplayVersion" "${VERSION}"
@@ -104,6 +127,18 @@ Section "Uninstall"
   RMDir "$SMPROGRAMS\${APP}"
   Delete "$DESKTOP\${APP}.lnk"
   DeleteRegKey HKLM "Software\Classes\Halyard.Url.mailto"
+  DeleteRegKey HKLM "Software\Classes\Halyard.File"
+  !insertmacro UnassocFile "docx"
+  !insertmacro UnassocFile "odt"
+  !insertmacro UnassocFile "rtf"
+  !insertmacro UnassocFile "md"
+  !insertmacro UnassocFile "xlsx"
+  !insertmacro UnassocFile "xls"
+  !insertmacro UnassocFile "ods"
+  !insertmacro UnassocFile "csv"
+  !insertmacro UnassocFile "tsv"
+  !insertmacro UnassocFile "pptx"
+  !insertmacro UnassocFile "odp"
   DeleteRegValue HKLM "Software\RegisteredApplications" "${APP}"
   DeleteRegKey HKLM "Software\${APP}"
   DeleteRegKey HKLM "${REG}"
