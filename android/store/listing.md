@@ -22,6 +22,7 @@ What you get
 - Conversations that stay together, search with operators like from, to, subject, and has attachment, and starred, snoozed, drafts, and sent.
 - Reply, reply all, forward, attachments from your phone, and undo send.
 - A PDF viewer and signer: draw or type a signature, add text, initials, or the date, place it anywhere on any page.
+- Calendar and contacts one tap away on the bottom bar, next to mail and PDF.
 - A document scanner: automatic edge detection, straighten, color, gray, or black and white, many pages in one PDF.
 - Your team's files: browse Hearth Files by department and folder, see who wrote each one, open a PDF, sign it, and save it back.
 - English and thirteen other languages.
