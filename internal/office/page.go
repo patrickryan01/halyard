@@ -17,8 +17,8 @@ var pageTmpl = template.Must(template.New("write").Parse(`<!doctype html>
 <title>{{.Title}}</title>
 <script>(function(){var s=null;try{s=localStorage.getItem("hearth-theme")}catch(e){}var d="dark";try{if(matchMedia("(prefers-color-scheme: light)").matches)d="day"}catch(e){}document.documentElement.setAttribute("data-theme",s==="day"||s==="dark"?s:d)})();</script>
 <link rel="icon" href="/favicon.ico" sizes="any">
-<link rel="stylesheet" href="/static/shell.css">
 <link rel="stylesheet" href="/static/hearth.css">
+<link rel="stylesheet" href="/static/shell.css">
 <style>html,body{height:100%;margin:0}body{overflow:hidden}.app.embed{display:block;height:100%;background-image:none}.app.embed .workspace{height:100%}.app.embed .workspace>footer{display:none}main{height:100%;box-sizing:border-box;padding:0}.hc-head-home,.hc-share,.hc-head a.hc-link,button[aria-label^="Comment on the selected"],button[aria-label^="Listen to this tab"]{display:none!important}</style>
 </head>
 <body data-doc="{{.ID}}" data-local="1">
@@ -41,8 +41,8 @@ var sheetTmpl = template.Must(template.New("sheet").Parse(`<!doctype html>
 <title>{{.Title}}</title>
 <script>(function(){var s=null;try{s=localStorage.getItem("hearth-theme")}catch(e){}var d="dark";try{if(matchMedia("(prefers-color-scheme: light)").matches)d="day"}catch(e){}document.documentElement.setAttribute("data-theme",s==="day"||s==="dark"?s:d)})();</script>
 <link rel="icon" href="/favicon.ico" sizes="any">
-<link rel="stylesheet" href="/static/shell.css">
 <link rel="stylesheet" href="/static/hearth.css">
+<link rel="stylesheet" href="/static/shell.css">
 <style>html,body{height:100%;margin:0}body{overflow:hidden}.app.embed{display:block;height:100%;background-image:none}.app.embed .workspace{height:100%}.app.embed .workspace>footer{display:none}main{height:100%;box-sizing:border-box;padding:0}.hc-head-home,.hc-share,.hc-head a.hc-link,button[aria-label^="Comment on the selected"],button[aria-label^="Listen to this tab"]{display:none!important}</style>
 </head>
 <body data-doc="{{.ID}}" data-local="1" data-kind="sheet">
@@ -65,8 +65,8 @@ var deckTmpl = template.Must(template.New("deck").Parse(`<!doctype html>
 <title>{{.Title}}</title>
 <script>(function(){var s=null;try{s=localStorage.getItem("hearth-theme")}catch(e){}var d="dark";try{if(matchMedia("(prefers-color-scheme: light)").matches)d="day"}catch(e){}document.documentElement.setAttribute("data-theme",s==="day"||s==="dark"?s:d)})();</script>
 <link rel="icon" href="/favicon.ico" sizes="any">
-<link rel="stylesheet" href="/static/shell.css">
 <link rel="stylesheet" href="/static/hearth.css">
+<link rel="stylesheet" href="/static/shell.css">
 <style>html,body{height:100%;margin:0}body{overflow:hidden}.app.embed{display:block;height:100%;background-image:none}.app.embed .workspace{height:100%}.app.embed .workspace>footer{display:none}main{height:100%;box-sizing:border-box;padding:0}.hc-head-home,.hc-share,.hc-head a.hc-link,button[aria-label^="Comment on the selected"],button[aria-label^="Listen to this tab"]{display:none!important}</style>
 </head>
 <body data-doc="{{.ID}}" data-local="1" data-kind="deck">
