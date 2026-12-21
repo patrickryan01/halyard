@@ -7,6 +7,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"fmt"
+	"net/http"
 	"os"
 	"path/filepath"
 
@@ -55,7 +56,11 @@ func DataDir() (string, error) {
 
 // Start opens the store and begins syncing every account. token is empty for
 // the in process native window and set for the loopback daemon.
-func Start(dir, token string) (*App, error) {
+func Start(dir, token string) (*App, error) { return StartWith(dir, token, ui.Handler(), true) }
+
+// StartWith is Start with the front end handler and the MCP endpoint chosen by the caller. The phone app has its own native screens
+// and no other program on the phone to talk to, so it passes no handler and no MCP endpoint.
+func StartWith(dir, token string, front http.Handler, mcpOn bool) (*App, error) {
 	st, err := store.Open(filepath.Join(dir, "mail.db"))
 	if err != nil {
 		return nil, err
@@ -67,14 +72,14 @@ func Start(dir, token string) (*App, error) {
 		cancel()
 		return nil, fmt.Errorf("start: %w", err)
 	}
-	srv := api.New(eng, brand.Version, ui.Handler())
+	srv := api.New(eng, brand.Version, front)
 	srv.Token = token
 	srv.Offline = &hearthfiles.Offline{Dir: filepath.Join(dir, "hearth")}
 	srv.StartHearthSync(ctx)
 	a := &App{Dir: dir, Store: st, Engine: eng, API: srv, cancel: cancel}
 	a.MCPServer = mcpserver.New(eng, srv, brand.Slug, brand.Version)
 	// the MCP server is on by default; HALYARD_MCP_ADDR moves it
-	if st.Setting("mcp", "true") == "true" && os.Getenv("HALYARD_NO_MCP_HTTP") == "" {
+	if mcpOn && st.Setting("mcp", "true") == "true" && os.Getenv("HALYARD_NO_MCP_HTTP") == "" {
 		addr := os.Getenv("HALYARD_MCP_ADDR")
 		if addr == "" {
 			addr = "127.0.0.1:8765"
