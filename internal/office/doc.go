@@ -274,8 +274,11 @@ func writeFile(path string, data []byte) error {
 		os.Remove(name)
 		return err
 	}
+	// a file that was there keeps its permissions; a new one gets the ordinary ones, which a temp file does not have
 	if st, err := os.Stat(path); err == nil {
 		_ = os.Chmod(name, st.Mode().Perm())
+	} else {
+		_ = os.Chmod(name, 0o644)
 	}
 	if err := os.Rename(name, path); err != nil {
 		os.Remove(name)
