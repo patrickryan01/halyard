@@ -110,6 +110,7 @@ $SSH 'cat /var/log/halyard-install.log | tail -3; systemctl is-active halyard-ki
 for i in $(seq 1 60); do $SSH 'test -f ~/.config/halyard/mcp.json' 2>/dev/null && break; sleep 3; done
 sleep 8; shot "$OUT/$KIND-1-first-run.ppm"
 $SSHT -N -R 1993:127.0.0.1:18993 -R 1465:127.0.0.1:18465 tester@127.0.0.1 & TUN=$!
+for i in $(seq 1 30); do $SSH "(ss -ltn 2>/dev/null || netstat -ltn) | grep -q :1993" && break; sleep 2; done
 trap 'kill $HTTP $QEMU $TUN 2>/dev/null || true' EXIT
 $SSH '/usr/local/bin/add-lab-account alice' | tee "$OUT/$KIND-add-account.txt"
 sleep 25; shot "$OUT/$KIND-2-inbox.ppm"
