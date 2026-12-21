@@ -9,7 +9,7 @@ for f in ui.js editor.js live.js collab.js chrome.js richdoc.js math.js hearth.c
   editor-licenses.txt richdoc-licenses.txt math-licenses.txt spell-licenses.txt emoji-licenses.txt; do [ -e "$S/$f" ] && cp "$S/$f" "$D/static/$f"; done
 rm -rf "$D/static/katex" "$D/static/spell"; cp -r "$S/katex" "$S/spell" "$D/static/"
 C=$H/ui/src/styles
-cat "$C/tokens.css" "$C/app.css" "$C/house.css" "$C/system.css" "$C/finish.css" "$C/fill.css" "$C/controls.css" > "$D/static/shell.css"
+cat "$C/tokens.css" "$C/app.css" "$C/house.css" "$C/system.css" "$C/finish.css" "$C/fill.css" $( [ -e "$C/editors.css" ] && echo "$C/editors.css" ) "$C/controls.css" > "$D/static/shell.css"
 
 mkdir -p "$D/docexport"; for f in "$H"/internal/docexport/*.go; do case $f in *_test.go) ;; *) cp "$f" "$D/docexport/";; esac; done
 printf 'Hearth %s (%s)\nrefresh with tools/vendor-office.sh\n' "$(git -C "$H" rev-parse HEAD)" "$(git -C "$H" log -1 --format=%cs)" > "$D/static/VENDOR.txt"
@@ -30,5 +30,5 @@ mkdir -p "$D/collab/testdata"; cp "$H"/internal/collab/testdata/sheet-vectors.js
 R=$(cd "$D/.." && cd .. && pwd)
 mkdir -p "$R/cmd/sheetswasm"; sed "s#github.com/Embernet-ai/hearth/internal/sheets#$M/sheets#" "$H/cmd/sheetswasm/main.go" > "$R/cmd/sheetswasm/main.go"
 ( cd "$R" && GOOS=js GOARCH=wasm go build -trimpath -ldflags="-s -w" -o "$D/static/sheets.wasm" ./cmd/sheetswasm )
-cp "$(go env GOROOT)/lib/wasm/wasm_exec.js" "$D/static/wasm_exec.js"
+install -m 0644 "$(go env GOROOT)/lib/wasm/wasm_exec.js" "$D/static/wasm_exec.js"
 echo wasm $(stat -c %s "$D/static/sheets.wasm") bytes
