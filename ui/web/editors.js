@@ -98,8 +98,6 @@
         // the editor tells its tab when the file changed or was saved, or got a new name
         window.addEventListener('message', ev => {
           const m = ev.data;
-          // an editor's own Open a file asks the window to open what was chosen, in the tool that file belongs to
-          if (m && m.halyard === 'openfile' && m.file && ev.source) { if (kind === (m.file.kind || 'doc')) { H.tools.show(kind); tools[kind].openLocal(m.file); } return; }
           if (!m || m.halyard !== 'doc') return;
           const en = entries.find(o => o.frame && o.frame.contentWindow === ev.source);
           if (!en) return;
@@ -118,9 +116,13 @@
     });
   }
   for (const k of ['doc', 'sheet', 'deck']) make(k);
+  // a file opens in the tool its kind belongs to, whether or not that tool has been drawn yet (showing it draws it)
+  async function openIn(f) { const k = ['doc', 'sheet', 'deck'].includes(f.kind) ? f.kind : 'doc'; H.tools.show(k); for (let i = 0; i < 40 && !tools[k]; i++) await new Promise(r => setTimeout(r, 50)); if (tools[k]) await tools[k].openLocal(f); }
+  // an editor's own Open a file asks the window to open what was chosen
+  window.addEventListener('message', ev => { const m = ev.data; if (m && m.halyard === 'openfile' && m.file && ev.source) openIn(m.file); });
   // a file handed to the program (double click, "open with", the command line) opens in Documents; closing the window with unsaved changes asks first
   if (window.runtime && window.runtime.EventsOn) {
-    window.runtime.EventsOn('openfile', async f => { if (!f || !f.id) return; const k = tools[f.kind] ? f.kind : 'doc'; H.tools.show(k); if (tools[k]) await tools[k].openLocal(f); });
+    window.runtime.EventsOn('openfile', async f => { if (!f || !f.id) return; await openIn(f); });
     window.runtime.EventsOn('beforeclose', async () => {
       const dirty = ['doc', 'sheet', 'deck'].flatMap(k => ((tools[k] && tools[k].entries) || []).map(o => ({ o, k }))).filter(x => x.o.local && x.o.dirty).map(x => ({ ...x.o, kind: x.k }));
       if (!dirty.length) return api('office/quit', {}).catch(() => {});
