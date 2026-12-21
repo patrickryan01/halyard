@@ -53,3 +53,19 @@ func (d devDialogs) Open(title string, f []Filter) (string, error) {
 func (d devDialogs) Save(title, name string, f []Filter) (string, error) {
 	return filepath.Join(d.dir, "out-"+name), nil
 }
+
+// TestWriteSample writes a small .docx where HALYARD_OFFICE_SAMPLE says, for the proof scripts to open in the real window.
+func TestWriteSample(t *testing.T) {
+	p := os.Getenv("HALYARD_OFFICE_SAMPLE")
+	if p == "" {
+		t.Skip("set HALYARD_OFFICE_SAMPLE to a file name")
+	}
+	res := docexport.FromMarkdown([]byte("# Plant floor notes\n\nThis file was opened from the disk with no network.\n\n- line one\n- line two\n"))
+	b, err := docexport.DOCX(res.Doc, "Plant floor notes", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(p, b, 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
