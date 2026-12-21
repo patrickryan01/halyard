@@ -3,6 +3,8 @@ package hearthfiles
 import (
 	"bytes"
 	"context"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"testing"
 )
@@ -80,5 +82,44 @@ func TestNewRefusesBadInput(t *testing.T) {
 	}
 	if _, err := New("https://hearth.example.com", " "); err == nil {
 		t.Error("an empty token was accepted")
+	}
+}
+
+// The attached files come with their author and what they hang on, and an older Hearth that has no such route means none, not a failure.
+func TestAttachedFilesListAndOldHearth(t *testing.T) {
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /api/v1/files/attached", func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Authorization") != "Bearer tok" {
+			w.WriteHeader(401)
+			return
+		}
+		_, _ = w.Write([]byte(`{"files":[{"id":"f1","filename":"belt.png","content_type":"image/png","size":2048,"author":"Ada Admin","created_at":"2026-12-20T10:00:00Z","space_id":"s1","parent":{"id":"d1","title":"Replace the belt","kind":"task"}}]}`))
+	})
+	mux.HandleFunc("GET /api/v1/documents/d1/attachments/f1", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "image/png")
+		_, _ = w.Write([]byte("PNGDATA"))
+	})
+	srv := httptest.NewServer(mux)
+	defer srv.Close()
+	c, err := New(srv.URL, "tok")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := c.ListAttached(context.Background())
+	if err != nil || len(got) != 1 {
+		t.Fatalf("list: %v %+v", err, got)
+	}
+	if a := got[0]; a.Filename != "belt.png" || a.Author != "Ada Admin" || a.Parent.Title != "Replace the belt" || a.Parent.Kind != "task" || a.SpaceID != "s1" || a.Size != 2048 {
+		t.Fatalf("fields lost: %+v", a)
+	}
+	b, ct, err := c.Attachment(context.Background(), "d1", "f1")
+	if err != nil || string(b) != "PNGDATA" || ct != "image/png" {
+		t.Fatalf("attachment: %v %q %q", err, b, ct)
+	}
+	old := httptest.NewServer(http.NewServeMux())
+	defer old.Close()
+	oc, _ := New(old.URL, "tok")
+	if got, err := oc.ListAttached(context.Background()); err != nil || len(got) != 0 {
+		t.Fatalf("an older Hearth should list none without an error: %v %v", err, got)
 	}
 }

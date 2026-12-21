@@ -46,10 +46,10 @@
   }, true);
   // The File menu is Hearth's. What needs Hearth (versions, sharing, email, the web, signatures, comments, meetings, the assistant tools) is taken out here,
   // because on a file on this computer it would only answer that it is not available; what a file needs (Save, Save as, Open) is put in.
-  var HIDE = /^(Save the document as a named version|Version history|Make a copy|Keep available offline|Email this document|Publish to the web and sharing limits|Template gallery|Show or hide the comments|Show or hide the suggestions|Comment|Generate an image|Link a Sheets range or a Slides slide|Record a video into the document|Insert audio narration|Insert a signature field|Insert an initials field|Insert a name field|Insert a text field for a signer|Insert a date signed field|Translate document|Help me write|Audio|Listen to this tab|Listen to document summary|Notes beside the document|Meeting notes from a calendar event|Meet beside the document|Request signatures \(eSignature\))/;
+  var HIDE = /^(Move to archive|Move to trash|Publish to the web|Questions|Version history|Save the document as a named version|Version history|Make a copy|Keep available offline|Email this document|Publish to the web and sharing limits|Template gallery|Show or hide the comments|Show or hide the suggestions|Comment|Generate an image|Link a Sheets range or a Slides slide|Record a video into the document|Insert audio narration|Insert a signature field|Insert an initials field|Insert a name field|Insert a text field for a signer|Insert a date signed field|Translate document|Help me write|Audio|Listen to this tab|Listen to document summary|Notes beside the document|Meeting notes from a calendar event|Meet beside the document|Request signatures \(eSignature\))/;
   function labelOf(mi) { var l = mi.querySelector('.hc-mi-label'); return l ? l.textContent.replace(/\s+/g, ' ').trim() : ''; }
   function openAnother() {
-    post('/local/open').then(function (j) {
+    post('/local/open', JSON.stringify({ kind: document.body.getAttribute('data-kind') || 'doc' })).then(function (j) {
       if (j.error) { say(j.error); return; }
       if (j.info) { try { window.parent.postMessage({ halyard: 'openfile', file: Object.assign({ id: j.info.id, title: j.info.title, path: j.info.path, dirty: false, url: j.url }) }, '*'); } catch (e) { } }
     });
@@ -61,8 +61,9 @@
       var l = labelOf(mi); if (!l) return;
       if (HIDE.test(l)) { mi.hidden = true; mi.style.display = 'none'; mi.dataset.hl = '1'; return; }
       var span = mi.querySelector('.hc-mi-label');
+      if (l === 'Download') { span.textContent = 'Export as'; mi.dataset.hl = '1'; return; }
       if (/^Download as /.test(l)) { span.textContent = l.replace(/^Download as /, 'Export as '); mi.dataset.hl = '1'; return; }
-      if (l === 'Import a file as a new document') {
+      if (l === 'Import a file as a new document' || l === 'All sheets and import' || l === 'All presentations') {
         mi.dataset.hl = '1';
         var panel = mi.parentNode;
         var open = mi.cloneNode(true); open.dataset.hl = '1'; open.querySelector('.hc-mi-label').textContent = 'Open a file\u2026';

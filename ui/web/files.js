@@ -7,11 +7,14 @@ H.tools.add({
   mount(root) {
     root.innerHTML = '<aside class="toolside"><button class="btn primary newbtn" data-fup aria-label="Upload a PDF" title="Upload a PDF"><b class="plus">+</b><span class="lbl">Upload a PDF</span></button><input type="file" accept="application/pdf,.pdf" multiple hidden data-fupfile>' +
       '<nav class="ftree lbl" aria-label="Folders"></nav><p class="hint lbl fwho"></p><button class="btn lbl fdisc" hidden>Disconnect Hearth</button></aside>' +
-      '<div class="toolmain"><div class="fbar"><h2 class="fpath"></h2><select class="fkind" aria-label="Show"><option value="">All files</option><option value="doc">Documents</option><option value="sheet">Sheets</option><option value="deck">Slides</option><option value="pdf">PDF</option></select><input class="fsearch" type="search" placeholder="Search" aria-label="Search files"></div><div class="fbody"></div></div>';
+      '<div class="toolmain"><div class="fbar"><h2 class="fpath"></h2><select class="fkind" aria-label="Show"><option value="">All files</option><option value="doc">Documents</option><option value="sheet">Sheets</option><option value="deck">Slides</option><option value="pdf">PDF</option><option value="attached">Attached files</option></select><input class="fsearch" type="search" placeholder="Search" aria-label="Search files"></div><div class="fbody"></div></div>';
     const tree = $('.ftree', root), body = $('.fbody', root), pathEl = $('.fpath', root), who = $('.fwho', root);
     let spaces = [], cur = '', files = [], connected = false, hearthUrl = '';
     const KIND = { doc: 'Documents', sheet: 'Sheets', deck: 'Slides', pdf: 'PDF' };
     const size = n => !n ? '' : n < 1024 ? n + ' B' : n < 1 << 20 ? Math.round(n / 1024) + ' KB' : (n / (1 << 20)).toFixed(1) + ' MB';
+    // a stored file that hangs on a task, a work order, a page or a report: shown beside the documents, with its author and what it is attached to
+    const attType = a => /^image\//.test(a.content_type) ? 'Picture' : /pdf/.test(a.content_type) ? 'PDF' : /^video\//.test(a.content_type) ? 'Video' : /^audio\//.test(a.content_type) ? 'Audio' : ((a.filename || '').split('.').pop() || 'File').toUpperCase().slice(0, 6);
+    const asRow = a => ({ attached: true, id: a.id, doc: a.parent.id, parentKind: a.parent.kind, parentTitle: a.parent.title, title: a.filename, author: a.author, space_id: a.space_id || '', size: a.size, updated_at: a.created_at, ctype: a.content_type, label: attType(a) });
     const when = s => { const d = new Date(s); return isNaN(d) ? '' : d.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }); };
 
     function connectForm(msg) {
@@ -29,6 +32,14 @@ H.tools.add({
       const row = (s, d) => '<button class="fnode' + (cur === s.id ? ' on' : '') + '" data-space="' + esc(s.id) + '" style="padding-left:' + (10 + d * 14) + 'px"><span>' + esc(s.name) + '</span><i>' + (s.documents || '') + '</i></button>' + kids(s.id).map(k => row(k, d + 1)).join('');
       tree.innerHTML = '<button class="fnode' + (cur === '' ? ' on' : '') + '" data-space="" style="padding-left:10px"><span>All files</span></button>' + kids('').map(s => row(s, 0)).join('');
     }
+    function attRow(f, folder) {
+      const url = '/api/hearth/attachment?doc=' + encodeURIComponent(f.doc) + '&id=' + encodeURIComponent(f.id) + '&name=' + encodeURIComponent(f.title) + (TOKEN ? '&token=' + encodeURIComponent(TOKEN) : '');
+      const kind = /pdf/.test(f.ctype) ? ' data-pdf="' + esc(f.title) + '"' : /^image\//.test(f.ctype) && !/svg/.test(f.ctype) ? ' data-img="' + esc(f.title) + '"' : '';
+      const openable = ['doc', 'sheet', 'deck'].includes(f.parentKind);
+      return '<tr data-att="' + esc(f.id) + '"><td><a class="att flink" href="' + esc(url) + '" download="' + esc(f.title) + '"' + kind + ' data-no-i18n>' + esc(f.title || 'Untitled') + '</a>' +
+        '<span class="muted small attached" data-attached-to style="display:block">' + esc(t('attached to')) + ' ' + (openable ? '<button class="flink" data-open-parent="' + esc(f.doc) + '" data-pk="' + esc(f.parentKind) + '" data-no-i18n>' + esc(f.parentTitle) + '</button>' : '<span data-no-i18n>' + esc(f.parentTitle) + '</span>') + '</span></td>' +
+        '<td data-no-i18n>' + esc(f.author) + '</td><td data-no-i18n>' + esc(folder(f.space_id)) + '</td><td>' + esc(t(f.label)) + '</td><td>' + size(f.size) + '</td><td>' + when(f.updated_at) + '</td><td class="facts"></td></tr>';
+    }
     function drawList() {
       const q = $('.fsearch', root).value.trim().toLowerCase();
       const sp = spaces.find(s => s.id === cur);
@@ -38,12 +49,17 @@ H.tools.add({
       if (!list.length) { body.innerHTML = '<div class="empty"><div><h2 style="font-weight:500">' + (files.length ? 'Nothing matches' : 'No files here') + '</h2></div></div>'; return; }
       const folder = id => (spaces.find(s => s.id === id) || {}).name || '';
       body.innerHTML = '<table class="ftable"><thead><tr><th>Name</th><th>Author</th><th>Folder</th><th>Type</th><th>Size</th><th>Updated</th><th><span class="sr">Actions</span></th></tr></thead><tbody>' +
-        list.map(f => '<tr data-id="' + esc(f.id) + '"><td><button class="flink" data-open="' + esc(f.id) + '" data-no-i18n>' + esc(f.title || 'Untitled') + '</button></td><td data-no-i18n>' + esc(f.author) + '</td><td data-no-i18n>' + esc(folder(f.space_id)) + '</td><td>' + esc(KIND[f.kind] || f.kind) + '</td><td>' + size(f.size) + '</td><td>' + when(f.updated_at) + '</td>' +
+        list.map(f => f.attached ? attRow(f, folder) : '<tr data-id="' + esc(f.id) + '"><td><button class="flink" data-open="' + esc(f.id) + '" data-no-i18n>' + esc(f.title || 'Untitled') + '</button></td><td data-no-i18n>' + esc(f.author) + '</td><td data-no-i18n>' + esc(folder(f.space_id)) + '</td><td>' + esc(KIND[f.kind] || f.kind) + '</td><td>' + size(f.size) + '</td><td>' + when(f.updated_at) + '</td>' +
           '<td class="facts"><button class="btn" data-move="' + esc(f.id) + '">Move</button> <button class="btn" data-rename="' + esc(f.id) + '">Rename</button> <button class="btn" data-archive="' + esc(f.id) + '">Archive</button></td></tr>').join('') + '</tbody></table>';
     }
     async function loadFiles() {
-      try { files = await api('hearth/files?space=' + encodeURIComponent(cur) + '&kind=' + encodeURIComponent($('.fkind', root).value)); }
+      const kind = $('.fkind', root).value;
+      try { files = kind === 'attached' ? [] : await api('hearth/files?space=' + encodeURIComponent(cur) + '&kind=' + encodeURIComponent(kind)); }
       catch (e) { toast(e.message, { err: true }); files = []; }
+      if (kind === '' || kind === 'attached') {
+        try { files = files.concat((await api('hearth/attached')).map(asRow).filter(a => !cur || a.space_id === cur)); } catch (e) { /* the documents still show */ }
+        files.sort((a, b) => String(b.updated_at).localeCompare(String(a.updated_at)));
+      }
       drawList();
     }
     async function load() {
@@ -81,6 +97,7 @@ H.tools.add({
       const n = e.target.closest('[data-space]'); if (n) { cur = n.dataset.space; drawTree(); return loadFiles(); }
       const find = i => files.find(f => f.id === i);
       let b;
+      if ((b = e.target.closest('[data-open-parent]'))) return H.tools.openEditor({ id: b.dataset.openParent, kind: b.dataset.pk });
       if ((b = e.target.closest('[data-open]'))) return openFile(find(b.dataset.open));
       if ((b = e.target.closest('[data-move]'))) return chooseFolder('Move to', async v => { try { await api('hearth/move', { id: b.dataset.move, space: v }); await load(); } catch (x) { toast(x.message, { err: true }); } });
       if ((b = e.target.closest('[data-rename]'))) { const f = find(b.dataset.rename); const el = dialog('<h2>Rename</h2><input id="fnew" style="width:100%" data-no-i18n><div class="btns"><button class="btn" data-close>Cancel</button><button class="btn primary" id="fok">Rename</button></div>'); $('#fnew', el).value = f.title; $('#fok', el).onclick = async () => { const v = $('#fnew', el).value.trim(); el.remove(); if (!v) return; try { await api('hearth/rename', { id: f.id, title: v }); await loadFiles(); } catch (x) { toast(x.message, { err: true }); } }; return; }

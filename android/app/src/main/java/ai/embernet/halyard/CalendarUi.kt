@@ -86,7 +86,7 @@ fun CalendarScreen(m: Model) {
                     if (day != lastDay) { lastDay = day; Text(day, Modifier.padding(16.dp, 14.dp, 16.dp, 4.dp), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary) }
                     ListItem(
                         headlineContent = { Text(e.summary.ifEmpty { t("(no subject)") }, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                        supportingContent = { Text((if (e.allDay) t("All day") else DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(e.start)) + " - " + DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(e.end))) + (if (e.location.isNotEmpty()) "  " + e.location else "")) },
+                        supportingContent = { Text((if (e.allDay) t("All day") else time24.format(Date(e.start)) + " - " + time24.format(Date(e.end))) + (if (e.location.isNotEmpty()) "  " + e.location else "")) },
                         modifier = Modifier.clickable { editing = e.j },
                     )
                 }
@@ -125,10 +125,10 @@ private fun EventDialog(m: Model, ev: JSONObject, onDone: () -> Unit) {
     fun pick(cur: Long, set: (Long) -> Unit) {
         val c = Calendar.getInstance().apply { timeInMillis = cur }
         DatePickerDialog(ctx, { _, y, mo, d ->
-            TimePickerDialog(ctx, { _, h, mi -> c.set(y, mo, d, h, mi); set(c.timeInMillis) }, c.get(Calendar.HOUR_OF_DAY), c.get(Calendar.MINUTE), android.text.format.DateFormat.is24HourFormat(ctx)).show()
+            TimePickerDialog(ctx, { _, h, mi -> c.set(y, mo, d, h, mi); set(c.timeInMillis) }, c.get(Calendar.HOUR_OF_DAY), c.get(Calendar.MINUTE), true).show()
         }, c.get(Calendar.YEAR), c.get(Calendar.MONTH), c.get(Calendar.DAY_OF_MONTH)).show()
     }
-    val fmt = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT)
+    val fmt = dateTime24
     AlertDialog(onDismissRequest = onDone, title = { Text(if (existing) t("Event") else t("New event")) }, text = {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedTextField(summary, { summary = it }, Modifier.fillMaxWidth(), label = { Text(t("Title")) }, singleLine = true)

@@ -570,5 +570,6 @@
 "{n} selected": "{n} 件選択中",
 "{n} unread messages": "未読メッセージ {n} 件",
 "{n} waiting to send": "{n}件が送信待ち",
-"{x} account": "{x} アカウント"
+"{x} account": "{x} アカウント",
+"Join the meeting": "会議に参加"
 }

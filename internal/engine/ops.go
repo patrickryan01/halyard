@@ -320,7 +320,7 @@ func (e *Engine) BuildReply(ctx context.Context, messageID, mode, bodyText strin
 		}
 		return fmt.Sprintf("%q <%s>", a.Name, a.Email)
 	}
-	quote := "<br><div>On " + m.Date.Format("Mon, Jan 2, 2006 at 3:04 PM") + ", " + html.EscapeString(addr(m.From)) + " wrote:</div><blockquote>"
+	quote := "<br><div>On " + m.Date.Local().Format("Mon, Jan 2, 2006 at 15:04") + ", " + html.EscapeString(addr(m.From)) + " wrote:</div><blockquote>"
 	if m.BodyHTML != "" {
 		quote += m.BodyHTML
 	} else {

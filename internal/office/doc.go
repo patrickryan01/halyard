@@ -104,6 +104,12 @@ func openDoc(path string) (*Doc, error) {
 		return nil, err
 	}
 	ext := Ext(path)
+	switch KindOf(ext) {
+	case KindSheet:
+		return openSheet(path, data, st.ModTime())
+	case KindDeck:
+		return openDeck(path, data, st.ModTime())
+	}
 	title := strings.TrimSpace(strings.TrimSuffix(filepath.Base(path), filepath.Ext(path)))
 	if title == "" {
 		title = "Untitled document"
@@ -127,7 +133,7 @@ func openDoc(path string) (*Doc, error) {
 	case "txt", "text":
 		res = docexport.FromText([]byte(strings.ToValidUTF8(string(data), "\uFFFD")))
 	default:
-		return nil, fmt.Errorf("Documents opens .docx, .odt, .rtf, .epub, .pdf, .html, .md and .txt files, not .%s", ext)
+		return nil, fmt.Errorf("Halyard opens .docx, .odt, .rtf, .epub, .pdf, .html, .md and .txt documents, .xlsx, .xls, .ods, .csv and .tsv sheets, and .pptx and .odp presentations, not .%s", ext)
 	}
 	if err != nil {
 		return nil, fmt.Errorf("that file could not be read as a %s document", ext)
@@ -215,6 +221,14 @@ func (m *images) Fetch(src string) ([]byte, string, bool) {
 
 // render writes a document body in a format, and says the file's MIME type.
 func (d *Doc) render(body, format string) ([]byte, string, error) {
+	switch d.Kind {
+	case KindSheet:
+		out, err := d.renderSheet(body, format)
+		return out, mimeOf[format], err
+	case KindDeck:
+		out, err := d.renderDeck(body, format)
+		return out, mimeOf[format], err
+	}
 	doc, err := docexport.Parse(body)
 	if err != nil {
 		return nil, "", errors.New("this document could not be read")
@@ -254,6 +268,12 @@ var mimeOf = map[string]string{
 	"md":   "text/markdown; charset=utf-8",
 	"txt":  "text/plain; charset=utf-8",
 	"pdf":  "application/pdf",
+	"xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+	"ods":  "application/vnd.oasis.opendocument.spreadsheet",
+	"csv":  "text/csv; charset=utf-8",
+	"tsv":  "text/tab-separated-values; charset=utf-8",
+	"pptx": "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+	"odp":  "application/vnd.oasis.opendocument.presentation",
 }
 
 // writeFile puts bytes at a path the way a save should: a new file next to the old one first, then moved over it, so a save that

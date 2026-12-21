@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -135,15 +136,19 @@ func (h *officeHost) List(kind string) any {
 func fileArgs(args []string) []string {
 	var out []string
 	for _, a := range args {
+		// a file manager may hand the file as an address
+		if strings.HasPrefix(strings.ToLower(a), "file://") {
+			if u, err := url.Parse(a); err == nil && u.Path != "" {
+				a = u.Path
+			}
+		}
 		if strings.HasPrefix(a, "-") || strings.HasPrefix(strings.ToLower(a), "mailto:") {
 			continue
 		}
 		if st, err := os.Stat(a); err == nil && !st.IsDir() {
-			for _, e := range office.Readable {
-				if office.Ext(a) == e && e != "pdf" {
-					abs, _ := filepath.Abs(a)
-					out = append(out, abs)
-				}
+			if k := office.KindOf(office.Ext(a)); k != "" && office.Ext(a) != "pdf" {
+				abs, _ := filepath.Abs(a)
+				out = append(out, abs)
 			}
 		}
 	}

@@ -570,5 +570,6 @@
 "{n} selected": "已选 {n} 项",
 "{n} unread messages": "{n} 封未读邮件",
 "{n} waiting to send": "{n} 项等待发送",
-"{x} account": "{x} 账户"
+"{x} account": "{x} 账户",
+"Join the meeting": "加入会议"
 }

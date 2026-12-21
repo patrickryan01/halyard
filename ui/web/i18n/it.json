@@ -570,5 +570,6 @@
 "{n} selected": "{n} selezionati",
 "{n} unread messages": "{n} messaggi da leggere",
 "{n} waiting to send": "{n} in attesa di invio",
-"{x} account": "Account {x}"
+"{x} account": "Account {x}",
+"Join the meeting": "Partecipa alla riunione"
 }

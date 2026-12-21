@@ -105,6 +105,13 @@
   // dates and times follow the language
   for (const m of ['toLocaleString', 'toLocaleDateString', 'toLocaleTimeString']) {
     const orig = Date.prototype[m];
-    Date.prototype[m] = function (l, ...rest) { return orig.call(this, (l === undefined || (Array.isArray(l) && l.length === 0)) ? i18n.locale : l, ...rest); };
+    // times are the person's own zone (the computer's) on the 24-hour clock, in every language: 19:30, never 7:30 PM and never Zulu
+    Date.prototype[m] = function (l, ...rest) {
+      let o = rest[0];
+      const dateOnly = !!o && o.hour === undefined && !o.timeStyle && (!!o.dateStyle || ['weekday', 'month', 'day', 'year', 'era'].some(k => o[k] !== undefined));
+      const hasTime = m === 'toLocaleTimeString' || (m === 'toLocaleString' && !dateOnly) || (!!o && (o.hour !== undefined || !!o.timeStyle));
+      if (hasTime && !(o && (o.hour12 !== undefined || o.hourCycle !== undefined))) rest[0] = Object.assign({}, o, { hourCycle: 'h23' });
+      return orig.call(this, (l === undefined || (Array.isArray(l) && l.length === 0)) ? i18n.locale : l, ...rest);
+    };
   }
 })();

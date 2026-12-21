@@ -14,8 +14,8 @@ android {
         applicationId = "ai.embernet.halyard"
         minSdk = 28
         targetSdk = 36
-        versionCode = prop("halyardVersionCode", "10004").toInt()
-        versionName = prop("halyardVersionName", "1.0.4")
+        versionCode = prop("halyardVersionCode", "10005").toInt()
+        versionName = prop("halyardVersionName", "1.0.5")
         ndk { abiFilters += prop("halyardAbi", "arm64-v8a,armeabi-v7a,x86_64").split(",") }
     }
 
