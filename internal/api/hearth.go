@@ -202,6 +202,39 @@ func (s *Server) hearthRoutes(h func(string, func(http.ResponseWriter, *http.Req
 		}
 		s.listAnswer(w, "files-"+q.Get("space")+"-"+q.Get("kind"), fs, err)
 	})
+	h("GET /api/hearth/attached", func(w http.ResponseWriter, r *http.Request) {
+		c, err := s.hearth()
+		if err != nil {
+			fail(w, 400, err)
+			return
+		}
+		fs, err := c.ListAttached(r.Context())
+		if fs == nil {
+			fs = []hearthfiles.Attached{}
+		}
+		s.listAnswer(w, "attached", fs, err)
+	})
+	h("GET /api/hearth/attachment", func(w http.ResponseWriter, r *http.Request) {
+		c, err := s.hearth()
+		if err != nil {
+			fail(w, 400, err)
+			return
+		}
+		q := r.URL.Query()
+		b, ct, err := c.Attachment(r.Context(), q.Get("doc"), q.Get("id"))
+		if err != nil {
+			fail(w, 502, err)
+			return
+		}
+		name := q.Get("name")
+		if name == "" {
+			name = "file"
+		}
+		if ct == "" {
+			ct = "application/octet-stream"
+		}
+		file(w, name, ct, b)
+	})
 	h("GET /api/hearth/file", func(w http.ResponseWriter, r *http.Request) {
 		c, err := s.hearth()
 		if err != nil {

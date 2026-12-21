@@ -184,6 +184,51 @@ func (c *Client) List(ctx context.Context, space, kind string) ([]File, error) {
 	return keep, nil
 }
 
+// Attached is a stored file seen through what it hangs on (a task, a work order, a page, a report), with who put it there.
+type Attached struct {
+	ID          string    `json:"id"`
+	Filename    string    `json:"filename"`
+	ContentType string    `json:"content_type"`
+	Size        int64     `json:"size"`
+	Author      string    `json:"author"`
+	CreatedAt   time.Time `json:"created_at"`
+	SpaceID     string    `json:"space_id"`
+	Parent      struct {
+		ID    string `json:"id"`
+		Title string `json:"title"`
+		Kind  string `json:"kind"`
+	} `json:"parent"`
+}
+
+// ListAttached is every stored file the person may see, each with its author and what it is attached to. A Hearth that is older than
+// the route answers not found, and that is an empty list, not an error: those files are simply not offered.
+func (c *Client) ListAttached(ctx context.Context) ([]Attached, error) {
+	var out struct {
+		Files []Attached `json:"files"`
+	}
+	if err := c.getJSON(ctx, "/api/v1/files/attached", &out); err != nil {
+		if errors.Is(err, ErrNotFound) {
+			return nil, nil
+		}
+		return nil, err
+	}
+	return out.Files, nil
+}
+
+// Attachment is the bytes of one attached file and the type Hearth says it is, read through the document it hangs on.
+func (c *Client) Attachment(ctx context.Context, doc, file string) ([]byte, string, error) {
+	res, err := c.do(ctx, "GET", "/api/v1/documents/"+url.PathEscape(doc)+"/attachments/"+url.PathEscape(file), "", nil)
+	if err != nil {
+		return nil, "", err
+	}
+	if res.StatusCode != http.StatusOK {
+		return nil, "", fail(res)
+	}
+	defer res.Body.Close()
+	b, err := io.ReadAll(res.Body)
+	return b, res.Header.Get("Content-Type"), err
+}
+
 // Get is one file with its text (a Document, Sheet or Slides deck holds its content in Body).
 func (c *Client) Get(ctx context.Context, id string) (File, error) {
 	var f File
