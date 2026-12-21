@@ -59,7 +59,7 @@ func TestTheDoorCarriesTheTokenAndFramesTheEditor(t *testing.T) {
 	if string(b) != "page /write/1" {
 		t.Errorf("body %q", b)
 	}
-	if r.Header.Get("X-Frame-Options") != "" || strings.Contains(r.Header.Get("Content-Security-Policy"), "frame-ancestors") || !strings.Contains(r.Header.Get("Content-Security-Policy"), "img-src 'self'") {
+	if r.Header.Get("X-Frame-Options") != "" || !strings.Contains(r.Header.Get("Content-Security-Policy"), "frame-ancestors wails://wails http://wails.localhost;") || strings.Contains(r.Header.Get("Content-Security-Policy"), "*") || !strings.Contains(r.Header.Get("Content-Security-Policy"), "img-src 'self'") {
 		t.Errorf("framing headers: %v", r.Header)
 	}
 	if r.Header.Get("Location") != "http://"+strings.TrimPrefix(h.URL, "http://")+"/write/1" && !strings.HasPrefix(r.Header.Get("Location"), "/") {

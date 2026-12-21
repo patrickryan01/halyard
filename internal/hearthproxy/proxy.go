@@ -73,10 +73,11 @@ func (d *Door) URL(path string) string {
 	return "http://" + d.Addr + path + sep + "embed=1&halyard=" + d.ticket()
 }
 
-// frameAncestors is Hearth's rule on who may frame a page. The window that frames the editor is not a web address (Wails draws the
-// app from its own wails scheme), so no source list can name it, and an allow list of "*" does not match that scheme either: the
-// frame came up blank. The door is reachable only with its one-time ticket or from a page the browser calls same-origin, so the
-// rule is dropped here.
+// frameAncestors is Hearth's rule on who may frame a page. The door names the window's own origin instead: Wails draws the app from
+// wails://wails on Linux and macOS and http://wails.localhost on Windows, and an allow list of "*" does not match the first, which
+// left the frame blank. Nothing else can frame the door's pages.
+const windowOrigins = "wails://wails http://wails.localhost"
+
 var frameAncestors = regexp.MustCompile(`(^|;)\s*frame-ancestors[^;]*`)
 
 // ticket is a fresh secret for opening one frame: it works once, within two minutes, and then it is gone, so an address kept in a
@@ -133,7 +134,7 @@ func (d *Door) handler() http.Handler {
 			h.Set("Referrer-Policy", "no-referrer") // the ticket in the frame's address never travels in a Referer
 			h.Del("Set-Cookie")
 			if csp := h.Get("Content-Security-Policy"); csp != "" {
-				h.Set("Content-Security-Policy", strings.TrimPrefix(strings.TrimSpace(frameAncestors.ReplaceAllString(csp, "")), ";"))
+				h.Set("Content-Security-Policy", strings.TrimPrefix(frameAncestors.ReplaceAllString(csp, "${1}frame-ancestors "+windowOrigins), ";"))
 			}
 			if loc := h.Get("Location"); strings.HasPrefix(loc, origin) {
 				h.Set("Location", strings.TrimPrefix(loc, origin))
