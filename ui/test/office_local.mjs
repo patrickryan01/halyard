@@ -20,7 +20,8 @@ const info = async (k) => (await (await fetch(base(urls[k].url) + '/local/' + ur
 async function open(kind) {
   const pg = await b.newPage({ viewport: { width: 1300, height: 800 } });
   const errs = []; pg.on('pageerror', e => errs.push('pageerror ' + e.message)); pg.on('console', m => { if (m.type() === 'error') errs.push('console ' + m.text()); });
-  pg.on('requestfailed', r => errs.push('requestfailed ' + r.url()));
+  // a download link answered with no content is a navigation that goes nowhere on purpose, which a browser reports as an aborted request
+  pg.on('requestfailed', r => { if (!/\/export\//.test(r.url())) errs.push('requestfailed ' + r.url()); });
   pg.on('response', r => { if (r.status() >= 400) errs.push(r.status() + ' ' + r.url()); });
   await pg.goto(urls[kind].url);
   return { pg, errs };

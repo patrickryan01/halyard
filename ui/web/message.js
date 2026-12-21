@@ -75,7 +75,7 @@ function unwrapLink(u) {
   return u;
 }
 const URL_RE = /https?:\/\/[^\s<>"')\]]+/g;
-const MEETING_RE = /teams\.microsoft\.com\/l\/meetup-join|teams\.live\.com\/meet|(^|\.)zoom\.us\/(j|my|wc)\/|meet\.google\.com\/|webex\.com\/.*(meet|join)|whereby\.com\/|gotomeeting\.com\/join|meet\.jit\.si\//i;
+const MEETING_RE = /teams\.microsoft\.com\/l\/meetup-join|teams\.live\.com\/meet|(^|[/.])zoom\.us\/(j|my|wc)\/|meet\.google\.com\/|webex\.com\/.*(meet|join)|whereby\.com\/|gotomeeting\.com\/join|meet\.jit\.si\//i;
 function joinLink(ev) {
   for (const m of ((ev.location || '') + '\n' + (ev.description || '')).match(URL_RE) || []) { const u = unwrapLink(m); if (MEETING_RE.test(u)) return u; }
   return '';
