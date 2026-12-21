@@ -31,6 +31,8 @@ def check(tok):
         log = logs[kind]
         ok = ('PASS ' + arg) in log and ('FAIL ' + arg) not in log
         return ok, '%s "%s": %s' % (kind, arg, 'PASS' if ok else 'missing or failed')
+    if kind == 'logok':
+        f = os.path.join(os.path.dirname(a.go or '.'), arg + '.log'); ok = 'ALL OK' in read(f); return ok, 'browser test %s: %s' % (arg, 'ALL OK' if ok else 'not ok')
     if kind == 'smoke': ok = 'ui smoke ok' in logs['smoke']; return ok, 'ui smoke: %s' % ('ok' if ok else 'not ok')
     if kind == 'i18n': ok = 'i18n ok' in logs['i18n'] and 'I18N FAILED' not in logs['i18n']; return ok, 'i18n check: %s' % ('ok' if ok else 'not ok')
     if kind == 'build':
