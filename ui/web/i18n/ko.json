@@ -570,5 +570,6 @@
 "{n} selected": "{n}개 선택됨",
 "{n} unread messages": "읽지 않은 메시지 {n}개",
 "{n} waiting to send": "{n}개 전송 대기 중",
-"{x} account": "{x} 계정"
+"{x} account": "{x} 계정",
+"Join the meeting": "회의 참가"
 }

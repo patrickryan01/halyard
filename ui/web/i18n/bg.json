@@ -570,5 +570,6 @@
 "{n} selected": "Избрани: {n}",
 "{n} unread messages": "{n} непрочетени съобщения",
 "{n} waiting to send": "{n} чакат за изпращане",
-"{x} account": "Профил {x}"
+"{x} account": "Профил {x}",
+"Join the meeting": "Присъединяване към срещата"
 }

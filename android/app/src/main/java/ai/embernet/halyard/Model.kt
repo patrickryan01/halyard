@@ -13,7 +13,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
-import java.text.DateFormat
+import android.text.format.DateFormat
 import java.util.Date
 
 data class Acct(val id: String, val kind: String, val email: String, val name: String, val color: String, val lastError: String)
@@ -53,11 +53,15 @@ fun parseTime(s: String): Long = try {
     java.time.OffsetDateTime.parse(s).toInstant().toEpochMilli()
 } catch (_: Exception) { 0L }
 
+/** Times are shown on the 24-hour clock in the phone's own zone, whatever the phone's clock setting: 19:30, never 7:30 PM. */
+val time24: java.text.DateFormat get() = java.text.SimpleDateFormat(DateFormat.getBestDateTimePattern(java.util.Locale.getDefault(), "Hm"), java.util.Locale.getDefault())
+val dateTime24: java.text.DateFormat get() = java.text.SimpleDateFormat(DateFormat.getBestDateTimePattern(java.util.Locale.getDefault(), "yMMMdHm"), java.util.Locale.getDefault())
+
 fun whenText(ms: Long): String {
     if (ms == 0L) return ""
     val now = System.currentTimeMillis()
     val d = Date(ms)
-    return if (now - ms < 20 * 3600_000L) DateFormat.getTimeInstance(DateFormat.SHORT).format(d) else DateFormat.getDateInstance(DateFormat.MEDIUM).format(d)
+    return if (now - ms < 20 * 3600_000L) time24.format(d) else java.text.DateFormat.getDateInstance(java.text.DateFormat.MEDIUM).format(d)
 }
 
 /** The four places on the bottom bar. */

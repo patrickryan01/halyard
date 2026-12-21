@@ -570,5 +570,6 @@
 "{n} selected": "{n} valgt",
 "{n} unread messages": "{n} uleste meldinger",
 "{n} waiting to send": "{n} venter på å bli sendt",
-"{x} account": "{x}-konto"
+"{x} account": "{x}-konto",
+"Join the meeting": "Bli med på møtet"
 }

@@ -570,5 +570,6 @@
 "{n} selected",
 "{n} unread messages",
 "{n} waiting to send",
-"{x} account"
+"{x} account",
+"Join the meeting"
 ]

@@ -570,5 +570,6 @@
 "{n} selected": "تم تحديد {n}",
 "{n} unread messages": "{n} رسالة غير مقروءة",
 "{n} waiting to send": "{n} بانتظار الإرسال",
-"{x} account": "حساب {x}"
+"{x} account": "حساب {x}",
+"Join the meeting": "الانضمام إلى الاجتماع"
 }

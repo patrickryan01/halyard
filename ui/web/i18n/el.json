@@ -570,5 +570,6 @@
 "{n} selected": "Επιλέχθηκαν {n}",
 "{n} unread messages": "{n} μη αναγνωσμένα μηνύματα",
 "{n} waiting to send": "{n} περιμένουν αποστολή",
-"{x} account": "Λογαριασμός {x}"
+"{x} account": "Λογαριασμός {x}",
+"Join the meeting": "Συμμετοχή στη σύσκεψη"
 }

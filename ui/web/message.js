@@ -69,6 +69,19 @@ H.receipt = function (slot, m) {
 };
 
 // ---------- calendar invitations ----------
+// Outlook wraps every address in an invitation in a safelinks address; the person gets the address under it
+function unwrapLink(u) {
+  try { const x = new URL(u); if (/(^|\.)safelinks\.protection\.outlook\.com$/i.test(x.hostname)) { const r = x.searchParams.get('url'); if (r) return r; } } catch (e) { }
+  return u;
+}
+const URL_RE = /https?:\/\/[^\s<>"')\]]+/g;
+const MEETING_RE = /teams\.microsoft\.com\/l\/meetup-join|teams\.live\.com\/meet|(^|\.)zoom\.us\/(j|my|wc)\/|meet\.google\.com\/|webex\.com\/.*(meet|join)|whereby\.com\/|gotomeeting\.com\/join|meet\.jit\.si\//i;
+function joinLink(ev) {
+  for (const m of ((ev.location || '') + '\n' + (ev.description || '')).match(URL_RE) || []) { const u = unwrapLink(m); if (MEETING_RE.test(u)) return u; }
+  return '';
+}
+H.mailLinks = { unwrapLink, joinLink };
+const plainLoc = s => String(s || '').replace(URL_RE, m => unwrapLink(m));
 function when(ev) {
   const s = new Date(ev.start), e = new Date(ev.end);
   if (ev.allDay) return s.toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' }) + ' (all day)';
@@ -85,7 +98,7 @@ H.invite = function (slot, m) {
     const me = inv.me && inv.me.partStat;
     const cancel = inv.method === 'CANCEL', reply = inv.method === 'REPLY';
     const att = (ev.attendees || []).map(a => '<span class="chip" title="' + esc(a.email) + '">' + esc(a.name || a.email) + (a.partStat && a.partStat !== 'NEEDS-ACTION' ? ' &middot; ' + esc(a.partStat.toLowerCase()) : '') + '</span>').join(' ');
-    host.innerHTML = '<div class="invtitle">' + esc(cancel ? 'Cancelled: ' : '') + esc(ev.summary || 'Event') + '</div><div>' + esc(when(ev)) + '</div>' + (ev.location ? '<div class="pill">' + esc(ev.location) + '</div>' : '') +
+    host.innerHTML = '<div class="invtitle">' + esc(cancel ? 'Cancelled: ' : '') + esc(ev.summary || 'Event') + '</div><div>' + esc(when(ev)) + '</div>' + (ev.location && plainLoc(ev.location) !== joinLink(ev) ? '<div class="pill">' + esc(plainLoc(ev.location)) + '</div>' : '') + (joinLink(ev) ? '<div style="margin:6px 0"><button class="btn primary" data-join>Join the meeting</button></div>' : '') +
       (ev.organizer && ev.organizer.email ? '<div class="pill">' + esc(t('Organizer: {x}', { x: ev.organizer.name || ev.organizer.email })) + '</div>' : '') + (ev.recurrence ? '<div class="pill">' + esc(t('Repeats: {x}', { x: ev.recurrence })) + '</div>' : '') + (att ? '<div style="margin-top:4px">' + att + '</div>' : '') +
       (reply ? '<div class="pill">This is an answer to an invitation.</div>' : cancel ? '' :
         '<div class="invbtns">' + [['ACCEPTED', 'Yes'], ['TENTATIVE', 'Maybe'], ['DECLINED', 'No']].map(([s, l]) => '<button class="btn ' + (me === s ? 'primary' : '') + '" data-rsvp="' + s + '">' + l + '</button>').join('') +
@@ -94,6 +107,8 @@ H.invite = function (slot, m) {
       b.disabled = true;
       try { await api('invite/respond', { id: m.id, status: b.dataset.rsvp }); delete H.cache['inv:' + m.id]; H.cache['inv:' + m.id] = Promise.resolve(Object.assign({}, inv, { me: Object.assign({}, inv.me || {}, { partStat: b.dataset.rsvp }) })); toast(t('Your answer was sent to {x}.', { x: ev.organizer.name || ev.organizer.email })); render(); } catch (e) { b.disabled = false; H.err(e); }
     });
+    const jn = $('[data-join]', host);
+    if (jn) jn.onclick = () => api('open', { url: joinLink(ev) }).catch(H.err);
     const ac = $('[data-addcal]', host);
     if (ac) ac.onclick = async () => { try { await api('invite/add', { id: m.id, accountId: davAccountsFor(m) }); toast('Added to your calendar.'); } catch (e) { H.err(e); } };
   });
