@@ -1,0 +1,1124 @@
+/* Copied from Embernet-ai/embernet-design (commit 6a0f44d) so a build needs no credential. Refresh by copying the file again. */
+/* EmberNET design tokens. Bright on purpose: white and light surfaces, ember red
+   for the brand and the one thing on a screen that matters, teal for the
+   platform, and data colors chosen so charts read on white.
+
+   Contrast ratios are against --en-bg (#FFFFFF). Anything that carries text is
+   4.5:1 or better; decorative lines and fills are marked as such. */
+
+:root {
+  /* brand */
+  --en-ember:        #D92D20;  /* the brand red, from the logo. 4.84:1, large text and fills */
+  --en-ember-ink:    #B42318;  /* ember for body-size text and links. 6.42:1 */
+  --en-ember-deep:   #912018;  /* hover. 8.6:1 */
+  --en-ember-tint:   #FEF3F2;  /* the palest ember, for fills behind text */
+  --en-ember-line:   rgba(217, 45, 32, 0.28);
+  --en-on-ember:     #FFFFFF;  /* text on an ember fill. 4.84:1 at bold/large sizes */
+  --en-teal:         #0B1E2D;  /* the brand's deep teal, for headings and ink accents. 16.9:1 */
+  --en-teal-600:     #0E7490;  /* data teal. 5.36:1 */
+  --en-teal-tint:    #ECFEFF;
+
+  /* surfaces and ink */
+  --en-bg:           #FFFFFF;
+  --en-surface:      #F7F8FA;  /* alternating sections, code, table heads */
+  --en-card:         #FFFFFF;
+  --en-ink:          #101828;  /* 17.7:1 */
+  --en-ink-soft:     #475467;  /* 7.6:1 */
+  --en-ink-faint:    #667085;  /* 4.83:1, small print only */
+  --en-border:       #EAECF0;  /* decorative hairline only */
+  --en-line-strong:  #98A2B3;  /* input borders, 2.6:1 is fine for non-text */
+  --en-focus:        #B42318;
+
+  /* data colors, for charts and diagrams */
+  --en-d1: #D92D20;   /* ember: the measured result */
+  --en-d2: #0E7490;   /* teal: the platform */
+  --en-d3: #D97706;   /* amber: targets, budgets, thresholds */
+  --en-d4: #2563EB;   /* blue: the network */
+  --en-d5: #7A5AF8;   /* violet: applications */
+  --en-d6: #039855;   /* green: healthy, passed */
+
+  /* state */
+  --en-ok:        #039855;  --en-ok-text:   #05603A;  --en-ok-tint:   #ECFDF3;
+  --en-warn:      #F79009;  --en-warn-text: #93370D;  --en-warn-tint: #FFFAEB;
+  --en-info:      #2E90FA;  --en-info-text: #175CD3;  --en-info-tint: #EFF8FF;
+
+  /* type. The metric-matched fallback is declared in global.css. */
+  --en-font:      'Inter Variable', 'Inter Fallback', 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  --en-font-mono: 'JetBrains Mono', 'Cascadia Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --en-fs-2xs:  0.75rem;
+  --en-fs-xs:   0.8125rem;
+  --en-fs-sm:   0.9375rem;
+  --en-fs-base: 1.0625rem;
+  --en-fs-md:   1.1875rem;
+  --en-fs-lg:   clamp(1.2rem, 0.5vw + 1.1rem, 1.375rem);
+  --en-fs-xl:   clamp(1.375rem, 0.8vw + 1.2rem, 1.75rem);
+  --en-fs-2xl:  clamp(1.85rem, 2vw + 1.3rem, 2.75rem);
+  --en-fs-3xl:  clamp(2.4rem, 4vw + 1.2rem, 4rem);
+
+  --en-lh-tight: 1.08;
+  --en-lh-heading: 1.2;
+  --en-lh-body: 1.65;
+  --en-ls-tight: -0.035em;
+  --en-ls-heading: -0.02em;
+  --en-ls-label: 0.14em;
+
+  /* space */
+  --en-s1: 4px;  --en-s2: 8px;  --en-s3: 12px; --en-s4: 16px; --en-s5: 24px;
+  --en-s6: 32px; --en-s7: 48px; --en-s8: 72px; --en-s9: 112px;
+
+  --en-r-sm: 8px;
+  --en-r-card: 16px;
+  --en-r-lg: 24px;
+  --en-r-pill: 999px;
+
+  --en-sh-1: 0 1px 2px rgba(16, 24, 40, 0.05), 0 1px 3px rgba(16, 24, 40, 0.06);
+  --en-sh-2: 0 12px 32px -8px rgba(16, 24, 40, 0.14), 0 4px 8px -4px rgba(16, 24, 40, 0.06);
+  --en-sh-ember: 0 18px 48px -16px rgba(217, 45, 32, 0.35);
+
+  --en-w-page: 1160px;
+  --en-w-wide: 1320px;
+  --en-w-prose: 70ch;
+
+  --en-fast: 0.15s ease;
+  --en-med: 0.3s ease;
+}
+/* The look of the rebuilt Hearth: embernet-design tokens, bright by default, with a dark set that
+   is ours (two palettes, "day" and "dark"). The class names match the
+   ones the pages have always used, so a view ported from a template keeps its structure. */
+
+/* Palettes live in house.css. This file is the shell's own layout (rail, top bar, sign-in) and the base
+   stylesheet does not provide. */
+
+* { box-sizing: border-box; }
+/* The hidden attribute has to win over any display a rule below gives an element (the classic scripts set it). */
+[hidden] { display: none !important; }
+html { background: var(--bg); }
+body { margin: 0; background: var(--bg); color: var(--fg); font: var(--en-fs-sm)/1.55 var(--en-font); }
+a { color: var(--accent); text-decoration: none; }
+a:hover { text-decoration: underline; }
+h1, h2, h3 { margin: 0 0 0.5em; line-height: 1.25; }
+p { margin: 0 0 0.75em; }
+.muted { color: var(--muted); }
+.small { font-size: var(--en-fs-xs); }
+.err { color: var(--err); }
+:focus-visible { outline: 2px solid var(--en-focus); outline-offset: 2px; }
+
+button, .button, input, select, textarea { font: inherit; color: inherit; }
+button, .button {
+  border: 1px solid var(--edge); background: var(--panel); border-radius: var(--en-r-pill, 999px);
+  padding: 0.5em 1.1em; cursor: pointer; min-height: 2.5rem; display: inline-flex; align-items: center; gap: 0.4em;
+}
+button:hover, .button:hover { border-color: var(--accent); text-decoration: none; }
+button.primary, .button.primary { background: var(--accent-dim); border-color: var(--accent-dim); color: #fff; font-weight: 700; }
+button.ghost { background: transparent; }
+button.small, .button.small { padding: 0.3em 0.8em; min-height: 2rem; font-size: var(--en-fs-xs); }
+button:disabled { opacity: 0.6; cursor: progress; }
+input, select, textarea { background: var(--bg); border: 1px solid var(--edge); border-radius: 10px; padding: 0.55em 0.75em; min-height: 2.5rem; max-width: 100%; }
+label { font-weight: 600; font-size: var(--en-fs-xs); color: var(--muted); }
+.stack { display: grid; gap: 0.6rem; }
+.row { display: flex; gap: 0.5rem; align-items: center; }
+.row.wrap { flex-wrap: wrap; }
+.inline { display: inline; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--en-r-card, 16px); padding: 1rem 1.25rem; margin-bottom: 1rem; }
+.chip { display: inline-block; border: 1px solid var(--edge); border-radius: 999px; padding: 0.15em 0.8em; font-size: var(--en-fs-xs); }
+.divider { text-align: center; color: var(--muted); margin: 0.75rem 0; }
+.block { display: flex; justify-content: center; width: 100%; }
+
+.centered-page { min-height: 100vh; display: grid; place-items: center; padding: 1rem; }
+.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+
+/* The sign-in door, drawn as the EmberOps door: logo, "Login to Hearth", one white card on a grey page, the ember Login
+   button, and the provider button in the same grey style. Its own colours, so it reads the same in both palettes. */
+.door {
+  --door-bg: #F3F3F3; --door-card: #FFFFFF; --door-line: #EAECF0; --door-ink: #101828; --door-text: #525252;
+  --door-muted: #7C7C7C; --door-field: #F3F3F3; --door-btn: #F3F3F3; --door-btn-hover: #E8E8E8; --door-ember: #D92D20;
+  --door-ember-deep: #912018;
+  min-height: 100vh; display: flex; flex-direction: column; align-items: center; padding: 97px 16px 24px;
+  background: var(--door-bg); color: var(--door-text); font-family: var(--en-font);
+}
+:root[data-theme='dark'] .door, :root:not([data-theme]) .door {
+  --door-bg: #232323; --door-card: #2D2D2D; --door-line: #3A3A3A; --door-ink: #F8F8F8; --door-text: #E0E0E0;
+  --door-muted: #A0A0A0; --door-field: #232323; --door-btn: #3A3A3A; --door-btn-hover: #454545;
+}
+.door-head { text-align: center; }
+.door-logo { display: block; height: 40px; width: auto; margin: 0 auto; }
+.door-title { margin: 16px 0 24px; font-size: 18px; font-weight: 600; letter-spacing: 0.01em; color: var(--door-ink); }
+.door-card { width: 100%; max-width: 400px; display: grid; gap: 12px; padding: 40px; background: var(--door-card); border: 1px solid var(--door-line); border-radius: 10px; }
+.door-form { display: grid; gap: 12px; }
+.door-form input { min-height: 36px; padding: 4px 12px; border: 0; border-radius: 8px; background: var(--door-field); color: var(--door-ink); font-size: 14px; }
+.door-form input:focus-visible { outline: none; box-shadow: 0 0 0 2px rgba(217, 45, 32, 0.28); }
+.door-primary { justify-content: center; min-height: 36px; padding: 4px 8px; border: 0; border-radius: 8px; background: var(--door-ember); color: #FFFFFF; font-size: 14px; font-weight: 500; }
+.door-primary:hover { background: var(--door-ember-deep); border: 0; }
+.door-btn { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 36px; padding: 4px 8px; background: var(--door-btn); color: var(--door-text); border-radius: 8px; font-size: 14px; font-weight: 500; text-decoration: none; }
+.door-btn:hover { background: var(--door-btn-hover); text-decoration: none; }
+.door-btn:focus-visible { outline: none; box-shadow: 0 0 0 2px rgba(217, 45, 32, 0.28); }
+.door-btn-icon { width: 18px; height: 18px; }
+.door-or { margin: 3px 0; text-align: center; font-size: 14px; color: var(--door-muted); }
+.door-err { margin: 0; font-size: 14px; color: var(--door-ember); }
+.door-fine { margin: 0; font-size: 12px; line-height: 1.5; color: var(--door-muted); text-align: center; }
+.door-link { margin: 16px 0 0; font-size: 12px; }
+.door-link a { color: var(--door-muted); }
+.card.centered { width: min(100%, 26rem); }
+
+/* Shell */
+.app { display: grid; grid-template-columns: 15rem 1fr; min-height: 100vh; }
+.sidenav { background: var(--rail); border-right: 1px solid var(--line); padding: 0.75rem 0.5rem 4rem; overflow-y: auto; position: sticky; top: 0; height: 100vh; }
+.brand { display: block; font-weight: 800; font-size: var(--en-fs-md); color: var(--fg); padding: 0.4rem 0.75rem; }
+.navgroup { margin: 0.9rem 0 0.2rem; padding: 0 0.75rem; font-size: 0.7rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); font-weight: 700; display: flex; align-items: center; gap: 0.4em; }
+.navgroup::before { content: ''; width: 0.5em; height: 0.5em; border-radius: 50%; background: var(--en-d1); }
+.navgroup[data-dot='talk']::before { background: var(--en-d6); }
+.navgroup[data-dot='plan']::before { background: var(--en-d4); }
+.navgroup[data-dot='know']::before { background: var(--en-d3); }
+.navitem { display: flex; justify-content: space-between; align-items: center; gap: 0.5em; padding: 0.4rem 0.75rem; border-radius: 8px; color: var(--fg); border-left: 3px solid transparent; }
+.navitem:hover { background: var(--hover); text-decoration: none; }
+.navitem.on { background: var(--hover); border-left-color: var(--accent-dim); font-weight: 700; }
+.scanlink { background: var(--accent-dim); color: #fff; justify-content: center; font-weight: 800; margin: 0.5rem 0.5rem 0; border-radius: 10px; min-height: 2.75rem; }
+.scanlink.on, .scanlink:hover { background: var(--accent-dim); filter: brightness(1.08); }
+.unread, .ncount { background: var(--accent-dim); color: #fff; border-radius: 999px; font-size: 0.7rem; padding: 0 0.5em; min-width: 1.4em; text-align: center; font-weight: 700; }
+.ncount { background: var(--hover); color: var(--muted); }
+details.orgnode > summary { cursor: pointer; list-style: none; display: flex; align-items: center; }
+details.orgnode > summary::-webkit-details-marker { display: none; }
+details.orgnode > summary .navgroup { flex: 1; }
+details.orgnode details.orgnode, details.orgnode .navrow { margin-left: 0.6rem; }
+.navrow { display: flex; align-items: center; }
+.navrow .navitem, details.orgnode > summary .navitem { flex: 1; }
+.drawerfoot { display: none; gap: 0.5rem; padding: 1rem 0.75rem; flex-wrap: wrap; }
+.navbackdrop { display: none; }
+
+.workspace { min-width: 0; display: flex; flex-direction: column; }
+.topbar { display: flex; align-items: center; gap: 0.75rem; padding: 0.6rem 1rem; border-bottom: 1px solid var(--line); background: var(--panel); position: sticky; top: 0; z-index: 5; flex-wrap: wrap; }
+.menubtn { display: none; padding: 0; width: 2.75rem; height: 2.75rem; justify-content: center; }
+.titleblock { flex: 1; min-width: 0; }
+.pagetitle { margin: 0; font-size: var(--en-fs-lg); }
+.breadcrumb { font-size: var(--en-fs-xs); color: var(--muted); }
+.breadcrumb .sep { margin: 0 0.3em; }
+.topsearch input { width: 14rem; }
+.timer { display: flex; align-items: center; gap: 0.5rem; }
+.elapsed { font-variant-numeric: tabular-nums; font-family: var(--en-font-mono); }
+.signout { display: flex; align-items: center; gap: 0.5rem; }
+.who { font-weight: 600; }
+.playbanner { display: flex; gap: 0.75rem; align-items: center; flex-wrap: wrap; background: var(--en-warn-tint); color: var(--en-warn-text); padding: 0.5rem 1rem; border-bottom: 1px solid var(--line); }
+main { padding: 1rem; max-width: 72rem; width: 100%; margin: 0 auto; flex: 1; }
+main.wide { max-width: none; }
+footer { display: flex; gap: 1rem; padding: 0.75rem 1rem; color: var(--muted); font-size: var(--en-fs-xs); border-top: 1px solid var(--line); }
+
+@media (max-width: 860px) {
+  .app { grid-template-columns: 1fr; }
+  .sidenav { position: fixed; inset: 0 auto 0 0; width: min(18rem, 85vw); z-index: 20; transform: translateX(-100%); transition: transform var(--en-med, 0.2s); height: 100dvh; }
+  .sidenav.open { transform: none; box-shadow: 4px 0 24px rgb(0 0 0 / 0.3); }
+  .navbackdrop.open { display: block; position: fixed; inset: 0; background: rgb(0 0 0 / 0.4); z-index: 10; border: 0; border-radius: 0; }
+  .menubtn { display: inline-flex; }
+  .drawerfoot { display: flex; }
+  .signout, .topsearch { display: none; }
+  .navitem { min-height: 2.75rem; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+/* Loading screen: the Hearth icon in place of the word. Works on light and dark, the icon is its own tile. */
+.hearth-loader { display: grid; place-items: center; padding: 1.5rem; }
+.hearth-loader img { width: 80px; height: 80px; border-radius: 18px; animation: hearth-pulse 1.6s ease-in-out infinite; }
+@keyframes hearth-pulse { 0%, 100% { opacity: .55; transform: scale(.96); } 50% { opacity: 1; transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) { .hearth-loader img { animation: none; opacity: 1; } }
+
+/* The import page's buttons are long sentences: they wrap inside the card on a phone instead of pushing the page sideways. */
+[data-choice] form, [data-choice] button { max-width: 100%; }
+[data-choice] button { white-space: normal; text-align: left; height: auto; }
+/* The house look for Hearth: the embernet-design tokens in the day palette, the EmberCORE console's own dark set at night,
+   and the console's shapes (16px cards, pill buttons, ember focus ring, ember marked active items).
+
+   It is loaded after the base stylesheet (hearth.css), which stays in place because it carries the layout of the boards,
+   calendars, popovers and the canvas. This file changes colour, type, radius and shadow only: no box model, no behavior.
+   Both palettes define every variable the base stylesheet reads, at the same specificity, so these win by order.
+
+   Contrast was measured, not assumed (text 4.5:1, a control's edge 3:1), for these pairs in both palettes: text on page, card,
+   hover and table-head grounds; links; muted text; ok, warn and error text; a control's border; white on the ember fill. */
+
+:root[data-theme='day'] {
+  color-scheme: light;
+  --bg: #FFFFFF;
+  --panel: #FFFFFF;
+  --surface: #F7F8FA;
+  --rail: #F7F8FA;
+  --hover: #EEF0F4;
+  --line: #D0D5DD;
+  --line-strong: #98A2B3;
+  --edge: #667085;
+  --fg: #101828;
+  --muted: #475467;
+  --accent: #B42318;
+  --accent-dim: #D92D20;
+  --ok: #05603A;
+  --warn: #93370D;
+  --err: #B42318;
+  --tint: #FEF3F2;
+  --ok-tint: #ECFDF3;
+  --warn-tint: #FFFAEB;
+  --err-tint: #FEF3F2;
+  --shadow: 0 1px 2px rgba(16, 24, 40, 0.06), 0 1px 3px rgba(16, 24, 40, 0.08);
+  --shadow-pop: 0 12px 32px -8px rgba(16, 24, 40, 0.14), 0 4px 8px -4px rgba(16, 24, 40, 0.06);
+}
+:root[data-theme='dark'], :root:not([data-theme]) {
+  color-scheme: dark;
+  --bg: #0B0E14;
+  --panel: #121722;
+  --surface: #101520;
+  --rail: #0E1219;
+  --hover: #1A2232;
+  --line: #2B3445;
+  --line-strong: #3A4556;
+  --edge: #7A8599;
+  --fg: #E7ECF3;
+  --muted: #AEB7C6;
+  --accent: #FDA29B;
+  --accent-dim: #D92D20;
+  --ok: #6CE9A6;
+  --warn: #FEC84B;
+  --err: #FDA29B;
+  --tint: #2A1512;
+  --ok-tint: #0B2A1E;
+  --warn-tint: #2B1D08;
+  --err-tint: #2A1512;
+  --shadow: none;
+  --shadow-pop: 0 16px 40px -12px rgba(0, 0, 0, 0.6);
+}
+
+body { font-family: var(--en-font); font-size: var(--en-fs-sm); }
+code, pre, kbd, samp, .elapsed { font-family: var(--en-font-mono); }
+/* the name in the bar, the day and time pills and every field are the same sans as the rest of the page */
+.who, .tag, .chip, input, select, textarea, button { font-family: var(--en-font); }
+h1, h2, h3 { color: var(--fg); letter-spacing: -0.01em; }
+a { color: var(--accent); }
+
+/* Controls: pill buttons, 10px fields, an ember ring on focus. */
+button, .button { border-radius: var(--en-r-pill); font-weight: 600; background: var(--panel); border-color: var(--edge); color: var(--fg); }
+:root[data-theme='day'] button:hover, :root[data-theme='day'] .button:hover { background: var(--hover); border-color: var(--edge); }
+button:hover, .button:hover { background: var(--hover); }
+button.primary, .button.primary { background: var(--accent-dim); border-color: var(--accent-dim); color: #fff; }
+:root[data-theme='day'] button.primary:hover, :root[data-theme='day'] .button.primary:hover,
+button.primary:hover, .button.primary:hover { background: #B42318; border-color: #B42318; color: #fff; }
+button.ghost { background: transparent; border-color: var(--line-strong); color: var(--fg); }
+button.danger, .danger { color: var(--err); }
+input, select, textarea { border-radius: 10px; background: var(--bg); border-color: var(--edge); color: var(--fg); }
+input::placeholder, textarea::placeholder { color: var(--muted); opacity: 1; }
+:focus-visible { outline: 2px solid var(--en-focus); outline-offset: 2px; }
+:root[data-theme='dark'] :focus-visible { outline-color: var(--accent); }
+
+/* Surfaces: 16px cards with the console's soft shadow, popovers raised. */
+.card, section.card, details.card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--en-r-card); box-shadow: var(--shadow); }
+.popover, [popover] { border-radius: var(--en-r-card); background: var(--panel); border-color: var(--line); box-shadow: var(--shadow-pop); color: var(--fg); }
+
+/* Tables and lists: a quiet head, a clear hover. */
+table.list thead th, table thead th { background: var(--surface); color: var(--muted); font-size: var(--en-fs-2xs); letter-spacing: 0.08em; text-transform: uppercase; }
+table.list tbody tr:hover { background: var(--hover); }
+table.list td, table.list th { border-color: var(--line); }
+
+/* Chips, tags, status: pills, with ember for what is selected. */
+.chip, .tag, .status { border-radius: var(--en-r-pill); }
+.chip { border-color: var(--edge); color: var(--fg); background: var(--panel); }
+a.chip:hover, .chip:hover { background: var(--hover); text-decoration: none; }
+/* The base rules (.chip.on, .toolbar>.chip.on, and the day override) fill the chip with ember and print white on it; the
+   house look marks a selected chip with the ember tint and ember ink, as the console does. Selector weight matches theirs. */
+:root[data-theme] .chip.on, :root[data-theme] .toolbar>.chip.on { background: var(--tint); border-color: var(--accent-dim); color: var(--accent); font-weight: 700; }
+.tag { background: var(--surface); color: var(--muted); border: 1px solid var(--line); }
+:root[data-theme] .status.in_progress { background: var(--warn-tint); color: var(--warn); }
+:root[data-theme] .status.blocked { background: var(--err-tint); color: var(--err); }
+:root[data-theme] .status.done { background: var(--ok-tint); color: var(--ok); }
+:root[data-theme] .status.todo, :root[data-theme] .status.cancelled { background: var(--surface); color: var(--muted); }
+.err, .error, p.err { color: var(--err); }
+.ok { color: var(--ok); }
+.warn, p.warn { color: var(--warn); }
+.muted { color: var(--muted); }
+
+/* The rail: ember marks the page you are on. */
+.sidenav { background: var(--rail); border-right-color: var(--line); }
+.navitem { color: var(--fg); }
+.navitem:hover { background: var(--hover); }
+.navitem.on { background: var(--tint); border-left-color: var(--accent-dim); color: var(--fg); font-weight: 700; }
+.scanlink, .scanlink:hover, .scanlink.on { background: var(--accent-dim); color: #fff; border-left-color: transparent; }
+.unread, .ncount { border-radius: var(--en-r-pill); }
+.unread { background: var(--accent-dim); color: #fff; }
+.topbar { background: var(--panel); border-bottom-color: var(--line); }
+footer { color: var(--muted); border-top-color: var(--line); }
+.playbanner { background: var(--en-warn-tint); color: var(--en-warn-text); }
+:root[data-theme='dark'] .playbanner { background: #2B1D08; color: #FEC84B; }
+/* The system under every screen: one type scale, one spacing scale, one card, one row.
+
+   Hearth's look came from three layers (hearth.css, the house palette, the shell's own rules) that each set their own
+   sizes, padding and radii, so a page was the sum of three opinions: a label at 12px next to a value at 17px next to a
+   hint at 11px, cards with their own padding, chips that wrapped. This file is loaded last and is the only place a size,
+   a gap or a card is decided. Pages use these and add nothing of their own.
+
+   Type: one family for reading, mono only for what is a code or a quantity. Seven sizes, never a size in between.
+   Space: a 4px base. Every gap, padding and margin below is one of --s-1 to --s-7.
+   Card: one padding, one radius, one rhythm between cards. A card is as tall as what is in it.
+   Row: one height for a control, one for a table row. */
+
+:root {
+  /* type */
+  --t-2xs: 0.6875rem;  /* 11  caps labels, counts */
+  --t-xs: 0.75rem;     /* 12  hints, periods, breadcrumbs */
+  --t-sm: 0.8125rem;   /* 13  secondary text, table cells */
+  --t-base: 0.9375rem; /* 15  reading */
+  --t-md: 1.0625rem;   /* 17  card and section titles */
+  --t-lg: 1.375rem;    /* 22  page heading */
+  --t-xl: 1.75rem;     /* 28  a number that is the point of a tile */
+  --lh-tight: 1.25;
+  --lh-body: 1.5;
+
+  /* space */
+  --s-1: 0.25rem; --s-2: 0.5rem; --s-3: 0.75rem; --s-4: 1rem; --s-5: 1.5rem; --s-6: 2rem; --s-7: 3rem;
+
+  /* card, control, row */
+  --card-pad: var(--s-4);
+  --card-pad-x: var(--s-5);
+  --card-gap: var(--s-4);
+  --radius: 12px;
+  --control-h: 2.25rem;
+  --control-h-sm: 1.75rem;
+  --row-pad: 0.625rem;
+}
+
+body { font-size: var(--t-base); line-height: var(--lh-body); }
+
+/* ---- type ------------------------------------------------------------------------------------------------------ */
+main h1, .pagehead h1 { font-size: var(--t-lg); font-weight: 650; line-height: var(--lh-tight); margin: 0 0 var(--s-3); letter-spacing: -0.015em; }
+main h2 { font-size: var(--t-md); font-weight: 650; line-height: var(--lh-tight); margin: var(--s-5) 0 var(--s-2); letter-spacing: -0.01em; }
+main h3 { font-size: var(--t-base); font-weight: 650; line-height: var(--lh-tight); margin: var(--s-4) 0 var(--s-2); }
+main h1:first-child, main h2:first-child, main h3:first-child, .card > h2:first-child, .card > h3:first-child { margin-top: 0; }
+p { margin: 0 0 var(--s-2); }
+.small, small { font-size: var(--t-xs); }
+.muted { color: var(--muted); }
+/* A caps label: a section name, a column head. One size, one tracking, everywhere. */
+.grouptitle, .cap, main section > h2.cap, table.list thead th, .stat dt, .navgroup { font-size: var(--t-2xs); font-weight: 650; letter-spacing: 0.07em; text-transform: uppercase; }
+.grouptitle, .cap { color: var(--muted); margin: var(--s-5) 0 var(--s-2); }
+label { font-size: var(--t-xs); font-weight: 600; color: var(--muted); }
+/* A number beside its unit reads as one figure, not as two sizes. */
+.elapsed, .stat dd, .of { font-variant-numeric: tabular-nums; }
+
+/* ---- controls -------------------------------------------------------------------------------------------------- */
+button, .button, .chip, a.chip { white-space: nowrap; line-height: 1.2; }
+button, .button { min-height: var(--control-h); padding: 0 var(--s-4); font-size: var(--t-sm); }
+button.small, .button.small, .chip { min-height: var(--control-h-sm); font-size: var(--t-xs); padding: 0 var(--s-3); }
+.chip { display: inline-flex; align-items: center; gap: var(--s-2); }
+input, select, textarea { min-height: var(--control-h); padding: 0 var(--s-3); font-size: var(--t-sm); line-height: 1.3; }
+textarea { padding: var(--s-2) var(--s-3); min-height: 4.5rem; }
+select { padding-right: var(--s-6); }
+/* A tick box is a tick box: the field rule above must not stretch it into a block. */
+input[type='checkbox'], input[type='radio'] { width: 1.05rem; height: 1.05rem; min-height: 0; padding: 0; margin: 0; flex: none; accent-color: var(--accent-dim); }
+label.chip input[type='checkbox'], .chip input[type='checkbox'] { margin: 0; }
+input[type='date'], input[type='datetime-local'], input[type='time'] { min-width: 9.5rem; }
+
+/* ---- cards ----------------------------------------------------------------------------------------------------- */
+.card { padding: var(--card-pad) var(--card-pad-x); margin: 0 0 var(--card-gap); border-radius: var(--radius); }
+.card > :last-child { margin-bottom: 0; }
+.card.small { font-size: var(--t-sm); }
+/* An empty state is a sentence, not a room: no taller than its words. */
+.empty, .card.empty, p.empty { padding: var(--s-3) var(--s-4); text-align: left; min-height: 0; }
+.empty h3, .empty p { margin: 0; }
+.empty > * + * { margin-top: var(--s-1); }
+
+/* A grid of cards or tiles: one gap, tiles as tall as their row and no taller. */
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(10.5rem, 1fr)); gap: var(--s-3); margin: 0 0 var(--s-4); align-items: stretch; }
+.stat { display: flex; flex-direction: column; gap: var(--s-1); padding: var(--s-3) var(--s-4); margin: 0; border-radius: var(--radius); min-height: 0; }
+.stat dt { color: var(--muted); margin: 0; }
+.stat dd { margin: 0; font-size: var(--t-xl); font-weight: 650; line-height: 1.1; letter-spacing: -0.02em; display: flex; align-items: baseline; gap: var(--s-2); flex-wrap: wrap; }
+.stat dd .of { font-size: var(--t-sm); font-weight: 500; color: var(--muted); letter-spacing: 0; }
+.stat .period { margin: 0; color: var(--muted); font-size: var(--t-xs); }
+
+/* ---- tables ---------------------------------------------------------------------------------------------------- */
+table.list { width: 100%; border-collapse: collapse; font-size: var(--t-sm); }
+table.list th, table.list td { padding: var(--row-pad) var(--s-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--line); }
+table.list thead th { padding-top: var(--s-2); padding-bottom: var(--s-2); color: var(--muted); }
+table.list td { line-height: 1.35; }
+/* Dates, counts and states are short and stay on one line; a title may wrap. */
+table.list td[data-label='Due'], table.list td[data-label='Updated'], table.list td[data-label='Status'], table.list td[data-label='Priority'], table.list td[data-label='Kind'], table.list td[data-label='Last seen'], table.list td[data-label='When'] { white-space: nowrap; }
+table.list tbody tr:last-child td { border-bottom: 0; }
+
+/* ---- the page -------------------------------------------------------------------------------------------------- */
+main { padding: var(--s-5) var(--s-5) var(--s-6); }
+.notice { display: flex; align-items: center; gap: var(--s-3); flex-wrap: wrap; padding: var(--s-2) var(--s-3); margin: 0 0 var(--s-4); border: 1px solid var(--line); border-left: 3px solid var(--accent-dim); border-radius: var(--s-2); background: var(--surface); font-size: var(--t-sm); }
+.notice p { margin: 0; }
+.notice.blocked { border-left-color: var(--err); background: var(--err-tint); }
+.notice.blocked strong { color: var(--err); }
+.topbar { padding: var(--s-2) var(--s-5); min-height: 3.25rem; }
+.pagetitle { font-size: var(--t-md); font-weight: 650; }
+.topsearch input { min-height: var(--control-h-sm); font-size: var(--t-sm); }
+.row.spread { justify-content: space-between; }
+footer { font-size: var(--t-xs); padding: var(--s-4) var(--s-5); }
+
+@media (max-width: 860px) {
+  main { padding: var(--s-4) var(--s-4) var(--s-5); }
+  .topbar { padding: var(--s-2) var(--s-3); }
+  .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-2); }
+  .stat { padding: var(--s-3); }
+  .stat dd { font-size: var(--t-lg); }
+}
+
+/* ---- tiles in a chosen number of columns, numbers in the reading face ------------------------------------------ */
+.stats { grid-template-columns: repeat(var(--cols, 4), minmax(0, 1fr)); }
+.stat dd { font-family: var(--en-font); }
+.stat dd .of { white-space: nowrap; }
+@media (max-width: 860px) { .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* ---- chips and links that read as sentence case, not Title Case By Accident -------------------------------------- */
+.chip, button, .button { text-transform: none; }
+.dailycard { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2) var(--s-4); }
+.dailycard h3 { margin: 0; flex: 0 0 auto; }
+.dailycard p { margin: 0; flex: 1 1 14rem; }
+.dashgrid h2 { margin: var(--s-5) 0 var(--s-2); }
+.dashgrid > div > h2:first-child { margin-top: 0; }
+
+/* ---- boards: columns fit their cards, no stretched dead space ---------------------------------------------------- */
+.board { align-items: flex-start; gap: var(--s-3); margin-top: var(--s-3); padding-bottom: var(--s-2); }
+.boardcol { flex: 0 0 14.5rem; padding: var(--s-2) var(--s-3) var(--s-3); }
+.boardcol h3 { margin: 0 0 var(--s-2); font-size: var(--t-xs); }
+.cards { gap: var(--s-2); min-height: 3rem; flex: 0 1 auto; }
+.card2 { padding: var(--s-2) var(--s-3); font-size: var(--t-sm); }
+.card2 select { width: 100%; min-height: var(--control-h-sm); font-size: var(--t-xs); }
+
+/* ---- toolbars and secondary forms sit on the page rhythm ------------------------------------------------------- */
+main section > p.muted.small { max-width: 60rem; margin: 0 0 var(--s-3); }
+main section > .row.spread { margin: 0 0 var(--s-3); align-items: center; gap: var(--s-3); }
+main section > form.row { margin: 0 0 var(--s-3); gap: var(--s-2); align-items: center; flex-wrap: wrap; }
+main section > form.row > select, main section > form.row > input:not([type=hidden]) { flex: 1 1 12rem; min-width: 0; }
+main section > form.row > .muted.small { flex: 0 0 auto; white-space: nowrap; }
+.card .row, form.card .row { gap: var(--s-2) var(--s-3); align-items: center; }
+form.card > .row > input:not([type=checkbox]):not([type=hidden]):not([style]),
+form.card > .row > select { flex: 1 1 14rem; min-width: 0; }
+
+/* ---- settings tiles fit their links; code blocks scroll inside themselves instead of widening the page -------------------- */
+.settingsgrid { gap: var(--s-3); align-items: start; }
+.settingsgrid .card { margin: 0; }
+.settingsgrid .card h3 { margin: 0 0 var(--s-2); }
+.settingsgrid .card a { padding: var(--s-1) 0; }
+/* A card's button keeps its own shape: the plain-link rules above and in hearth.css are for text links and would turn it into a block with its label at the top left. */
+.settingsgrid .card a.button { display: inline-flex; justify-content: center; align-items: center; padding: 0.5em 1.1em; align-self: flex-start; }
+pre { max-width: 100%; overflow-x: auto; }
+main section > .table-wrap, main section table.list { max-width: 100%; }
+/* a table with many columns scrolls inside its own box rather than widening the page */
+.table-scroll { max-width: 100%; overflow-x: auto; }
+/* the People selector in the filter bar: a box like the other filters that opens a searchable list, scrolling inside itself */
+.whopick { position: relative; min-width: 0; }
+.whopick > summary { display: flex; align-items: center; min-height: var(--control-h); padding: 0 var(--s-3); border: 1px solid var(--line); border-radius: var(--r-2, 8px); background: var(--surface, transparent); cursor: pointer; list-style: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.whopick > summary::after { content: "\25BE"; margin-left: auto; padding-left: var(--s-2); }
+.whopick .whopanel { margin-top: var(--s-1); width: 100%; max-width: 100%; }
+/* open, the selector takes the whole row of the filter grid and pushes the rest down, so its list is never cut by the screen edge */
+form.reportfilters .fld:has(> details.whopick[open]) { grid-column: 1 / -1; }
+.whopick .whopanel .wholist { max-height: 16rem; overflow-y: auto; display: grid; gap: var(--s-1); margin-top: var(--s-2); }
+.whopick .whopanel .wholist label { display: flex; gap: var(--s-2); align-items: center; white-space: normal; }
+/* the report's filter bar: every filter is a labelled box in a grid that wraps to the width, so none runs off the page or loses its label */
+form.reportfilters { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: var(--s-2) var(--s-3); align-items: end; margin: var(--s-3) 0; }
+form.reportfilters .fld { display: flex; flex-direction: column; gap: var(--s-1); min-width: 0; }
+form.reportfilters .fld > label { white-space: normal; }
+form.reportfilters .fld > input, form.reportfilters .fld > select { width: 100%; min-width: 0; max-width: 100%; flex: none; }
+form.reportfilters .fld-go { flex-direction: row; flex-wrap: wrap; align-items: center; gap: var(--s-2); }
+/* the entries table is as wide as its box and its columns share it, so a long name wraps in its cell and the page never needs a sideways scroll */
+table.list.reportrows { table-layout: fixed; width: 100%; }
+table.list.reportrows th, table.list.reportrows td { overflow-wrap: anywhere; }
+/* an entry's note sits on a row of its own under the entry, the whole width of the table, so a long one wraps and reads
+   instead of widening a column; one longer than a paragraph is cut with a "more" that opens it */
+table.list tr.hasnote > td { border-bottom: 0; }
+table.list tr.noterow > td { padding-top: 0; white-space: normal; overflow-wrap: anywhere; }
+table.list tr.noterow details.note > summary { cursor: pointer; list-style: none; }
+table.list tr.noterow details.note[open] .short, table.list tr.noterow details.note:not([open]) .full { display: none; }
+
+/* ---- inline fields: a label with its control, controls in a row share the row rather than each taking all of it ----------- */
+label.muted.small, .row > label { display: inline-flex; align-items: center; gap: var(--s-2); white-space: nowrap; }
+label > select, label > input:not([type=checkbox]):not([type=radio]) { width: auto; min-width: 0; }
+.row > input:not([type=checkbox]):not([type=radio]):not([type=hidden]):not([type=file]), .row > select { width: auto; flex: 1 1 10rem; min-width: 0; }
+.row > input[type=file] { flex: 1 1 14rem; width: auto; min-width: 0; min-height: var(--control-h); padding: var(--s-1) var(--s-2); }
+button.big, .button.big { min-height: var(--control-h); font-size: var(--t-base); padding: var(--s-2) var(--s-4); }
+
+/* ---- the side panel's department tree: shallow steps so a deep folder keeps its room ------------------------------------- */
+details.orgnode details.orgnode, details.orgnode .navrow { margin-left: 0; }
+.orgnode .orgnode { padding-left: var(--s-3); }
+.navitem { overflow-wrap: anywhere; }
+
+/* a tile that is stretched to its row's height spreads its lines: label on top, period at the bottom, no hollow under them */
+.stat { justify-content: space-between; }
+.stat .period { margin-top: auto; }
+a.stat { display: flex; flex-direction: column; }
+
+/* ---- record forms: a label column and a field column of a readable width, not one box across the whole card ------------------ */
+.fields { grid-template-columns: minmax(6rem, 9rem) minmax(0, 1fr); max-width: 44rem; gap: var(--s-2) var(--s-4); align-items: center; }
+.fields > label { margin: 0; align-self: center; }
+.fields > label:has(+ textarea) { align-self: start; padding-top: var(--s-2); }
+.fields > .row { grid-column: 2; margin-top: var(--s-2); }
+.fields input:not([type=checkbox]):not([type=radio]), .fields select, .fields textarea { width: 100%; max-width: 100%; }
+
+/* ---- phone: a label and its field are a pair on one line, pairs stack ------------------------------------------------------- */
+@media (max-width: 860px) {
+  .fields { grid-template-columns: 1fr; gap: var(--s-1); max-width: none; }
+  .fields > label { margin-top: var(--s-2); }
+  .fields > .row { grid-column: 1; }
+  form.card > .row:has(> label + input[style]) { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--s-2) var(--s-3); align-items: center; }
+  form.card > .row:has(> label + input[style]) > input { width: 100% !important; }
+}
+
+/* ---- CRM list grouping and saved views ------------------------------------------------------------------------------- */
+tr.grouprow th { text-align: left; background: var(--surface); color: var(--fg); font-size: var(--t-sm); letter-spacing: 0; text-transform: capitalize; padding: var(--s-2) var(--s-3); border-bottom: 1px solid var(--line-strong); }
+.viewsbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); margin: 0 0 var(--s-3); }
+.viewsbar .viewchip { display: inline-flex; align-items: center; gap: var(--s-1); }
+.viewsbar .viewchip form { display: inline-flex; margin: 0; }
+.viewsbar .viewchip button { min-height: 0; height: 1.5rem; padding: 0 var(--s-2); }
+.viewsbar details.saveview { position: relative; }
+.viewsbar details.saveview > summary { cursor: pointer; list-style: none; }
+.viewsbar details.saveview[open] > form { margin-top: var(--s-2); }
+
+/* ---- the side panel's background runs the whole height of the page ---------------------------------------------------------
+   The panel itself is pinned to the window (sticky, one screen high), which is right for scrolling, but anything that draws the
+   page whole (a full-page capture, a print preview, a tall window) showed its background stopping at the first screen.
+   The column behind it carries the same background, so the panel is the same colour from the top of the page to the bottom. */
+.app { background-image: linear-gradient(to right, var(--rail) 0, var(--rail) 15rem, var(--line) 15rem, var(--line) calc(15rem + 1px), transparent calc(15rem + 1px)); background-repeat: no-repeat; }
+@media (max-width: 860px) { .app { background-image: none; } }
+
+/* ---- toolbars, entry forms and group headings: sized to their content, not to the window ---------------------------------------- */
+table.list thead th a { color: inherit; text-decoration: none; }
+table.list thead th a:hover { text-decoration: underline; color: var(--fg); }
+main form.row.wrap > input:not([type=hidden]):not([type=checkbox]):not([type=radio]):not([type=file]), main form.row.wrap > select { max-width: 22rem; }
+main form.stack, main form.card.stack { max-width: 44rem; }
+main .card > form.stack, main section.card > form:not(.inline):not(.row):not(.fields) { max-width: 44rem; }
+details.tablegroup:not(:has(tbody tr)) table.list { display: none; }
+details.tablegroup:not(:has(tbody tr)) { margin-bottom: var(--s-1); }
+
+/* the access tree on a person's page: the arrow sits beside its checkbox, on one line */
+.accesstree details > summary { display: flex; align-items: center; gap: var(--s-2); list-style: none; cursor: pointer; padding: var(--s-1) 0; }
+.accesstree details > summary::-webkit-details-marker { display: none; }
+.accesstree details > summary::before { content: "\25B8"; color: var(--muted); font-size: var(--t-xs); transition: transform .12s ease; }
+.accesstree details[open] > summary::before { transform: rotate(90deg); }
+.accesstree .accessnode { display: inline-flex; align-items: center; gap: var(--s-2); white-space: normal; }
+
+/* ---- phone: a row of fields wraps, and nothing is wider than the screen ---------------------------------------------------------- */
+@media (max-width: 860px) {
+  main form.row, main .row.wrap { flex-wrap: wrap; }
+  main form.row > label, main .row.wrap > label { flex: 1 1 100%; max-width: 100%; white-space: normal; }
+  main form.row > label > select, main form.row > label > input:not([type=checkbox]):not([type=radio]) { flex: 1 1 8rem; min-width: 0; max-width: 100%; }
+  main input:not([type=checkbox]):not([type=radio]), main select, main textarea { max-width: 100%; min-width: 0; }
+}
+@media (max-width: 860px) {
+  main form.row > label:not(:has(select, input, textarea)), main .row > label:not(:has(select, input, textarea)) { flex: 1 1 100%; margin: var(--s-1) 0 calc(-1 * var(--s-1)); }
+  main form.row > label:not(:has(select, input, textarea)) + :is(input, select), main .row > label:not(:has(select, input, textarea)) + :is(input, select) { flex: 1 1 100%; width: 100%; }
+}
+input, select, textarea { box-sizing: border-box; }
+form.viewbar > *, form.row > div { min-width: 0; }
+form.viewbar input:not([type=checkbox]):not([type=radio]) { width: 100%; }
+
+/* ---- how long: hours and minutes, two number fields side by side ---------------------------------------------------------------------- */
+.hm { display: inline-flex; flex-wrap: nowrap; align-items: center; gap: var(--s-3); }
+.hmfield { display: inline-flex; align-items: center; gap: var(--s-2); font-weight: 400; color: var(--fg); white-space: nowrap; }
+.hmfield input { width: 4.5rem; text-align: right; }
+.hmfield span { font-size: var(--t-sm); color: var(--muted); }
+.row:has(> .hm), .row:has(> .hm) { flex-wrap: wrap; }
+.hm { max-width: 100%; }
+.hmfield input { width: 4rem; }
+main .row:has(> .hm), main form .row:has(> .hm) { flex-wrap: wrap; row-gap: var(--s-2); }
+.hmfield input { width: 3.5rem; }
+@media (max-width: 860px) { .hm { gap: var(--s-2); } .hmfield { gap: var(--s-1); } }
+.hm { flex-wrap: wrap; row-gap: var(--s-2); min-width: 0; }
+@media (max-width: 860px) { .hmfield input { width: 3.25rem; } .hmfield span { font-size: var(--t-xs); } }
+
+/* ---- a control inside a table cell never makes the cell wider than the screen (the claim and hand-off selects on the unassigned list) -- */
+table.list td { min-width: 0; }
+table.list td form.row { min-width: 0; max-width: 100%; }
+table.list td select, table.list td input:not([type=checkbox]):not([type=radio]) { max-width: 100%; min-width: 0; }
+
+/* ---- an entry's correction form: its fields wrap, and it never runs into the form beside it or off the card -------------- */
+form.inline.row { flex-wrap: wrap; row-gap: var(--s-2); max-width: 100%; min-width: 0; }
+li[data-entry] { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2) var(--s-3); min-width: 0; }
+li[data-entry] > * { min-width: 0; max-width: 100%; }
+td:has(> form.inline.row) { display: flex; flex-wrap: wrap; gap: var(--s-2) var(--s-3); align-items: center; }
+
+/* ---- rows of buttons and file pickers wrap instead of running off a narrow card at larger text ------------------------------------- */
+.mdbar, .uploadrow, .uploadrow form.row { flex-wrap: wrap; min-width: 0; max-width: 100%; }
+/* On a phone the formatting toolbar is one row you swipe. Without this it took the wrap above, was squeezed to no width, and stood its buttons in a column 470px tall. */
+@media (max-width: 40rem) { .mdbar { flex-wrap: nowrap; overflow-x: auto; width: 100%; min-width: 0; max-width: 100%; scrollbar-width: none; } .taskmain, .docedit, .docedit form { min-width: 0; } .mdbar::-webkit-scrollbar { display: none; } .mdbar > * { flex: none; } }
+main .uploadrow form.row.quick { flex: none; flex-wrap: nowrap; width: max-content; max-width: 100%; align-items: center; } /* the help icon stays beside its button, so Take a photo and Attach a file share one row */
+.uploadrow input[type=file], .row input[type=file] { min-width: 0; max-width: 100%; }
+.card .row.spread { flex-wrap: wrap; row-gap: var(--s-2); }
+
+/* a caption or a sentence beside a field wraps; only a label that holds its own control stays on one line */
+label.muted.small, .row > label { white-space: normal; }
+main section > form.row > .muted.small, main form.row.wrap > .muted.small { flex: 0 1 auto; white-space: normal; max-width: 100%; }
+.avatarset, .avatarset form.row { flex-wrap: wrap; min-width: 0; max-width: 100%; }
+main .card { overflow-wrap: anywhere; }
+
+/* ---- larger text: a row inside a card wraps rather than running off it, a fixed-width field never outgrows its container, and a long token in a table cell breaks ---- */
+.card .row, .card form.row { flex-wrap: wrap; }
+main input:not([type=checkbox]):not([type=radio]):not([type=file]), main select, main textarea { max-width: 100%; }
+table.list td, table.list th { overflow-wrap: anywhere; }
+main label[style*="white-space:nowrap"] { white-space: normal !important; }
+.stack > * { min-width: 0; }
+/* ---- the wordmark in the side panel: the mark, then Hearth ---------------------------------------------------------------------- */
+.brand { display: inline-flex; align-items: center; gap: var(--s-2); }
+.brand .mark { flex: none; display: block; }
+
+/* CRM lists: the type chips sit right under the title and are the one type filter; the toolbar is one row (search, owner, tag,
+   group by, and a More menu), and every control applies when it changes. */
+.typechips { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); margin: 0 0 var(--s-3); }
+.typechips .chip, .moremenu > summary.chip { font-size: var(--en-fs-sm, 0.875rem); padding: 0.3em 1em; }
+.typechips .count { opacity: 0.7; margin-left: 0.25em; }
+.crmtoolbar { display: flex; align-items: center; gap: var(--s-2); margin: 0 0 var(--s-3); flex-wrap: nowrap; }
+.crmtoolbar > form { display: none; }
+.crmtoolbar > input[type="search"] { flex: 1 1 16rem; min-width: 0; }
+.crmtoolbar > select, .crmtoolbar > input[name="tag"] { flex: 0 0 auto; width: auto; }
+.crmtoolbar > label { flex: 0 0 auto; }
+details.moretypes, details.moremenu { position: relative; flex: 0 0 auto; }
+details.moretypes > summary, details.moremenu > summary { cursor: pointer; list-style: none; }
+details.moretypes > summary::-webkit-details-marker, details.moremenu > summary::-webkit-details-marker { display: none; }
+details .menu { position: absolute; z-index: 30; top: calc(100% + 0.25rem); left: 0; min-width: 14rem; display: flex; flex-direction: column; gap: var(--s-2);
+  padding: var(--s-3); background: var(--panel); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25); }
+details.moremenu > .menu { left: auto; right: 0; min-width: 18rem; }
+details .menu > a { padding: 0.35rem 0.5rem; border-radius: 8px; }
+details .menu > a:hover { background: var(--hover); text-decoration: none; }
+details .menu .menurow { display: flex; flex-wrap: wrap; gap: var(--s-2); align-items: center; margin: 0; }
+details.moretypes > .menu { flex-direction: row; flex-wrap: wrap; min-width: 16rem; }
+@media (max-width: 40rem) {
+  .crmtoolbar { flex-wrap: wrap; }
+  .crmtoolbar > input[type="search"] { flex: 1 1 100%; }
+  .typechips { flex-wrap: nowrap; overflow-x: auto; padding-bottom: var(--s-1); }
+  .typechips .chip { white-space: nowrap; }
+  details.moremenu > .menu { right: auto; left: 0; }
+}
+/* The last pass: what a person sees on every screen, at a desk and on a phone, with no text running together, no word broken
+   into letters, and no card taller or wider than what is in it. Loaded after system.css, so it wins by order. It changes size,
+   flow and wrapping only: no page loses anything and no behavior moves.
+
+   Found by crawling every screen as every role at 1440 and 390 pixels wide (evidence 2026-11-19, ui-finish). */
+
+/* ---- words stay whole ------------------------------------------------------------------------------------------- */
+/* A status, a state, a count, a date and a person's role are short. They never break inside a word, whatever the column. */
+table.list td[data-label='State'], table.list td[data-label='Role'], table.list td[data-label='Hours'], table.list td[data-label='Type'],
+table.list td[data-label='Rate'], table.list td[data-label='Day'], table.list td[data-label='Date'], table.list td[data-label='How long'],
+table.list td[data-label='Open work'], table.list td[data-label='Code'], table.list td[data-label='Qty'], table.list td[data-label='Stock'] { white-space: nowrap; }
+table.list td, table.list th { overflow-wrap: break-word; word-break: normal; hyphens: manual; }
+/* A cell that holds only a short word or a button group sizes to it. */
+table.list td:last-child:has(> form.inline) { min-width: 21rem; }
+/* A row's own edit controls wrap as a group instead of running into each other. */
+table.list td form.inline.row { display: inline-flex; flex-wrap: wrap; gap: var(--s-2); align-items: center; margin: 0 var(--s-2) var(--s-2) 0; }
+table.list td form.inline.row > * { flex: 0 0 auto; }
+table.list td form.inline select { min-width: 6.5rem; width: auto; }
+table.list td:has(> form.inline) { white-space: normal; }
+table.list td input[type='number'] { width: 4.5rem; min-width: 0; }
+table.list td input[type='date'] { width: 9.5rem; }
+
+/* Long values in a cell (audit detail, ids) wrap inside the cell instead of past the screen. */
+table.list td code { white-space: normal; overflow-wrap: anywhere; }
+
+/* ---- a person's page: sections fill their row, and a table in a card keeps its last column whole ---------------------- */
+.personsections { grid-template-columns: repeat(auto-fit, minmax(min(20rem, 100%), 1fr)); }
+.personsections > .card:has(> table.list) { grid-column: span 2; }
+.personsections > .card:last-child, .personsections > .card:has(> table.list):last-child { grid-column: 1 / -1; }
+@media (max-width: 860px) { .personsections > .card:has(> table.list) { grid-column: auto; } }
+.personsections .card table.list td:last-child { white-space: nowrap; text-align: right; width: 1%; }
+.personsections .card table.list td:first-child { width: auto; }
+
+/* ---- record pages (a company, a person, a deal): a card as wide as its form --------------------------------------------- */
+article.card:has(> form.fields) { max-width: 64rem; }
+article.card:has(> form.fields) .row.spread { margin-bottom: var(--s-3); }
+/* A long form (the sales details) goes two fields across where there is room, so it is not a tall column with a blank side. */
+@media (min-width: 1100px) {
+  article.card:has(> form.fields) > form.fields:has(> label:nth-of-type(7)) {
+    max-width: none; grid-template-columns: minmax(6rem, 8rem) minmax(0, 1fr) minmax(6rem, 8rem) minmax(0, 1fr);
+  }
+  article.card:has(> form.fields) > form.fields:has(> label:nth-of-type(7)) > textarea,
+  article.card:has(> form.fields) > form.fields:has(> label:nth-of-type(7)) > div[data-company-types] { grid-column: span 3; }
+  article.card:has(> form.fields) > form.fields:has(> label:nth-of-type(7)) > label:has(+ textarea),
+  article.card:has(> form.fields) > form.fields:has(> label:nth-of-type(7)) > label:has(+ div[data-company-types]) { grid-column-start: 1; }
+  article.card:has(> form.fields) > form.fields:has(> label:nth-of-type(7)) > .row { grid-column: 2 / -1; }
+}
+/* The forms that add a note, a call, a deal or a person: a row of fields that wraps whole fields, with the button last. */
+article.card > form.row, article.card > form.row.wrap, article.card form[action$='/activities'], article.card form[action$='/people'] { flex-wrap: wrap; gap: var(--s-2); }
+article.card > form.row > input:not([type='hidden']), article.card > form.row > select { flex: 1 1 11rem; min-width: 0; }
+article.card > form.row > button { flex: 0 0 auto; }
+/* A destructive button never sits against the line above it. */
+article.card > form:last-child, article.card > .row:last-child { margin-top: var(--s-4); }
+
+/* ---- a channel: the composer is as wide as the messages ---------------------------------------------------------------- */
+form[action$='/messages'] { max-width: none; }
+form[action$='/messages'] textarea { width: 100%; max-width: 100%; }
+
+/* ---- phone: nothing is wider than the screen, controls are a thumb's size, and a row of controls wraps whole ---------------- */
+@media (max-width: 600px) {
+  article.card:has(> form.fields) { max-width: none; }
+  main .card { padding: var(--s-3); }
+  main .row.spread, main form .row { flex-wrap: wrap; gap: var(--s-2); }
+  main .row.spread > h1, main .row.spread > h2 { flex: 1 1 100%; }
+  button, .button, .chip { min-height: 2.5rem; }
+  button.small, .button.small { min-height: 2.25rem; }
+  input, select, textarea { font-size: 16px; }
+  table.list td input[type='number'] { width: 4rem; }
+}
+
+/* ---- phone cards: the name of a value sits beside it, not a screen away --------------------------------------------------- */
+@media (max-width: 40rem) {
+  table.list > tbody > tr > td { justify-content: flex-start; text-align: left; align-items: baseline; gap: var(--s-3); overflow-wrap: break-word; }
+  table.list > tbody > tr > td[data-label]::before { flex: 0 0 6.5rem; }
+  table.list > tbody > tr > td:has(> form.inline) { flex-wrap: wrap; min-width: 0; }
+  table.list > tbody > tr > td:has(> form.inline)::before { flex-basis: 100%; }
+  table.list > tbody > tr > td:last-child:has(> form.inline) { min-width: 0; }
+}
+
+/* ---- a form's Save sits right under its last field, with room above it ----------------------------------------------------- */
+.savebar { margin-top: var(--s-3); display: flex; gap: var(--s-2); }
+
+/* ---- the Departments in the side panel: one flat list of ordinary rail rows, the count at the end. Folders live on the department's own page. ---- */
+.sidenav .navitem.dept .dname { min-width: 0; flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sidenav .navitem.dept:focus-visible .dname { white-space: normal; overflow: visible; }
+.sidenav .navitem.dept .ncount { flex: none; font-variant-numeric: tabular-nums; white-space: nowrap; min-width: 1.5em; padding: 0 0.45em; font-size: 0.68rem; line-height: 1.5; }
+/* Screens that fill the width of the window.
+
+   The app keeps its centered column everywhere except on the screens named here (the dashboard, inbox, outbox, settings,
+   unassigned, channels and contacts). On those, Shell.svelte marks <main class="fill" data-screen="...">, and this file lays the
+   page out across whatever width the window has: more columns, more cards and more fields as it widens, one column on a phone.
+   Nothing here removes a section, a control or a link; a rule that hides something only hides a column the narrower layout
+   has no room for. Loaded last, after finish.css, so it wins by order. Checked at 1280, 1440, 1920 and 2560 by ui/layout/fill.mjs. */
+
+/* ---- the side panel folds away on a wide screen, and comes back with the same button ---------------------------------------- */
+.railbtn { display: inline-flex; align-items: center; gap: var(--s-2); flex: none; }
+@media (max-width: 860px) { .railbtn { display: none; } }
+@media (min-width: 861px) {
+  .app.railhidden { grid-template-columns: minmax(0, 1fr); background-image: none; }
+  .app.railhidden .sidenav { display: none; }
+}
+.railbtn:focus-visible { outline: 2px solid var(--en-focus); outline-offset: 2px; }
+
+/* ---- the page: the whole width of the workspace, with an even gutter ---------------------------------------------------------- */
+main.fill { max-width: none; margin: 0; padding-inline: clamp(var(--s-4), 2vw, var(--s-6)); }
+.workspace:has(> main.fill) > footer { max-width: none; margin: auto 0 0; padding-inline: clamp(var(--s-4), 2vw, var(--s-6)); }
+main.fill > section { min-width: 0; }
+
+/* a panel that sits beside a list: the house card, as tall as what is in it */
+main.fill .sidecard, main.fill .inboxprefs, main.fill .chnew, main.fill .cadd {
+  background: var(--panel); border: 1px solid var(--line); border-radius: var(--en-r-card, 16px); box-shadow: var(--shadow); padding: var(--s-4) var(--s-5); margin: 0; min-width: 0;
+}
+main.fill .inboxprefs > :first-child, main.fill .chnew > :first-child, main.fill .cadd > :first-child { margin-top: 0; }
+
+/* columns a wide screen has room for (and a narrow one hides): extra fields of the same record */
+table.list th.col-md, table.list td.col-md, table.list th.col-lg, table.list td.col-lg { display: none; }
+@media (min-width: 1100px) { table.list th.col-md, table.list td.col-md { display: table-cell; } }
+@media (min-width: 1500px) { table.list th.col-lg, table.list td.col-lg { display: table-cell; } }
+.notecell { max-width: 26rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* ---- Dashboard ------------------------------------------------------------------------------------------------------------------- */
+/* One column on a phone. From 1200px the numbers sit beside a side column, and from 1800px (a wide monitor) the side column
+   splits in two, so three independent stacks each take their own height: no row is shared between columns, so a long list in
+   one can never stretch a gap into another. */
+main[data-screen='dashboard'] .dash { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-4) var(--s-5); align-items: start; }
+main[data-screen='dashboard'] .dash > * { min-width: 0; margin: 0; }
+main[data-screen='dashboard'] .dash > .notice { margin: 0; }
+/* Everything under the week strip is one flow of blocks (the numbers groups, the lists, the calendar, my time) laid out in columns, so
+   the columns fill from the top and end together on any screen: as many as the width has room for at 22rem each, up to six. A block
+   never splits between two columns. */
+main[data-screen='dashboard'] .dashcols { display: block; columns: 28rem 5; column-gap: var(--s-5); }
+main[data-screen='dashboard'] .dashcols .numbers, main[data-screen='dashboard'] .dashcols .numgrid { display: contents; }
+main[data-screen='dashboard'] .dashcols .numbers > header { break-inside: avoid; break-after: avoid; margin: 0 0 var(--s-2); }
+main[data-screen='dashboard'] .dashcols .numgroup, main[data-screen='dashboard'] .dashcols .dashblock { break-inside: avoid; margin: 0 0 var(--s-5); min-width: 0; }
+/* A block that is a plain list may split between columns (a line never does, and its heading stays with its first line), so the
+   columns can end together instead of leaving a short one. */
+main[data-screen='dashboard'] .dashcols .dashfollow, main[data-screen='dashboard'] .dashcols .numrecent, main[data-screen='dashboard'] .dashcols .numstages, main[data-screen='dashboard'] .dashcols .dashwhatson { break-inside: auto; }
+main[data-screen='dashboard'] .dashcols li, main[data-screen='dashboard'] .dashcols tr, main[data-screen='dashboard'] .dashcols .stagebars a { break-inside: avoid; }
+main[data-screen='dashboard'] .dashcols h2, main[data-screen='dashboard'] .dashcols h3 { break-after: avoid; }
+main[data-screen='dashboard'] .dashblock h2 { margin: 0 0 var(--s-2); }
+main[data-screen='dashboard'] .dashblock table.list, main[data-screen='dashboard'] .dashblock .empty { margin: 0; }
+main[data-screen='dashboard'] .dashblock > p { margin: 0; }
+main[data-screen='dashboard'] .numbers .numgroup { min-width: 0; container-type: inline-size; }
+main[data-screen='dashboard'] .numbers .numgroup .grouptitle { margin: 0 0 var(--s-2); display: flex; align-items: center; flex-wrap: wrap; gap: var(--s-2) var(--s-3); }
+/* One even grid of tiles, sized by the width of the block they sit in, so a row is always full and no tile is wider than it needs to be:
+   a block with four tiles is two across, then four across once it has room; six tiles are two, then three, then six across. */
+main[data-screen='dashboard'] .numbers .stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-3); margin: 0; align-items: stretch; }
+main[data-screen='dashboard'] .numbers .stat { container-type: inline-size; min-width: 0; padding: var(--s-3) var(--s-3); }
+main[data-screen='dashboard'] .numbers .stat dd { font-size: clamp(1.15rem, 13cqi, 1.75rem); font-variant-numeric: tabular-nums; line-height: 1.1; min-width: 0; overflow-wrap: anywhere; }
+main[data-screen='dashboard'] .numbers .stat dd .of { font-size: clamp(0.75rem, 6cqi, 0.9rem); }
+main[data-screen='dashboard'] .numbers .stat .period { overflow-wrap: anywhere; }
+@container (min-width: 34rem) {
+  main[data-screen='dashboard'] .numbers .stats[data-n='4'] { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  main[data-screen='dashboard'] .numbers .stats[data-n='6'], main[data-screen='dashboard'] .numbers .stats[data-n='3'] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  main[data-screen='dashboard'] .numbers .stats[data-n='5'] { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+}
+@container (min-width: 60rem) { main[data-screen='dashboard'] .numbers .stats[data-n='6'] { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+/* Assigned to me is a list that can be long: it scrolls inside its own card instead of making the page as tall as the list. */
+main[data-screen='dashboard'] .assignedscroll { max-height: 26rem; overflow: auto; border: 1px solid var(--line); border-radius: var(--en-r-card, 12px); }
+main[data-screen='dashboard'] .assignedscroll table.list { margin: 0; }
+main[data-screen='dashboard'] .assignedscroll thead th { position: sticky; top: 0; background: var(--panel); z-index: 1; }
+main[data-screen='dashboard'] .assignedscroll td:first-child { overflow-wrap: anywhere; }
+main[data-screen='dashboard'] .dashfollow .watchlist li { display: flex; gap: var(--s-3); justify-content: space-between; align-items: baseline; }
+main[data-screen='dashboard'] .dashfollow .watchlist li .muted { white-space: nowrap; flex: none; }
+/* the week strip: Sunday to Saturday, seven days across wherever there is room, each day showing everything on it */
+main[data-screen='dashboard'] .weekhead { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--s-2) var(--s-4); margin: 0 0 var(--s-2); }
+main[data-screen='dashboard'] .weekhead h2, main[data-screen='dashboard'] .monthcard h2 { margin: 0; }
+main[data-screen='dashboard'] .weeknav { display: inline-flex; gap: var(--s-2); margin-left: var(--s-3); text-transform: none; letter-spacing: 0; }
+main[data-screen='dashboard'] .weekstrip { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-2); align-items: start; }
+main[data-screen='dashboard'] .weekday { display: flex; flex-direction: column; gap: var(--s-2); min-width: 0; padding: var(--s-3); background: var(--panel); border: 1px solid var(--line); border-radius: var(--en-r-card, 12px); }
+main[data-screen='dashboard'] .weekday.weekend { background: var(--surface); }
+main[data-screen='dashboard'] .weekday.today { border-color: var(--accent-dim); }
+main[data-screen='dashboard'] .weekday.picked { box-shadow: 0 0 0 2px var(--accent-dim); }
+main[data-screen='dashboard'] .weekday .whead { display: flex; align-items: baseline; gap: var(--s-2); text-decoration: none; color: var(--fg); }
+main[data-screen='dashboard'] .weekday .wd { font-size: var(--t-2xs); text-transform: uppercase; letter-spacing: 0.07em; color: var(--muted); }
+main[data-screen='dashboard'] .weekday .wdate { font-weight: 600; }
+main[data-screen='dashboard'] .weekday .wcount { margin-left: auto; }
+main[data-screen='dashboard'] .weekday .wlist { margin: 0; display: grid; gap: var(--s-2); }
+main[data-screen='dashboard'] .weekday .wlist li { display: grid; grid-template-columns: 3.1rem minmax(0, 1fr); gap: var(--s-2); align-items: baseline; padding: 0; border: 0; text-align: left; }
+main[data-screen='dashboard'] .weekday .wtime { font-size: var(--t-2xs); color: var(--muted); font-variant-numeric: tabular-nums; }
+main[data-screen='dashboard'] .weekday .wtitle { overflow-wrap: anywhere; text-align: left; }
+main[data-screen='dashboard'] .weekday .wnone { margin: 0; }
+@media (min-width: 700px) { main[data-screen='dashboard'] .weekstrip { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 1100px) { main[data-screen='dashboard'] .weekstrip { grid-template-columns: repeat(7, minmax(0, 1fr)); } main[data-screen='dashboard'] .weekday .wlist li { grid-template-columns: minmax(0, 1fr); gap: 0; } }
+/* the month calendar */
+main[data-screen='dashboard'] .monthcard { display: block; }
+main[data-screen='dashboard'] .monthcard h2 { display: flex; align-items: center; justify-content: space-between; margin-bottom: var(--s-2); }
+main[data-screen='dashboard'] .monthgrid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; }
+main[data-screen='dashboard'] .mname { text-align: center; font-size: var(--t-2xs); text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); padding: var(--s-1) 0; }
+main[data-screen='dashboard'] .mday { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 2.6rem; border-radius: 8px; text-decoration: none; color: var(--fg); border: 1px solid transparent; }
+main[data-screen='dashboard'] .mday:hover { background: var(--hover); }
+main[data-screen='dashboard'] .mday.weekend { background: var(--surface); }
+main[data-screen='dashboard'] .mday.other { color: var(--muted); opacity: 0.55; }
+main[data-screen='dashboard'] .mday.today { border-color: var(--accent-dim); font-weight: 700; }
+main[data-screen='dashboard'] .mday.picked { background: var(--accent-dim); color: var(--on-accent, #fff); }
+main[data-screen='dashboard'] .mdots { display: inline-flex; gap: 2px; }
+main[data-screen='dashboard'] .mdots i { width: 5px; height: 5px; border-radius: 50%; background: currentColor; opacity: 0.7; }
+main[data-screen='dashboard'] .mfoot { margin: var(--s-2) 0 0; }
+
+/* ---- Inbox ------------------------------------------------------------------------------------------------------------------------ */
+main[data-screen='inbox'] .inboxgrid { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-5); align-items: start; }
+main[data-screen='inbox'] .inboxlist { min-width: 0; }
+main[data-screen='inbox'] ul.hits { margin: 0; }
+main[data-screen='inbox'] ul.hits li { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: 'title tag' 'excerpt excerpt' 'when read'; column-gap: var(--s-4); row-gap: var(--s-1); align-items: center; padding: var(--s-3) var(--s-3); }
+main[data-screen='inbox'] ul.hits li > .hitlink { grid-area: title; min-width: 0; overflow-wrap: anywhere; }
+main[data-screen='inbox'] ul.hits li > .tag { grid-area: tag; justify-self: end; }
+main[data-screen='inbox'] ul.hits li > .snippet { grid-area: excerpt; margin: 0; }
+main[data-screen='inbox'] ul.hits li > .when { grid-area: when; }
+main[data-screen='inbox'] ul.hits li > .readform { grid-area: read; justify-self: end; margin: 0; }
+main[data-screen='inbox'] ul.hits li.unreadrow > .hitlink { font-weight: 650; }
+main[data-screen='inbox'] ul.hits li.unreadrow { border-left: 3px solid var(--accent-dim); padding-left: var(--s-3); background: var(--tint); }
+main[data-screen='inbox'] .inboxprefs h3 { margin: 0 0 var(--s-2); }
+main[data-screen='inbox'] .inboxprefs .fields { max-width: none; }
+@media (min-width: 1000px) {
+  main[data-screen='inbox'] .inboxgrid { grid-template-columns: minmax(0, 1fr) minmax(22rem, 30rem); }
+  main[data-screen='inbox'] .inboxprefs { position: sticky; top: calc(3.25rem + var(--s-4)); }
+  main[data-screen='inbox'] ul.hits li { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) auto auto auto; grid-template-areas: 'title excerpt tag when read'; }
+  main[data-screen='inbox'] ul.hits li:not(:has(> .snippet)) { grid-template-columns: minmax(0, 1fr) auto auto auto; grid-template-areas: 'title tag when read'; }
+  main[data-screen='inbox'] ul.hits li > .readform { min-width: 4.5rem; }
+}
+@media (min-width: 1800px) { main[data-screen='inbox'] .inboxgrid { grid-template-columns: minmax(0, 1fr) minmax(40rem, 48rem); } }
+
+/* ---- Outbox ------------------------------------------------------------------------------------------------------------------------ */
+/* Three bands down the page, each with its name beside it on a wide screen: an empty one is a line, a full one has the whole width. */
+main[data-screen='outbox'] .outgrid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; }
+main[data-screen='outbox'] .outcol { padding: var(--s-4) 0; border-top: 1px solid var(--line); min-width: 0; }
+main[data-screen='outbox'] .outcol > ul { margin: 0; }
+main[data-screen='outbox'] .outcol h2 { margin: 0 0 var(--s-2); }
+main[data-screen='outbox'] ul.files li:last-child { border-bottom: 0; }
+@media (min-width: 1000px) {
+  main[data-screen='outbox'] .outcol { display: grid; grid-template-columns: 14rem minmax(0, 1fr); column-gap: var(--s-5); align-items: start; }
+  main[data-screen='outbox'] .outcol > h2 { grid-column: 1; grid-row: 1 / span 4; margin: 0; }
+  main[data-screen='outbox'] .outcol > :not(h2) { grid-column: 2; }
+  main[data-screen='outbox'] .outcol > p { margin: 0 0 var(--s-2); }
+}
+
+/* ---- Settings ---------------------------------------------------------------------------------------------------------------------- */
+main[data-screen='settings'] .settingspage { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-4) var(--s-6); align-items: start; }
+main[data-screen='settings'] .settingspage > h1 { grid-column: 1 / -1; margin: 0; }
+main[data-screen='settings'] .settingsgroup { min-width: 0; }
+main[data-screen='settings'] .settingsgroup > h2 { margin: 0 0 var(--s-2); }
+main[data-screen='settings'] .settingsgroup > p { margin: 0 0 var(--s-3); max-width: none; }
+main[data-screen='settings'] .settingsgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr)); gap: var(--s-3); align-items: start; }
+main[data-screen='settings'] .settingsgrid .card { container-type: inline-size; display: flex; flex-direction: column; gap: var(--s-1); padding: var(--s-4); }
+main[data-screen='settings'] .settingsgrid .card h3 { margin: 0 0 var(--s-2); font-size: var(--t-2xs); letter-spacing: 0.07em; text-transform: uppercase; color: var(--muted); }
+main[data-screen='settings'] .settingsgrid .card a.settinglink { position: relative; display: grid; gap: 2px; padding: var(--s-2) var(--s-6) var(--s-2) var(--s-3); margin: 0 calc(-1 * var(--s-2)); border-radius: 8px; color: var(--fg); text-decoration: none; }
+main[data-screen='settings'] .settingsgrid .card a.settinglink:hover { background: var(--hover); }
+main[data-screen='settings'] .settingsgrid .card a.settinglink::after { content: '\203A'; position: absolute; right: var(--s-3); top: 50%; transform: translateY(-50%); color: var(--muted); font-size: var(--t-md); }
+main[data-screen='settings'] .sl-title { color: var(--accent); font-weight: 650; font-size: var(--t-sm); }
+main[data-screen='settings'] .sl-note { color: var(--muted); font-size: var(--t-xs); line-height: 1.4; }
+@container (min-width: 34rem) {
+  .settingsgrid .card a.settinglink { grid-template-columns: minmax(10rem, 20rem) minmax(0, 1fr); align-items: center; gap: var(--s-4); }
+}
+@media (min-width: 1400px) {
+  main[data-screen='settings'] .settingspage:has(> .settingsgroup.admin) { grid-template-columns: minmax(19rem, 26rem) minmax(0, 1fr); }
+  main[data-screen='settings'] .settingspage:has(> .settingsgroup.admin) .personal .settingsgrid { grid-template-columns: minmax(0, 1fr); }
+  main[data-screen='settings'] .settingspage:has(> .settingsgroup.admin) .admin .settingsgrid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr)); }
+}
+
+/* ---- Unassigned ----------------------------------------------------------------------------------------------------------------------- */
+main[data-screen='unassigned'] .unassignedbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-2) var(--s-5); margin: 0 0 var(--s-3); }
+main[data-screen='unassigned'] .unassignedbar > * { margin: 0; }
+main[data-screen='unassigned'] table[data-unassigned] th:first-child { width: 28%; }
+main[data-screen='unassigned'] table[data-unassigned] th.col-md { width: 8rem; }
+main[data-screen='unassigned'] table[data-unassigned] td.claimcell { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--s-2); white-space: nowrap; }
+main[data-screen='unassigned'] table[data-unassigned] td.claimcell form { margin: 0; flex: 0 0 auto; }
+main[data-screen='unassigned'] table[data-unassigned] td.claimcell select { min-width: 11rem; }
+main[data-screen='unassigned'] table[data-unassigned] th:last-child { text-align: right; width: 1%; white-space: nowrap; }
+@media (max-width: 40rem) { main[data-screen='unassigned'] table[data-unassigned] td.claimcell { justify-content: flex-start; } }
+
+/* ---- Channels ----------------------------------------------------------------------------------------------------------------------- */
+main[data-screen='channels'] .chpage { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-5); align-items: start; }
+main[data-screen='channels'] .chlist { min-width: 0; }
+main[data-screen='channels'] .chnew h3 { margin: 0 0 var(--s-3); }
+@media (min-width: 1100px) {
+  main[data-screen='channels'] .chpage { grid-template-columns: minmax(0, 1fr) minmax(20rem, 24rem); }
+  main[data-screen='channels'] .chnew { position: sticky; top: calc(3.25rem + var(--s-4)); }
+  /* the table becomes a card for each channel: its name, topic, size, what it grants, what is unread, and the one button */
+  main[data-screen='channels'] table.list, main[data-screen='channels'] table.list > tbody { display: block; width: 100%; }
+  /* the header row folds into each card as a label above its field; it stays in the page, out of sight, for screen readers */
+  main[data-screen='channels'] table.list > thead { display: block; position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  main[data-screen='channels'] table.list > tbody { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 21rem), 1fr)); gap: var(--s-3); }
+  main[data-screen='channels'] table.list > tbody > tr { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-1) var(--s-4); padding: var(--s-3) var(--s-4); background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); }
+  main[data-screen='channels'] table.list > tbody > tr:hover { background: var(--panel); border-color: var(--edge); }
+  main[data-screen='channels'] table.list > tbody > tr > td { display: block; padding: 0; border: 0; min-width: 0; text-align: left; }
+  main[data-screen='channels'] table.list > tbody > tr > td:nth-child(1) { order: 1; flex: 1 1 12rem; font-size: var(--t-md); font-weight: 650; overflow-wrap: break-word; }
+  main[data-screen='channels'] table.list > tbody > tr > td:nth-child(5) { order: 2; flex: 0 0 auto; }
+  main[data-screen='channels'] table.list > tbody > tr > td:nth-child(2) { order: 3; flex: 1 0 100%; min-height: 1.4em; }
+  main[data-screen='channels'] table.list > tbody > tr > td:nth-child(3) { order: 4; flex: 0 0 auto; }
+  main[data-screen='channels'] table.list > tbody > tr > td:nth-child(4) { order: 5; flex: 0 0 auto; }
+  main[data-screen='channels'] table.list > tbody > tr > td:nth-child(6) { order: 6; flex: 0 0 auto; margin-left: auto; }
+  /* a label above every field of the card, the same words as the column heads */
+  main[data-screen='channels'] table.list > tbody > tr > td::before { display: block; margin-bottom: 2px; color: var(--muted); font-size: var(--t-2xs); font-weight: 650; letter-spacing: 0.07em; text-transform: uppercase; line-height: 1.3; }
+  main[data-screen='channels'] table.list > tbody > tr > td:nth-child(1)::before { content: 'Channel'; }
+  main[data-screen='channels'] table.list > tbody > tr > td:nth-child(2)::before { content: 'Topic'; }
+  main[data-screen='channels'] table.list > tbody > tr > td:nth-child(3)::before { content: 'People'; }
+  main[data-screen='channels'] table.list > tbody > tr > td:nth-child(4)::before { content: 'Grants'; }
+  main[data-screen='channels'] table.list > tbody > tr > td:nth-child(5)::before { content: 'Unread'; }
+  main[data-screen='channels'] table.list > tbody > tr > td:nth-child(6)::before { content: none; }
+  main[data-screen='channels'] table.list > tbody > tr > td:nth-child(6) { align-self: end; }
+}
+
+/* a channel with nothing unread says 0 where the card has room for its Unread label; a phone's stacked row leaves it out, as it always did */
+main[data-screen='channels'] .nounread { display: none; }
+@media (min-width: 1100px) { main[data-screen='channels'] .nounread { display: inline; } }
+
+@media (max-width: 40rem) {
+  main[data-screen='channels'] table.list > tbody > tr > td:nth-child(5):not(:has(> .unread)) { display: none; }
+  /* the phone's stacked card names every field too: the first one, which the app's own phone rule leaves bare, says Channel */
+  main[data-screen='channels'] table.list > tbody > tr > td:first-child::before { content: 'Channel'; display: block; margin-bottom: 2px; color: var(--muted); font-size: var(--t-2xs); font-weight: 650; letter-spacing: 0.07em; text-transform: uppercase; }
+}
+
+/* ---- Contacts ------------------------------------------------------------------------------------------------------------------------- */
+main[data-screen='contacts'] .cpage { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-5); align-items: start; }
+main[data-screen='contacts'] .clist { min-width: 0; }
+main[data-screen='contacts'] .cadd h2 { margin: 0 0 var(--s-3); }
+@media (min-width: 1500px) {
+  main[data-screen='contacts'] .cpage { grid-template-columns: minmax(0, 1fr) minmax(20rem, 22rem); }
+  main[data-screen='contacts'] .cadd { position: sticky; top: calc(3.25rem + var(--s-4)); }
+  main[data-screen='contacts'] .cadd form.row { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-2); }
+  main[data-screen='contacts'] .cadd form.row > * { width: 100% !important; max-width: 100%; flex: none; }
+}
+
+/* ---- the file chooser on the import pages --------------------------------------------------------------------------------------------- */
+.filepick { position: relative; display: flex; align-items: center; gap: var(--s-3); flex-wrap: wrap; padding: var(--s-3) var(--s-4); min-height: 3.5rem; min-width: 0;
+  border: 1.5px dashed var(--edge); border-radius: var(--radius); background: var(--surface); transition: border-color var(--en-fast, 0.12s), background var(--en-fast, 0.12s); }
+.filepick.over { border-color: var(--accent-dim); background: var(--tint); }
+.filepick.has { border-style: solid; border-color: var(--ok); background: var(--ok-tint); }
+.filepick.bad { border-color: var(--err); background: var(--err-tint); }
+.filepick:focus-within { outline: 2px solid var(--en-focus); outline-offset: 2px; }
+:root[data-theme='dark'] .filepick:focus-within { outline-color: var(--accent); }
+main .filepick > input.filepick-input[type='file'] { position: absolute; left: 0; top: 0; width: 1px; height: 1px; min-height: 0; padding: 0; border: 0; opacity: 0; overflow: hidden; pointer-events: none; }
+.filepick-button { cursor: pointer; flex: none; user-select: none; }
+.filepick-note { min-width: 0; overflow-wrap: anywhere; font-size: var(--t-sm); }
+.filepick-name { color: var(--fg); }
+
+/* ---- phone: one column, no hover-only anything ---------------------------------------------------------------------------------------- */
+@media (max-width: 600px) {
+  main.fill { padding-inline: var(--s-4); }
+  main.fill .inboxprefs, main.fill .chnew, main.fill .cadd { padding: var(--s-3); }
+}
+/* The house controls, one set for the whole app: a primary action is one solid button, a secondary is a soft tonal button with no
+   outline, a ghost is plain text, a filter is a flat tab or a segmented control, a select has its own chevron, and a file input is a
+   drop zone. Loaded after the other sheets; the editor chrome (chrome.js, classes hc-*) draws its own controls and is left alone. */
+
+:root[data-theme] {
+  --ctl-r: 8px;
+  --ctl-tonal: color-mix(in srgb, var(--fg) 7%, transparent);
+  --ctl-tonal-hover: color-mix(in srgb, var(--fg) 13%, transparent);
+}
+
+/* secondary: tonal, no outline */
+:root[data-theme] button:not([class*='hc-']):not(.primary):not(.navbackdrop):not(.chipb),
+:root[data-theme] .button:not(.primary) {
+  background: var(--ctl-tonal);
+  border-color: transparent;
+  border-radius: var(--ctl-r);
+  color: var(--fg);
+  font-weight: 600;
+  box-shadow: none;
+}
+:root[data-theme] button:not([class*='hc-']):not(.primary):not(.navbackdrop):not(.chipb):hover,
+:root[data-theme] .button:not(.primary):hover {
+  background: var(--ctl-tonal-hover);
+  border-color: transparent;
+}
+/* ghost: plain text until the pointer is on it */
+:root[data-theme] button.ghost:not([class*='hc-']) { background: transparent; border-color: transparent; color: var(--muted); }
+:root[data-theme] button.ghost:not([class*='hc-']):hover { background: var(--ctl-tonal); color: var(--fg); }
+/* primary: one solid button */
+:root[data-theme] button.primary, :root[data-theme] .button.primary { border-radius: var(--ctl-r); border-color: transparent; box-shadow: none; }
+:root[data-theme] button:disabled:not([class*='hc-']) { opacity: 0.5; cursor: default; }
+:root[data-theme] button.danger:not(.primary), :root[data-theme] .button.danger:not(.primary) { color: var(--err); }
+
+/* filters: flat tabs, the chosen one tinted */
+:root[data-theme] .chip, :root[data-theme] a.chip, :root[data-theme] label.chip {
+  background: transparent;
+  border-color: transparent;
+  border-radius: var(--ctl-r);
+  color: var(--muted);
+  font-weight: 600;
+}
+:root[data-theme] a.chip:hover, :root[data-theme] .chip:hover { background: var(--ctl-tonal); color: var(--fg); }
+:root[data-theme] .chip.on, :root[data-theme] .toolbar > .chip.on, :root[data-theme] label.chip:has(input:checked) {
+  background: var(--tint);
+  border-color: transparent;
+  color: var(--accent);
+}
+:root[data-theme] label.chip:has(input[type='radio']) input { position: absolute; opacity: 0; pointer-events: none; width: 1px; height: 1px; }
+:root[data-theme] label.chip:has(input[type='radio']:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* a group of filters reads as one segmented control */
+:root[data-theme] .toolbar:has(> .chip), :root[data-theme] .typechips { display: inline-flex; flex-wrap: wrap; gap: 2px; padding: 3px; background: var(--ctl-tonal); border-radius: calc(var(--ctl-r) + 3px); }
+:root[data-theme] .toolbar > .chip.on, :root[data-theme] .typechips .chip.on { background: var(--panel); color: var(--fg); box-shadow: 0 1px 2px rgba(16, 24, 40, 0.18); }
+
+/* selects: no native arrow, one chevron, the same height as a button */
+:root[data-theme] select:not([multiple]):not(.hc-src) {
+  appearance: none;
+  -webkit-appearance: none;
+  min-height: 2.25rem;
+  border-radius: var(--ctl-r);
+  border: 1px solid var(--line-strong);
+  padding-right: 2.2rem;
+  background-repeat: no-repeat;
+  background-position: right 0.75rem center;
+  background-size: 14px;
+  cursor: pointer;
+}
+:root[data-theme='day'] select:not([multiple]):not(.hc-src) { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23475467' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); }
+:root[data-theme='dark'] select:not([multiple]):not(.hc-src) { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2398A2B3' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); }
+:root[data-theme] select:not([multiple]):not(.hc-src):hover { border-color: var(--edge); }
+
+/* a file input is a drop zone with a real button inside */
+:root[data-theme] input[type='file']:not(.hc-src) {
+  width: 100%;
+  max-width: 34rem;
+  padding: 0.7rem 0.9rem;
+  border: 1.5px dashed var(--line-strong);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--muted);
+  cursor: pointer;
+}
+:root[data-theme] input[type='file']:not(.hc-src):hover { border-color: var(--accent); background: var(--tint); }
+:root[data-theme] input[type='file']::file-selector-button {
+  margin-right: 0.9rem;
+  padding: 0.45rem 0.95rem;
+  border: 0;
+  border-radius: var(--ctl-r);
+  background: var(--ctl-tonal-hover);
+  color: var(--fg);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* the top bar: icons, with the name of each in a tooltip */
+.topbar .ib { display: inline-grid; place-items: center; width: 2.25rem; height: 2.25rem; padding: 0; flex: none; }
+:root[data-theme] .topbar .ib:not(.primary) { background: transparent; color: var(--fg); }
+:root[data-theme] .topbar .ib:not(.primary):hover { background: var(--ctl-tonal); }
+.topbar .ib svg { display: block; }
+.topbar .railbtn-label { display: none; }
+@media (max-width: 860px) { .topbar .railbtn.ib { display: none; } }
