@@ -35,7 +35,9 @@ import (
 
 type Server struct {
 	// Offline keeps what was opened from Hearth Files and what could not be sent yet (nil leaves both off).
-	Offline  *hearthfiles.Offline
+	Offline *hearthfiles.Offline
+	// Office opens Documents, Sheets and Slides on files on this computer; nil where the window cannot show an open or save window.
+	Office   OfficeHost
 	Eng      *engine.Engine
 	Token    string // empty when served in process to the native window
 	Version  string
@@ -133,6 +135,7 @@ func (s *Server) Handler() http.Handler {
 	})
 	s.features(h)
 	s.hearthRoutes(h)
+	s.officeRoutes(h)
 	if s.UI != nil {
 		mux.Handle("/", s.UI)
 	}

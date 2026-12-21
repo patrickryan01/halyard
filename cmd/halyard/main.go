@@ -98,8 +98,37 @@ func main() {
 		}
 	})
 
+	oh, err := newOfficeHost(dir, func() context.Context { return ctx })
+	if err != nil {
+		log.Printf("files from this computer are not available: %v", err)
+	} else {
+		a.API.Office = oh
+	}
+	// a file named on the command line, or handed over by a second launch, opens in Documents once the page is up
+	openFiles := func(args []string) {
+		if ctx == nil || oh == nil {
+			return
+		}
+		for _, p := range fileArgs(args) {
+			if v, err := oh.OpenPath(p); err == nil {
+				runtime.EventsEmit(ctx, "openfile", v)
+			} else {
+				log.Printf("could not open %s: %v", p, err)
+			}
+		}
+	}
 	err = wails.Run(&options.App{
-		Title:             brand.Name,
+		Title: brand.Name,
+		// closing with changes that are not on disk asks the window what to do about them first
+		OnBeforeClose: func(c context.Context) bool {
+			if oh != nil && !oh.quitting && oh.anyDirty() {
+				runtime.WindowUnminimise(c)
+				runtime.Show(c)
+				runtime.EventsEmit(c, "beforeclose")
+				return true
+			}
+			return false
+		},
 		HideWindowOnClose: trayOn,
 		StartHidden:       trayOn && a.Store.Setting("startMinimized", "false") == "true",
 		Width:             1280,
@@ -118,6 +147,7 @@ func main() {
 				if m := mailtoArg(d.Args); m != "" {
 					runtime.EventsEmit(ctx, "mailto", m)
 				}
+				openFiles(d.Args)
 			},
 		},
 		OnStartup: func(c context.Context) {
@@ -131,6 +161,9 @@ func main() {
 					Quit:    func() { runtime.Quit(c) },
 				})
 				updateTray()
+			}
+			if len(fileArgs(os.Args[1:])) > 0 {
+				runtime.EventsOn(c, "ready", func(...interface{}) { openFiles(os.Args[1:]) })
 			}
 			if startMailto != "" {
 				// the page is not loaded yet; it asks for this when it starts
