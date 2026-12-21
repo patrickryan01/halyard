@@ -24,6 +24,8 @@ for p in sheets slides; do
   [ -d "$H/internal/$p/testdata" ] && cp -r "$H/internal/$p/testdata" "$D/$p/"
   sed -i "s#github.com/Embernet-ai/hearth/internal/#$M/#g" "$D"/$p/*.go
 done
+# the shared test vectors the two packages' tests read (the page's own rebase code is tested against the same files)
+mkdir -p "$D/collab/testdata"; cp "$H"/internal/collab/testdata/sheet-vectors.json "$H"/internal/collab/testdata/deck-vectors.json "$D/collab/testdata/"
 # the formula engine for the page, built from the copy above, with the Go toolchain's own wasm_exec.js (they must match)
 R=$(cd "$D/.." && cd .. && pwd)
 mkdir -p "$R/cmd/sheetswasm"; sed "s#github.com/Embernet-ai/hearth/internal/sheets#$M/sheets#" "$H/cmd/sheetswasm/main.go" > "$R/cmd/sheetswasm/main.go"

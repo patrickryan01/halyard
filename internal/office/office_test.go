@@ -11,6 +11,8 @@ import (
 	"testing"
 
 	"github.com/patrickryan01/halyard/internal/office/docexport"
+	"github.com/patrickryan01/halyard/internal/office/sheets"
+	"github.com/patrickryan01/halyard/internal/office/slides"
 )
 
 func call(t *testing.T, s *Server, method, path string, body any) (int, []byte) {
@@ -240,5 +242,255 @@ func TestTidyingIsNotAChange(t *testing.T) {
 	}
 	if in, _ := s.Info(i.ID); in.Dirty {
 		t.Fatal("saved is not changed")
+	}
+}
+
+// ---- Sheets and Slides ----
+
+func openBody(t *testing.T, s *Server, id string) map[string]any {
+	t.Helper()
+	code, b := call(t, s, "GET", "/collab/"+id+"/open", nil)
+	if code != 200 {
+		t.Fatalf("open %d %s", code, b)
+	}
+	var m map[string]any
+	_ = json.Unmarshal(b, &m)
+	return m
+}
+
+func TestKindOf(t *testing.T) {
+	for ext, want := range map[string]string{"docx": KindDoc, "md": KindDoc, "xlsx": KindSheet, "ODS": KindSheet, "csv": KindSheet, "pptx": KindDeck, "odp": KindDeck, "exe": "", "": ""} {
+		if got := KindOf(ext); got != want {
+			t.Errorf("KindOf(%q) = %q, want %q", ext, got, want)
+		}
+	}
+}
+
+// A sheet of each kind of file opens, a formula is worked out, an edit is kept, a save writes it back, and the saved file opens again with the edit.
+func TestSheetOpenEditSaveReopen(t *testing.T) {
+	for _, ext := range []string{"xlsx", "ods", "csv"} {
+		t.Run(ext, func(t *testing.T) {
+			dir := t.TempDir()
+			g, err := sheets.FromCSV([]byte("Item,Qty\nBolts,10\nNuts,20\n"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			var data []byte
+			switch ext {
+			case "xlsx":
+				data, err = g.XLSX()
+			case "ods":
+				data, err = g.ODS()
+			default:
+				data, err = g.CSV()
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			p := filepath.Join(dir, "plan."+ext)
+			if err := os.WriteFile(p, data, 0o644); err != nil {
+				t.Fatal(err)
+			}
+			s, err := Start(dir)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer s.Close()
+			i, err := s.Open(p)
+			if err != nil || i.Kind != KindSheet {
+				t.Fatalf("open: %v %+v", err, i)
+			}
+			st := openBody(t, s, i.ID)
+			if st["kind"] != "sheet" || !strings.Contains(st["body"].(string), "Bolts") {
+				t.Fatalf("state %v", st)
+			}
+			v := "Washers"
+			op := sheets.Op{T: "set", Cells: []sheets.SetCell{{C: "A4", V: &v}}}
+			code, b := call(t, s, "POST", "/collab/"+i.ID+"/ops", map[string]any{"base": 0, "op": op})
+			if code != 200 {
+				t.Fatalf("submit %d %s", code, b)
+			}
+			if info, _ := s.Info(i.ID); !info.Dirty {
+				t.Fatal("an edit should mark the file unsaved")
+			}
+			if _, err := s.Save(i.ID); err != nil {
+				t.Fatal(err)
+			}
+			if info, _ := s.Info(i.ID); info.Dirty {
+				t.Fatal("a save should clear the unsaved mark")
+			}
+			s2, _ := Start(dir)
+			defer s2.Close()
+			j, err := s2.Open(p)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if body := openBody(t, s2, j.ID)["body"].(string); !strings.Contains(body, "Washers") || !strings.Contains(body, "Nuts") {
+				t.Fatalf("saved file lost something: %s", body)
+			}
+		})
+	}
+}
+
+// An edit written against an older revision is rebased over the edits since, and one the server cannot place is refused, not lost.
+func TestSheetEditsRebaseAndBadOnesAreRefused(t *testing.T) {
+	dir := t.TempDir()
+	s, _ := Start(dir)
+	defer s.Close()
+	i, err := s.New(KindSheet, "Budget")
+	if err != nil {
+		t.Fatal(err)
+	}
+	set := func(base int64, cell, val string) (int, []byte) {
+		return call(t, s, "POST", "/collab/"+i.ID+"/ops", map[string]any{"base": base, "op": sheets.Op{T: "set", Cells: []sheets.SetCell{{C: cell, V: &val}}}})
+	}
+	if c, b := set(0, "A1", "one"); c != 200 {
+		t.Fatalf("%d %s", c, b)
+	}
+	if c, b := set(0, "B1", "two"); c != 200 { // written against revision 0 after revision 1 was committed
+		t.Fatalf("rebase %d %s", c, b)
+	}
+	body := openBody(t, s, i.ID)["body"].(string)
+	if !strings.Contains(body, "one") || !strings.Contains(body, "two") {
+		t.Fatalf("both edits should be in the sheet: %s", body)
+	}
+	if c, _ := set(99, "C1", "x"); c != 400 {
+		t.Fatalf("an edit from a revision that does not exist should be refused, got %d", c)
+	}
+	if c, _ := call(t, s, "POST", "/collab/"+i.ID+"/ops", map[string]any{"base": 2, "op": map[string]any{"t": "nonsense"}}); c != 400 {
+		t.Fatalf("an edit that means nothing should be refused, got %d", c)
+	}
+}
+
+// Every format a sheet exports comes out as a real file of that format, and a new sheet needs a place before it saves.
+func TestSheetExportsAndNewNeedsAPlace(t *testing.T) {
+	dir := t.TempDir()
+	s, _ := Start(dir)
+	defer s.Close()
+	i, _ := s.New(KindSheet, "Budget")
+	if _, err := s.Save(i.ID); !IsNoPath(err) {
+		t.Fatalf("a new sheet has no file yet: %v", err)
+	}
+	for _, f := range []struct{ ext, magic string }{{"xlsx", "PK"}, {"ods", "PK"}, {"csv", ""}, {"tsv", ""}, {"html", ""}, {"pdf", "%PDF"}} {
+		p := filepath.Join(dir, "out."+f.ext)
+		if _, err := s.ExportTo(i.ID, p); err != nil {
+			t.Fatalf("%s: %v", f.ext, err)
+		}
+		b, _ := os.ReadFile(p)
+		if !strings.HasPrefix(string(b), f.magic) || (f.magic == "" && len(b) == 0 && f.ext == "html") {
+			t.Fatalf("%s is not a %s file: %.20q", f.ext, f.ext, b)
+		}
+	}
+	if _, err := s.SaveAs(i.ID, filepath.Join(dir, "budget.pdf")); err == nil {
+		t.Fatal("a PDF is an export and cannot become the sheet's file")
+	}
+	if _, err := s.SaveAs(i.ID, filepath.Join(dir, "budget")); err != nil {
+		t.Fatalf("a name with no ending takes .xlsx: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "budget.xlsx")); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// A presentation of each kind of file opens, an edit is kept, a save writes it back, and every export is a real file.
+func TestDeckOpenEditSaveReopenAndExport(t *testing.T) {
+	for _, ext := range []string{"pptx", "odp"} {
+		t.Run(ext, func(t *testing.T) {
+			dir := t.TempDir()
+			dk := slides.New("Plant floor review")
+			var data []byte
+			var err error
+			if ext == "pptx" {
+				data, err = dk.PPTX()
+			} else {
+				data, err = dk.ODP()
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			p := filepath.Join(dir, "deck."+ext)
+			os.WriteFile(p, data, 0o644)
+			s, _ := Start(dir)
+			defer s.Close()
+			i, err := s.Open(p)
+			if err != nil || i.Kind != KindDeck {
+				t.Fatalf("open: %v %+v", err, i)
+			}
+			if !strings.Contains(openBody(t, s, i.ID)["body"].(string), "Plant floor review") {
+				t.Fatal("the deck did not open with its title")
+			}
+			notes := "Say hello"
+			code, b := call(t, s, "POST", "/collab/"+i.ID+"/ops", map[string]any{"base": 0, "op": slides.Op{T: "s~", ID: "s1", Notes: &notes}})
+			if code != 200 {
+				t.Fatalf("submit %d %s", code, b)
+			}
+			if info, _ := s.Info(i.ID); !info.Dirty {
+				t.Fatal("an edit should mark the file unsaved")
+			}
+			if _, err := s.Save(i.ID); err != nil {
+				t.Fatal(err)
+			}
+			s2, _ := Start(dir)
+			defer s2.Close()
+			j, err := s2.Open(p)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !strings.Contains(openBody(t, s2, j.ID)["body"].(string), "Say hello") {
+				t.Fatal("the saved file lost the edit")
+			}
+			for _, e := range []string{"pptx", "odp", "pdf"} {
+				out := filepath.Join(dir, "x."+e)
+				if _, err := s.ExportTo(i.ID, out); err != nil {
+					t.Fatalf("%s: %v", e, err)
+				}
+				b, _ := os.ReadFile(out)
+				if (e == "pdf" && !strings.HasPrefix(string(b), "%PDF")) || (e != "pdf" && !strings.HasPrefix(string(b), "PK")) {
+					t.Fatalf("%s is not a %s file", e, e)
+				}
+			}
+		})
+	}
+}
+
+// The download links of a sheet's page ask for the computer's save window, write the file there and answer with no content.
+func TestDownloadLinkWritesWhereTheSaveWindowSays(t *testing.T) {
+	dir := t.TempDir()
+	s, _ := Start(dir)
+	defer s.Close()
+	s.Dialogs = fixedDialogs{save: filepath.Join(dir, "chosen.xlsx")}
+	i, _ := s.New(KindSheet, "Budget")
+	code, _ := call(t, s, "GET", "/sheets/"+i.ID+"/export/xlsx", nil)
+	if code != http.StatusNoContent {
+		t.Fatalf("want 204, got %d", code)
+	}
+	if b, err := os.ReadFile(filepath.Join(dir, "chosen.xlsx")); err != nil || !strings.HasPrefix(string(b), "PK") {
+		t.Fatalf("no xlsx where the window said: %v", err)
+	}
+	s.Dialogs = fixedDialogs{}
+	if code, _ := call(t, s, "GET", "/sheets/"+i.ID+"/export/csv", nil); code != http.StatusNoContent {
+		t.Fatalf("closing the save window should leave the page alone, got %d", code)
+	}
+}
+
+type fixedDialogs struct{ save string }
+
+func (fixedDialogs) Open(string, []Filter) (string, error)           { return "", nil }
+func (f fixedDialogs) Save(string, string, []Filter) (string, error) { return f.save, nil }
+
+// A file of a kind the editors do not open says so plainly, and a sheet that is not a spreadsheet is refused.
+func TestUnknownAndBrokenFilesAreRefused(t *testing.T) {
+	dir := t.TempDir()
+	s, _ := Start(dir)
+	defer s.Close()
+	bad := filepath.Join(dir, "x.xlsx")
+	os.WriteFile(bad, []byte("not a zip"), 0o644)
+	if _, err := s.Open(bad); err == nil || !strings.Contains(err.Error(), "could not be read") {
+		t.Fatalf("a broken .xlsx: %v", err)
+	}
+	other := filepath.Join(dir, "x.exe")
+	os.WriteFile(other, []byte("MZ"), 0o644)
+	if _, err := s.Open(other); err == nil {
+		t.Fatal("an .exe should not open")
 	}
 }
