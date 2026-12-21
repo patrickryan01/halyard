@@ -92,6 +92,7 @@ try {
   const w = await open('doc');
   await w.pg.waitForSelector('.ProseMirror, [contenteditable=true]', { timeout: 30000 });
   await w.pg.waitForTimeout(1500);
+  await shot(w.pg, 'doc-open');
   ok(/Quarterly notes/.test(await w.pg.innerText('body')), 'doc: Documents still opens its file');
   console.log('doc errors', JSON.stringify(w.errs)); ok(w.errs.length === 0, 'doc: no page errors');
 } catch (e) { console.log('ERR', e.message); fails.push(e.message); }
