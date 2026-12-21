@@ -47,8 +47,8 @@ for (const [key, kind, tool, sel] of [['2', 'doc', 'doc', '.ProseMirror, [conten
     ok(/typed in the Halyard window/i.test(body), 'doc: a typed edit reached the file in Hearth' + (/typed/i.test(body) ? '' : ' (page shows: ' + JSON.stringify((await ed.innerText()).slice(0, 80)) + ', body ' + JSON.stringify(body.slice(0, 80)) + ')'));
   }
   // PDF export through the door, as the editor's own File menu asks for it
-  const door = new URL(src); const exp = kind === 'doc' ? null : `${door.origin}/${kind === 'sheet' ? 'sheets' : 'slides'}/${mine.id}/export/pdf`;
-  if (exp) { const dp = await b.newPage(); await dp.goto(src); const r = await dp.evaluate(async u => { const x = await fetch(u, { credentials: 'include' }); return { s: x.status, t: x.headers.get('content-type'), n: (await x.arrayBuffer()).byteLength }; }, exp).catch(e => ({ s: 0, t: String(e) })); await dp.close();
+  const door = new URL(src, url); const exp = kind === 'doc' ? null : `/${kind === 'sheet' ? 'sheets' : 'slides'}/${mine.id}/export/pdf`;
+  if (exp) { const dp = await b.newPage(); await dp.goto(door.href); const r = await dp.evaluate(async u => { const x = await fetch(u, { credentials: 'include' }); return { s: x.status, t: x.headers.get('content-type'), n: (await x.arrayBuffer()).byteLength }; }, exp).catch(e => ({ s: 0, t: String(e) })); await dp.close();
     ok(r.s === 200 && /pdf/.test(r.t) && r.n > 200, `${kind}: PDF export works through the door (${JSON.stringify(r)})`); }
   await shot('editor-' + kind);
 }
@@ -65,7 +65,7 @@ await pg.click(`[data-open="${doc}"]`);
 await pg.waitForSelector('#rail .railbtn.on[data-tool=doc]');
 ok(true, 'a document opened from Files lands in the Documents tool');
 // the Documents editor exports a PDF from its own File menu route
-const door = new URL(await pg.getAttribute('.toolroot:not([hidden]) iframe.edframe', 'src'));
+const door = new URL(await pg.getAttribute('.toolroot:not([hidden]) iframe.edframe', 'src'), url);
 const pp = await b.newPage({ acceptDownloads: true });
 await pp.goto(door.href.replace(/\/write\/[^?]+/, '/write/' + doc).replace('embed=1', 'embed=1&export=pdf'));
 const dl = await pp.waitForEvent('download', { timeout: 60000 }).catch(() => null);

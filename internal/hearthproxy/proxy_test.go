@@ -44,30 +44,36 @@ func TestTheDoorCarriesTheTokenAndFramesTheEditor(t *testing.T) {
 	if r, _ := c.Get("http://" + d.Addr + "/write/1"); r.StatusCode != 401 {
 		t.Errorf("no secret: %d, want 401", r.StatusCode)
 	}
-	r, err := c.Get(d.URL("/write/1"))
+	u := d.URL("/write/1")
+	r, err := c.Get(u)
 	if err != nil || r.StatusCode != 200 {
 		t.Fatalf("with the secret: %v %v", r, err)
+	}
+	if r.Header.Get("Referrer-Policy") != "no-referrer" {
+		t.Errorf("the frame must send no referrer: %q", r.Header.Get("Referrer-Policy"))
+	}
+	if r2, _ := c.Get(u); r2.StatusCode != 401 {
+		t.Errorf("a ticket opened twice: %d, want 401", r2.StatusCode)
 	}
 	b, _ := io.ReadAll(r.Body)
 	if string(b) != "page /write/1" {
 		t.Errorf("body %q", b)
 	}
-	if r.Header.Get("X-Frame-Options") != "" || strings.Contains(r.Header.Get("Content-Security-Policy"), "'none'") || !strings.Contains(r.Header.Get("Content-Security-Policy"), "img-src 'self'") {
+	if r.Header.Get("X-Frame-Options") != "" || !strings.Contains(r.Header.Get("Content-Security-Policy"), "frame-ancestors wails://wails http://wails.localhost;") || strings.Contains(r.Header.Get("Content-Security-Policy"), "*") || !strings.Contains(r.Header.Get("Content-Security-Policy"), "img-src 'self'") {
 		t.Errorf("framing headers: %v", r.Header)
 	}
 	if r.Header.Get("Location") != "http://"+strings.TrimPrefix(h.URL, "http://")+"/write/1" && !strings.HasPrefix(r.Header.Get("Location"), "/") {
 		t.Errorf("a redirect must stay on the door: %q", r.Header.Get("Location"))
 	}
-	var ck *http.Cookie
-	for _, x := range r.Cookies() {
-		ck = x
-	}
-	if ck == nil || ck.Name != cookieName || len(r.Cookies()) != 1 {
-		t.Fatalf("cookies %v: the door's own cookie only, never Hearth's", r.Cookies())
+	if len(r.Cookies()) != 0 {
+		t.Fatalf("cookies %v: the door sets none, and Hearth's never reach the page", r.Cookies())
 	}
 	req, _ := http.NewRequest("POST", "http://"+d.Addr+"/collab/1/ops", nil)
-	req.AddCookie(ck)
 	req.Header.Set("Sec-Fetch-Site", "cross-site")
+	if r, _ := c.Do(req); r.StatusCode != 401 {
+		t.Errorf("a write from another site: %d, want 401", r.StatusCode)
+	}
+	req.Header.Set("Sec-Fetch-Site", "same-origin")
 	if r, _ := c.Do(req); r.StatusCode != 200 {
 		t.Errorf("a write from the editor page: %d (the door speaks for the page)", r.StatusCode)
 	}

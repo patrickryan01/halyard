@@ -7,7 +7,6 @@ package hearthproxy
 import (
 	"context"
 	"crypto/rand"
-	"crypto/subtle"
 	"encoding/hex"
 	"errors"
 	"net"
@@ -16,22 +15,22 @@ import (
 	"net/url"
 	"regexp"
 	"strings"
+	"sync"
 	"time"
 )
 
-const cookieName = "halyard_editor"
-
 // Door is one running loopback listener for one Hearth and one token.
 type Door struct {
-	base   *url.URL
-	token  string
-	secret string
-	srv    *http.Server
-	Addr   string // 127.0.0.1:port
+	base    *url.URL
+	token   string
+	mu      sync.Mutex
+	tickets map[string]time.Time // one-time secrets for opening a frame, each good for two minutes
+	srv     *http.Server
+	Addr    string // 127.0.0.1:port
 }
 
 // Open starts the door. The secret is what makes the address useless to anything else on the computer: a page of Halyard opens
-// Door.URL(...), which carries it once and then holds it in a cookie.
+// Door.URL(...), which carries it once; everything the editor then asks for comes from the frame itself.
 func Open(base, token string) (*Door, error) {
 	u, err := url.Parse(strings.TrimRight(base, "/"))
 	if err != nil || u.Host == "" {
@@ -41,7 +40,8 @@ func Open(base, token string) (*Door, error) {
 	if _, err := rand.Read(b); err != nil {
 		return nil, err
 	}
-	d := &Door{base: u, token: token, secret: hex.EncodeToString(b)}
+	d := &Door{base: u, token: token, tickets: map[string]time.Time{}}
+	_ = b
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		return nil, err
@@ -70,10 +70,42 @@ func (d *Door) URL(path string) string {
 	if strings.Contains(path, "?") {
 		sep = "&"
 	}
-	return "http://" + d.Addr + path + sep + "embed=1&halyard=" + d.secret
+	return "http://" + d.Addr + path + sep + "embed=1&halyard=" + d.ticket()
 }
 
+// frameAncestors is Hearth's rule on who may frame a page. The door names the window's own origin instead: Wails draws the app from
+// wails://wails on Linux and macOS and http://wails.localhost on Windows, and an allow list of "*" does not match the first, which
+// left the frame blank. Nothing else can frame the door's pages.
+const windowOrigins = "wails://wails http://wails.localhost"
+
 var frameAncestors = regexp.MustCompile(`(^|;)\s*frame-ancestors[^;]*`)
+
+// ticket is a fresh secret for opening one frame: it works once, within two minutes, and then it is gone, so an address kept in a
+// history or a log opens nothing.
+func (d *Door) ticket() string {
+	b := make([]byte, 24)
+	_, _ = rand.Read(b)
+	t := hex.EncodeToString(b)
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	now := time.Now()
+	for k, exp := range d.tickets {
+		if now.After(exp) {
+			delete(d.tickets, k)
+		}
+	}
+	d.tickets[t] = now.Add(2 * time.Minute)
+	return t
+}
+
+// spend uses a ticket up.
+func (d *Door) spend(t string) bool {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	exp, ok := d.tickets[t]
+	delete(d.tickets, t)
+	return ok && time.Now().Before(exp)
+}
 
 func (d *Door) handler() http.Handler {
 	origin := d.base.Scheme + "://" + d.base.Host
@@ -99,9 +131,10 @@ func (d *Door) handler() http.Handler {
 		ModifyResponse: func(resp *http.Response) error {
 			h := resp.Header
 			h.Del("X-Frame-Options")
+			h.Set("Referrer-Policy", "no-referrer") // the ticket in the frame's address never travels in a Referer
 			h.Del("Set-Cookie")
 			if csp := h.Get("Content-Security-Policy"); csp != "" {
-				h.Set("Content-Security-Policy", strings.TrimPrefix(frameAncestors.ReplaceAllString(csp, "${1}frame-ancestors 'self' *"), ";"))
+				h.Set("Content-Security-Policy", strings.TrimPrefix(frameAncestors.ReplaceAllString(csp, "${1}frame-ancestors "+windowOrigins), ";"))
 			}
 			if loc := h.Get("Location"); strings.HasPrefix(loc, origin) {
 				h.Set("Location", strings.TrimPrefix(loc, origin))
@@ -118,9 +151,10 @@ func (d *Door) handler() http.Handler {
 			http.Error(w, "bad host", http.StatusForbidden)
 			return
 		}
-		if s := r.URL.Query().Get("halyard"); s != "" && subtle.ConstantTimeCompare([]byte(s), []byte(d.secret)) == 1 {
-			http.SetCookie(w, &http.Cookie{Name: cookieName, Value: d.secret, Path: "/", HttpOnly: true, Secure: true, Partitioned: true, SameSite: http.SameSiteNoneMode})
-		} else if c, err := r.Cookie(cookieName); err != nil || subtle.ConstantTimeCompare([]byte(c.Value), []byte(d.secret)) != 1 {
+		// No cookie: a webview that blocks third party cookies (WebKitGTK does) would drop it, because the editor frame sits under the
+		// window's own origin. The door answers a page that names the secret once, in the address that opens the frame, and every
+		// later request that the browser itself labels same-origin, which a page on another site cannot do.
+		if !d.spend(r.URL.Query().Get("halyard")) && r.Header.Get("Sec-Fetch-Site") != "same-origin" {
 			http.Error(w, "unauthorized", http.StatusUnauthorized)
 			return
 		}
