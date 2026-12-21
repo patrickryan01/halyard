@@ -56,7 +56,6 @@
           const x = document.createElement('i'); x.className = 'x'; x.setAttribute('role', 'button'); x.setAttribute('aria-label', 'Close'); x.textContent = '\u00d7';
           tab.append(label, x);
           const entry = { id: f.id, host, tab, label, frame, local: !!f.local, dirty: false, title: f.title || 'Untitled' };
-          entries.push(entry);
           const empty = hosts.querySelector('.empty'); if (empty) empty.remove();
           open.push(entry); tabs.append(tab); hosts.append(host); slim();
           tab.onclick = async e => {
@@ -68,7 +67,7 @@
               if (a === 'save' && !(await saveEntry(entry))) return;
             }
             if (entry.local) api('office/close', { id: entry.id }).catch(() => {});
-            const j = open.indexOf(entry); open.splice(j, 1); entries.splice(entries.indexOf(entry), 1); tab.remove(); host.remove(); slim();
+            const j = open.indexOf(entry); open.splice(j, 1); tab.remove(); host.remove(); slim();
             if (!open.length) hosts.innerHTML = '<div class="empty"><div><h2 style="font-weight:500">No ' + NAME[kind].toLowerCase() + ' open</h2></div></div>'; else pick(Math.max(0, j - 1));
           };
           pick(open.length - 1);
