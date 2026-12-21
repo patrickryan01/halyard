@@ -12,5 +12,6 @@ rm -rf "$D/static/katex" "$D/static/spell"; cp -r "$S/katex" "$S/spell" "$D/stat
 C=$H/ui/src/styles
 cat "$C/tokens.css" "$C/app.css" "$C/house.css" "$C/system.css" "$C/finish.css" "$C/fill.css" "$C/controls.css" > "$D/static/shell.css"
 
+mkdir -p "$D/docexport"; for f in "$H"/internal/docexport/*.go; do case $f in *_test.go) ;; *) cp "$f" "$D/docexport/";; esac; done
 printf 'Hearth %s (%s)\nrefresh with tools/vendor-office.sh\n' "$(git -C "$H" rev-parse HEAD)" "$(git -C "$H" log -1 --format=%cs)" > "$D/static/VENDOR.txt"
 echo vendored from $(git -C "$H" rev-parse --short HEAD)
