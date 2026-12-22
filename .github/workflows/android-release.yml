@@ -9,11 +9,11 @@ on:
       version_code:
         description: versionCode (above the last bundle a store holds)
         required: true
-        default: '10005'
+        default: '10006'
       version_name:
         description: versionName
         required: true
-        default: '1.0.5'
+        default: '1.0.6'
 
 permissions:
   contents: read
