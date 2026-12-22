@@ -70,7 +70,35 @@ I got tired of opening five apps to deal with one attachment, so I put the edito
 - Sheets works out every formula on your own machine, so a workbook opens and recalculates with the network cable yanked out and thrown across the room.
 - Export to PDF, Word, Excel, PowerPoint, OpenDocument, CSV and more from the File menu.
 - They're the same editors Hearth gives your team, so a file feels the same everywhere you open it.
-- **The PDF tool** opens a PDF, stamps your signature right on the page, and turns a stack of pictures into one PDF. Sign the form. Send the form. Never print anything again. Never look at a fax machine again. We are free.
+
+---
+
+## 🖊️ The PDF Tool (Adobe, Sit Down)
+
+Somebody emails you a PDF. You have to sign it. In the year of our lord 2026, here is what that normally takes:
+
+1. Download it. It lands in Downloads, next to 400 other files called `document(37).pdf`.
+2. Open it in Acrobat Reader, which immediately asks if you'd like to try Acrobat Pro. You would not.
+3. Try to sign it. The button you need is a paid feature. Of course it is. It's a *signature*. You've been doing it with a pen for free since you were six.
+4. Give up, print it, sign it with a pen, scan it on the office copier that hasn't worked right since 2019, email it back as a sideways 40 MB scan named `SCAN_0001.pdf`.
+5. Die a little.
+
+Or there's the e-signature service, which bills you per *envelope*, like it's the Pony Express. And Adobe made cancelling its subscription so miserable that the US government sued them over it. I'm not making that up. That's a real lawsuit. About cancelling a PDF app. Fuck all of that.
+
+**Halyard opens the PDF right in the window, and you just... do the thing.** No other app. No download. No upsell. No envelope.
+
+- **Click the attachment, it opens full size.** Right there, in the message. Or open any PDF on your computer in its own tab with Ctrl+2, and your mail stays exactly where you left it.
+- **Mark it the fuck up.** Highlight, underline, strike through, draw, add notes, add shapes. Tell that contract exactly how you feel about clause 14.
+- **Fill in the form.** The real form fields, not a text box floating vaguely near the line hoping for the best.
+- **Sign it three ways.** Draw your name, type it in a handwriting style, or drop in an image of your signature. Put it where it goes. Done.
+- **Redact it for real.** The text is removed from the file, not just covered with a black box. You know those court filings where somebody drew a black rectangle over the secret part and the whole internet copied the text right out from underneath it? Not here. Gone means gone.
+- **Reply with the signed copy.** Sign it, send it back, never touch your Downloads folder. Your Downloads folder has suffered enough.
+- **Scan paper on your phone.** Point the camera at a page and Halyard finds the edges, straightens it, cleans up the light, and turns it into a clean PDF. Not a crooked photo of a desk with a coffee ring. A document.
+- **Pictures in, PDF out.** Turn a stack of images into one PDF, because somebody always sends the receipts as twelve separate photos.
+- **Save it anywhere, or Save to Hearth.** Put your changes on the same file your team sees, or attach a PDF straight from Hearth when you write. No sync folder. No second copy. No "which version is final_FINAL_v3."
+- **Export anything to PDF.** Documents, Sheets and Slides all export to PDF from the File menu.
+
+Your signature. Your files. Your machine. Zero subscriptions. That's how signing a piece of paper should have worked the entire time, and the only reason it didn't is that somebody figured out they can charge you rent on a pen.
 
 ---
 
@@ -82,7 +110,8 @@ I got tired of opening five apps to deal with one attachment, so I put the edito
 * **Organizing:** filters that run on new mail, server side Sieve filters (ManageSieve), vacation replies kept on the server, folders you can rename and delete, mark all read, empty trash. Inbox zero is a choice. Make it.
 * **Contacts and calendar:** an address book and calendars from any CardDAV and CalDAV server.
 * **Moving in:** import mbox files and Thunderbird profiles, so your old mail comes with you. All of it. Even the embarrassing ones from 2011.
-* **Office:** Documents, Sheets and Slides on your own files, offline, plus the PDF tool for signing and scanning.
+* **Office:** Documents, Sheets and Slides on your own files, offline.
+* **PDF:** open, mark up, fill in, sign three ways, truly redact, reply signed, scan with the camera, images to PDF, Save to Hearth.
 * **Everywhere:** a command palette and keyboard shortcuts you can change, light and dark themes, an icon in the notification area, desktop notifications, an offline cache that replays your changes when the network comes back, English and thirteen other languages.
 * **Automation:** the `halyard` command line (send, search, list, read and the rest) and a built in MCP server that reads and writes every account. See `docs/MCP.md`. Script your inbox. Become ungovernable.
 
