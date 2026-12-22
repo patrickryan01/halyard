@@ -1,63 +1,114 @@
-# Halyard
+# ⛵ Halyard
 
-Email that does its job and gets out of the way.
+### Email that does its fucking job and then gets out of your way.
 
-Halyard is as quick and clear as Gmail on the web, and it works with the mail you already have. Google, Microsoft 365, Outlook.com, or a server you run yourself, all in one window. Your mail lives on your machine, not in somebody else's data mill. Linux and Windows.
+I wrote a mail client. In Go. In 2026. On purpose. Hold my White Monster.
 
-Type your address. Halyard finds the provider and walks you through signing in, and your mail is there. Under a minute, and no settings page standing in the way.
+Here's what happened. I looked at every mail client on the planet. One of them is a web page pretending to be an app, eating 2 GB of RAM to show me forty subject lines. One of them has looked exactly the same since I had hair. One of them wants me to "upgrade to Premium" so it can *snooze an email*. One of them needs a PhD and a weekend to add a second account. Every single one of them treats my inbox like it's their property and I'm a guest who should be grateful.
+
+So I said "absolutely the fuck not" out loud, alone, at 2 AM, to a terminal. And then I built Halyard.
+
+Halyard is as quick and clear as Gmail on the web, and it works with the mail you already have: Google, Microsoft 365, Outlook.com, or the server you run yourself in a closet next to the water heater. All in one window. Your mail lives on **your** machine, not in somebody else's data mill getting "aggregated for insights." Linux and Windows. Phones are next, because I've lost my mind and I'm not looking for it.
+
+> *"A halyard is the rope that raises the sail. You pull it, the sail goes up, the boat goes. That's it. That's the whole job. No onboarding carousel. No 'What's new' modal. No sales call. Rope go up. Boat go. That's what email should be."*
+
+⚠️ **DISCLAIMER**: No mail clients were harmed in the making of this software. (I harmed several. Mentally. With this README.)
+
+---
+
+## 🚀 Type Your Address. That's the Setup.
+
+Type your email address. Halyard figures out the provider, walks you through signing in, and your mail is just *there*. Under a minute. No settings page. No server names. No "please enter your IMAP port." I know your IMAP port. Your IMAP port is 993. It's always 993. Why the fuck would I make you type it.
 
 ![Welcome to Halyard: one field for your email address](docs/img/welcome.png)
 
-## Every account, one inbox
+---
 
-Work, personal, the shared box the whole shop uses. Add as many as you like, Gmail, Microsoft and IMAP side by side. One combined inbox shows everything that needs you, and one click on an account narrows the list to just that one. Each account keeps its own color, so you always know where a message came from and which address you answer from.
+## 📬 Every Account. One Inbox. Zero Bullshit.
+
+Work. Personal. The shared box the whole shop uses that nobody admits to checking. Add as many as you want. Gmail, Microsoft and IMAP side by side like they're friends now, which they are, because I said so.
+
+One combined inbox shows everything that needs you. One click on an account narrows it down to just that one. Every account gets its own color, so you always know where a message came from and which address you're about to answer from. No more replying to your customer from your personal Gmail with the White Monster in the display name. (I have done this. We don't talk about it.)
 
 ![Three accounts in one combined inbox, with a quick switch to each account on the left](docs/img/inbox.png)
 
 ![The same window narrowed to a single account](docs/img/accounts.png)
 
-## Sync now, and know it worked
+---
 
-One button refreshes every account at once. It shows how far along it is, and when it is done it tells you exactly when your mail was last brought up to date. No guessing whether the message you are waiting on is stuck.
+## 🔄 Sync Now, and KNOW It Worked
+
+One button. Every account. All at once. It shows you how far along it is, and when it's done it tells you **exactly** when your mail was last brought up to date.
+
+No spinning wheel of hope. No "is it stuck or is that guy just not emailing me back." You know. You KNOW. Knowing is the whole point. I have trust issues and so should your mail client.
 
 ![Sync now counting through three accounts](docs/img/syncing.png)
 
-## Read fast, write faster
+---
 
-Conversations stay together. Search takes operators (`from:` `to:` `subject:` `filename:` `label:` `is:` `has:` `before:` `after:` `larger:` `smaller:` and more) and you can save the searches you run every day. Snooze what can wait, unsubscribe from lists in one click, answer calendar invitations without leaving the message.
+## ⚡ Read Fast. Write Faster. Leave.
+
+Conversations stay together like a family that actually likes each other. Search takes real operators (`from:` `to:` `subject:` `filename:` `label:` `is:` `has:` `before:` `after:` `larger:` `smaller:` and more), and you can save the searches you run every damn day. Snooze what can wait. Unsubscribe from a mailing list in one click. Answer a calendar invitation without leaving the message. An invite shows the time, the guests, and a **Join the meeting** button, with the Teams, Zoom, Meet and Webex links dug out of the Outlook wrapper so the button opens the actual meeting instead of a redirect to a redirect to a login page to hell.
 
 ![A conversation open, with reply, forward, print and view source one click away](docs/img/reading.png)
 
-Writing is just as quick. Rich text, attachments by drop or paste, drafts kept on the server, undo send, schedule for later, templates, signatures per identity, spell check, and OpenPGP or S/MIME when the message has to be private.
+Writing is just as quick. Rich text. Drag or paste attachments. Drafts kept on the server so your laptop dying doesn't eat your masterpiece. **Undo send**, for when you hit send and immediately realize you said what you actually think. Schedule for later, so you can write at 3 AM like me and send at 9 AM like a person with a life. Templates. Signatures per identity. Spell check. OpenPGP or S/MIME when the message has to stay private, and I mean *private*, not "private-ish, pending our updated privacy policy."
 
 ![The composer, with formatting, templates and attachments](docs/img/compose.png)
 
-## What you get
+---
+
+## 📄 Documents, Sheets and Slides. In the Mail Client. Yes. Really.
+
+I got tired of opening five apps to deal with one attachment, so I put the editors in.
+
+- **Documents, Sheets and Slides** open Word, Excel and PowerPoint files, OpenDocument, CSV, Markdown and plain text, straight from your disk. Double-click, it opens in its own tab, you change it, Ctrl+S saves it right where it was. **No connection. No account. No "sign in to edit."** Fuck "sign in to edit."
+- Sheets works out every formula on your own machine, so a workbook opens and recalculates with the network cable yanked out and thrown across the room.
+- Export to PDF, Word, Excel, PowerPoint, OpenDocument, CSV and more from the File menu.
+- They're the same editors Hearth gives your team, so a file feels the same everywhere you open it.
+- **The PDF tool** opens a PDF, stamps your signature right on the page, and turns a stack of pictures into one PDF. Sign the form. Send the form. Never print anything again. Never look at a fax machine again. We are free.
+
+---
+
+## 🧰 Everything It Does (It's a Lot. I Have ADHD. I Kept Going.)
 
 * **Accounts:** Gmail and Google Workspace (Gmail API, or IMAP with an app password), Microsoft 365 and Outlook.com (Graph, one click sign in), IMAP and SMTP, POP3, and JMAP. Several at once, one combined inbox.
-* **Reading:** conversations, full text search, saved searches, snooze, labels and folders, calendar invitations you can answer, unsubscribe from mailing lists, read receipts, print, view source, save as .eml or mbox.
+* **Reading:** conversations, full text search, saved searches, snooze, labels and folders, calendar invitations you can answer, one-click unsubscribe, read receipts, print, view source, save as .eml or mbox.
 * **Writing:** rich text, attachments by drop and paste, drafts kept on the server, undo send, schedule for later, templates, several identities and signatures, spell check, sign and encrypt with OpenPGP or S/MIME.
-* **Organizing:** filters that run on new mail, server side Sieve filters (ManageSieve), vacation replies kept on the server, folders you can rename and delete, mark all read, empty trash.
+* **Organizing:** filters that run on new mail, server side Sieve filters (ManageSieve), vacation replies kept on the server, folders you can rename and delete, mark all read, empty trash. Inbox zero is a choice. Make it.
 * **Contacts and calendar:** an address book and calendars from any CardDAV and CalDAV server.
-* **Moving in:** import mbox files and Thunderbird profiles, so your old mail comes with you.
+* **Moving in:** import mbox files and Thunderbird profiles, so your old mail comes with you. All of it. Even the embarrassing ones from 2011.
+* **Office:** Documents, Sheets and Slides on your own files, offline, plus the PDF tool for signing and scanning.
 * **Everywhere:** a command palette and keyboard shortcuts you can change, light and dark themes, an icon in the notification area, desktop notifications, an offline cache that replays your changes when the network comes back, English and thirteen other languages.
-* **Automation:** the `halyard` command line (send, search, list, read and the rest) and a built in MCP server that reads and writes every account. See `docs/MCP.md`.
+* **Automation:** the `halyard` command line (send, search, list, read and the rest) and a built in MCP server that reads and writes every account. See `docs/MCP.md`. Script your inbox. Become ungovernable.
 
-## Install
+---
 
-* **Linux, one line.** It's Linux, so you do this from the command line, and it takes ten seconds:
+## 🔐 Whose Mail Is It? Yours. The Answer Is Always Yours.
+
+Halyard doesn't phone home. No telemetry. No "anonymous usage statistics." No account with us. No license server. It talks to your mail servers, the public provider directory that finds your server settings when you type your address, and the release page when it checks for an update. That's the whole list. I can't see your mail. I don't **want** to see your mail. I get enough of my own, and half of it is vendors asking if I "had a chance to look at their last email." I did. I didn't respond. That was the response.
+
+The window runs your mail through the Go core *inside the same process*, so there isn't even a network port sitting open on your machine for something to poke at. Your mail stays put. That's the deal. Forever.
+
+---
+
+## 📥 Install
+
+* **Linux, one line.** It's Linux, so you do this from the command line, and it takes ten seconds. If you're scared of a terminal, I respect you, but you're in the wrong README:
 
   ```sh
   curl -fsSL https://github.com/patrickryan01/halyard/releases/latest/download/install.sh | sh
   ```
 
-  The script works out whether you're on Arch, an rpm system (Fedora, openSUSE, EmberRTOS Desktop) or Debian and Ubuntu, pulls the right package from the same release, checks it against the release's `SHA256SUMS`, and installs it with your own package manager. If the checksum is off it installs nothing. Add `--dry-run` to see what it would do first. Every release carries its own copy of the script, so `.../releases/download/v<version>/install.sh` installs exactly that version.
-* **Windows:** run `halyard-<version>-setup.exe` from the release page. The installer is signed.
-* **By hand:** the release page also has `halyard-<version>-1-x86_64.pkg.tar.zst` (`pacman -U`), `halyard-<version>-0.x86_64.rpm` and `halyard_<version>_amd64.deb` if you'd rather run the package manager yourself.
+  The script works out whether you're on Arch, an rpm system (Fedora, openSUSE, EmberRTOS Desktop) or Debian and Ubuntu, pulls the right package from the same release, checks it against the release's `SHA256SUMS`, and installs it with your own package manager. If the checksum is off, it installs **nothing**, because I'd rather fail loud than install a stranger's binary on your box. Add `--dry-run` to see what it would do first. Every release carries its own copy of the script, so `.../releases/download/v<version>/install.sh` installs exactly that version.
+* **Windows:** run `halyard-<version>-setup.exe` from the release page. The installer is signed. Every binary in it is signed. The build refuses to ship anything unsigned. Yes, I'm like this about everything.
+* **By hand:** the release page also has `halyard-<version>-1-x86_64.pkg.tar.zst` (`pacman -U`), `halyard-<version>-0.x86_64.rpm` and `halyard_<version>_amd64.deb` if you'd rather drive the package manager yourself, you beautiful control freak.
 
 Open it from your application menu, or start it with `halyard`. On Linux, run the one-liner again for the next release. On Windows, Halyard tells you when a newer release is out and checks the installer before you run it.
 
-## Build and test
+---
+
+## 🛠️ Build and Test (Because I Don't Ship What I Haven't Broken First)
 
     go build ./... && go test ./...
     lab/stalwart.sh up          # a local mail server for the live tests; needs Podman
@@ -65,20 +116,36 @@ Open it from your application menu, or start it with `halyard`. On Linux, run th
     node ui/test/smoke.mjs <demo build of halyardd>    # go build -tags demo ./cmd/halyardd
     node ui/test/multi_sync.mjs <halyardd>             # three accounts at once and Sync now, against the lab
 
-`tools/completeness.sh` runs all of it and checks it against the maintainer's feature list.
+`tools/completeness.sh` runs all of it and checks it against the maintainer's feature list, and it doesn't print COMPLETE until every line passes. I didn't write a mail client to have it lie to me.
 
-## Layout
+---
 
-`cmd/halyard` the window and the command line, `cmd/halyardd` the headless daemon, `cmd/halyardctl` the command line alone, `internal/` the core (`plugin` and `providers` for each kind of account, `store`, `engine`, `api`, `mcpserver`, `secure`, `sieve`, `dav`, `ical`, `rules`, `oauth`, `discover`), `ui/web` the front end and its translations, `packaging` the three builds, `lab` the local mail server, `design` the art.
+## 🗺️ Layout
 
-## How the window is built
+`cmd/halyard` the window and the command line, `cmd/halyardd` the headless daemon, `cmd/halyardctl` the command line alone, `internal/` the core (`plugin` and `providers` for each kind of account, `store`, `engine`, `api`, `mcpserver`, `secure`, `sieve`, `dav`, `ical`, `rules`, `oauth`, `discover`), `ui/web` the front end and its translations, `pdftools` the PDF tool, `packaging` the three builds, `lab` the local mail server, `design` the art.
 
-The window is Wails v2: one library gives a window, a single instance lock and the platform webview (WebKitGTK on Linux, WebView2 on Windows). The front end reaches the Go core through the asset handler inside the same process, so no network port needs protecting. The same front end runs in a plain browser against `cmd/halyardd`, which is how it is tested.
+---
 
-## Release
+## 🪟 How the Window Is Built
 
-Builds: `packaging/build.sh <version> arch|rpm|windows <dir>`. See `RELEASE_CHECKLIST.md`.
+The window is Wails v2: one library gives a window, a single instance lock and the platform webview (WebKitGTK on Linux, WebView2 on Windows). The front end reaches the Go core through the asset handler inside the same process, so no network port needs protecting. The same front end runs in a plain browser against `cmd/halyardd`, which is how it gets tested. No Electron. No bundled Chromium. No 400 MB of node_modules riding along to show you a subject line. Real systems need real binaries.
 
-## License
+---
+
+## 🏷️ Release
+
+Builds: `packaging/build.sh <version> arch|rpm|windows <dir>`. See `RELEASE_CHECKLIST.md`. Every box on it gets checked, every time, because "it worked on my machine" is how you end up with a 3 AM incident and a White Monster shortage.
+
+---
+
+## ⚖️ License
 
 See `LICENSE`.
+
+---
+
+**TL;DR**: Every mail client on Earth pissed me off, so I wrote one. In Go. It handles every account you have in one window, keeps your mail on your machine, opens your Word and Excel files without asking you to sign into anything, signs your PDFs, and never, ever phones home. Type your address, and you're done. Rope go up. Boat go.
+
+*Last updated: 3 AM, obviously. With a White Monster, an inbox at zero, and a deep, abiding contempt for "Upgrade to Premium."*
+
+*P.S. If you build a mail client and you read this whole thing: it's not personal. It's just that mine's better. Come fight me. Bring a White Monster. I'll be the one in the hoodie, refreshing nothing, because Halyard already told me exactly when it synced.*
