@@ -7,7 +7,7 @@ H=${1:?path to a Hearth checkout}; D=$(cd "$(dirname "$0")/.." && pwd)/internal/
 mkdir -p "$D/static"
 for f in ui.js editor.js live.js collab.js chrome.js richdoc.js math.js hearth.css favicon.svg favicon.ico sheets.js sheetsui.js deck.js slidesui.js spell.js \
   editor-licenses.txt richdoc-licenses.txt math-licenses.txt spell-licenses.txt emoji-licenses.txt; do [ -e "$S/$f" ] && cp "$S/$f" "$D/static/$f"; done
-rm -rf "$D/static/katex" "$D/static/spell"; cp -r "$S/katex" "$S/spell" "$D/static/"
+rm -rf "$D/static/katex" "$D/static/spell" "$D/static/fonts"; cp -r "$S/katex" "$S/spell" "$S/fonts" "$D/static/"
 C=$H/ui/src/styles
 cat "$C/tokens.css" "$C/app.css" "$C/house.css" "$C/system.css" "$C/finish.css" "$C/fill.css" $( [ -e "$C/editors.css" ] && echo "$C/editors.css" ) "$C/controls.css" > "$D/static/shell.css"
 
