@@ -1,7 +1,7 @@
-; Halyard installer for Windows (NSIS). Build: makensis -DVERSION=1.0.5 -DBINDIR=... halyard.nsi
+; Halyard installer for Windows (NSIS). Build: makensis -DVERSION=1.0.6 -DBINDIR=... halyard.nsi
 Unicode true
 !ifndef VERSION
-  !define VERSION "1.0.5"
+  !define VERSION "1.0.6"
 !endif
 !ifndef BINDIR
   !define BINDIR "."
