@@ -6,7 +6,7 @@
 # It finds out whether this is an Arch, an rpm (Fedora, openSUSE, EmberRTOS Desktop) or a Debian (Ubuntu, Mint) system, downloads the matching
 # package from the same release, checks it against the release's SHA256SUMS, and installs it with your package manager.
 # Each release carries its own copy of this script with its own version written in, so the address of a release's install.sh installs that release.
-#   HALYARD_VERSION=1.0.7   install that version instead (when you run the script from another release)
+#   HALYARD_VERSION=1.0.8   install that version instead (when you run the script from another release)
 #   --dry-run               say what it would download and run, and change nothing
 set -eu
 VERSION=${HALYARD_VERSION:-@VERSION@}
