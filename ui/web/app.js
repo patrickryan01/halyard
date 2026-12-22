@@ -950,6 +950,8 @@ window.addEventListener('offline', () => { S.online = false; render(); });
 document.addEventListener('keydown', onKey);
 (async function main() {
   try {
+    // the last script on the page, i18n.js, defines t(); the first screen is drawn only once every script has run
+    if (document.readyState !== 'complete') await new Promise(r => window.addEventListener('load', r, { once: true }));
     await refreshState();
     await loadThreads(false);
     render();
