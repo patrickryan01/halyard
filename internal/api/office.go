@@ -22,6 +22,8 @@ type OfficeHost interface {
 	List(kind string) any
 	// Close ends an open file in the window, leaving its file as it is.
 	Close(id string)
+	// DropIfBlank closes a new file that has nothing in it, was never saved and kept its starting name, and says whether it did.
+	DropIfBlank(id string) bool
 	// Save writes one open file to its place on disk, asking where first when it has none. cancelled is true when the person closed that window.
 	Save(id string) (info any, cancelled bool, err error)
 	// Quit ends the program after the person chose what to do about unsaved files.
@@ -95,6 +97,15 @@ func (s *Server) officeRoutes(h func(string, func(http.ResponseWriter, *http.Req
 		}
 		o.Close(in.ID)
 		return nil, nil
+	}))
+	h("POST /api/office/discard-blank", call(s, func(ctx context.Context, in struct {
+		ID string `json:"id"`
+	}) (any, error) {
+		o, err := host()
+		if err != nil {
+			return nil, err
+		}
+		return map[string]bool{"dropped": o.DropIfBlank(in.ID)}, nil
 	}))
 	h("POST /api/office/save", call(s, func(ctx context.Context, in struct {
 		ID string `json:"id"`

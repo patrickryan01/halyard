@@ -123,3 +123,29 @@ func TestAttachedFilesListAndOldHearth(t *testing.T) {
 		t.Fatalf("an older Hearth should list none without an error: %v %v", err, got)
 	}
 }
+
+func TestDiscardEmptyAsksHearthAndToleratesAnOldOne(t *testing.T) {
+	var asked string
+	mux := http.NewServeMux()
+	mux.HandleFunc("POST /api/v1/documents/d1/discard-empty", func(w http.ResponseWriter, r *http.Request) {
+		asked = r.Header.Get("Authorization")
+		_, _ = w.Write([]byte(`{"discarded":true}`))
+	})
+	mux.HandleFunc("POST /api/v1/documents/d2/discard-empty", func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(`{"discarded":false}`))
+	})
+	srv := httptest.NewServer(mux)
+	defer srv.Close()
+	c, _ := New(srv.URL, "tok")
+	ctx := context.Background()
+	if ok, err := c.DiscardEmpty(ctx, "d1"); err != nil || !ok || asked != "Bearer tok" {
+		t.Fatalf("empty file: %v %v %q", ok, err, asked)
+	}
+	if ok, err := c.DiscardEmpty(ctx, "d2"); err != nil || ok {
+		t.Fatalf("a file with content must be kept: %v %v", ok, err)
+	}
+	// a Hearth from before this route answers not found: nothing is discarded and nothing fails
+	if ok, err := c.DiscardEmpty(ctx, "d3"); err != nil || ok {
+		t.Fatalf("an older Hearth: %v %v", ok, err)
+	}
+}

@@ -160,6 +160,11 @@ body.hasrail #app{margin-left:64px;height:100%}
 .toolside .newbtn{width:100%;padding:14px 16px;border-radius:16px;font-size:15px}
 .toolside .hint{color:var(--muted);font-size:13px;line-height:1.5;margin-top:16px}
 .toolmain{flex:1;min-width:0;display:flex;flex-direction:column}
+.tabbar{display:flex;align-items:flex-end;gap:2px;padding-left:6px;border-bottom:1px solid var(--line)}
+.tabbar .tabstrip{flex:1;min-width:0;border-bottom:0;padding-left:2px}
+.tabback{display:inline-flex;align-items:center;justify-content:center;flex:none;width:34px;height:34px;margin-bottom:2px;border:0;border-radius:50%;background:transparent;color:inherit;cursor:pointer}
+.tabback:hover{background:color-mix(in srgb,currentColor 10%,transparent)}
+.tabback:focus-visible{outline:2px solid var(--accent,currentColor);outline-offset:2px}
 .tabstrip{display:flex;gap:2px;padding:6px 8px 0;border-bottom:1px solid var(--line);overflow-x:auto;min-height:38px}
 .tab{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-bottom:0;border-radius:8px 8px 0 0;background:var(--panel2);padding:6px 10px;font:inherit;font-size:13px;color:var(--muted);cursor:pointer;max-width:240px}
 .tab span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

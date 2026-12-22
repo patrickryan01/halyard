@@ -4,6 +4,7 @@
 H.tools = (function () {
   const list = [];
   let cur = 'mail';
+  let prev = 'mail'; // the view the person was in before this one, which a Back arrow returns to
   const rail = document.createElement('nav');
   rail.id = 'rail'; rail.className = 'rail'; rail.setAttribute('aria-label', 'Tools');
   const view = document.createElement('section');
@@ -18,6 +19,7 @@ H.tools = (function () {
   function show(id) {
     const t = list.find(x => x.id === id);
     if (!t) return;
+    if (id !== cur) prev = cur;
     cur = id;
     view.hidden = id === 'mail';
     document.getElementById('app').inert = id !== 'mail'; // the window behind a tool is out of reach of Tab and screen readers
@@ -35,6 +37,8 @@ H.tools = (function () {
   rail.addEventListener('click', e => { const b = e.target.closest('[data-tool]'); if (b) show(b.dataset.tool); });
   return {
     list, show, current: () => cur,
+    // Back from an editor: the mail or file list the person came from, or Mail when they came from nowhere.
+    back() { show(prev && prev !== cur && list.some(x => x.id === prev) ? prev : 'mail'); },
     add(t) {
       list.push(t); list.sort((a, b) => a.key - b.key); draw();
       cmd('tool-' + t.id, 'Go to ' + t.name, t.key ? 'Ctrl+' + t.key : '', () => show(t.id));
@@ -50,7 +54,8 @@ H.tools.add({
   id: 'pdf', name: 'PDF', key: 5, icon: PDF_ICON,
   mount(root) {
     root.innerHTML = '<aside class="toolside"><button class="btn primary newbtn" data-openpdf aria-label="Open a PDF" title="Open a PDF"><b class="plus">+</b><span class="lbl">Open a PDF</span></button><input type="file" accept="application/pdf,.pdf" multiple hidden data-pdffile><p class="hint lbl">Open a PDF from your computer. Mark it up, fill it in, sign it, redact it, and save it where you like.</p></aside>' +
-      '<div class="toolmain"><div class="tabstrip" role="tablist"></div><div class="tabhosts"><div class="empty"><div><h2 style="font-weight:500">No PDF open</h2></div></div></div></div>';
+      '<div class="toolmain"><div class="tabbar"><button class="tabback" data-back aria-label="Back" title="Back"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M20 11H7.830l5.590-5.590L12 4l-8 8 8 8 1.410-1.410L7.830 13H20v-2z" fill="currentColor"/></svg></button><div class="tabstrip" role="tablist"></div></div><div class="tabhosts"><div class="empty"><div><h2 style="font-weight:500">No PDF open</h2></div></div></div></div>';
+    root.querySelector('[data-back]').onclick = () => H.tools.back();
     const tabs = root.querySelector('.tabstrip'), hosts = root.querySelector('.tabhosts');
     const open = [];
     const side = root.querySelector('.toolside');
