@@ -11,7 +11,7 @@ ENVS="-e HALYARD_VERSION=$V -e HALYARD_GOOGLE_CLIENT_ID=${HALYARD_GOOGLE_CLIENT_
 case "$T" in
 arch)
   podman run --rm --cpus "${HALYARD_BUILD_CPUS:-2}" $ENVS -v "$OUT:/out:Z" docker.io/library/archlinux:latest sh -ec '
-    pacman -Syu --noconfirm --needed base-devel go gtk3 webkit2gtk-4.1 libsecret xdg-utils git >/dev/null
+    pacman -Syu --noconfirm --needed base-devel go gtk3 webkit2gtk-4.1 libsecret xdg-utils ttf-dejavu git >/dev/null
     useradd -m builder; mkdir -p /home/builder/b
     tar -xzf /out/src/halyard-'"$V"'.tar.gz -C /home/builder/b; cp /out/src/halyard-'"$V"'.tar.gz /home/builder/b/
     cp /home/builder/b/halyard-'"$V"'/packaging/arch/PKGBUILD /home/builder/b/
