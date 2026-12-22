@@ -16,6 +16,7 @@ BuildRequires:  pkgconfig(webkit2gtk-4.1)
 Requires:       libwebkit2gtk-4_1-0
 Requires:       libgtk-3-0
 Requires:       xdg-utils
+Requires:       (dejavu-fonts or dejavu-sans-fonts)
 
 %description
 Halyard is a mail client written in Go with a web interface in a native window. Google, Microsoft 365

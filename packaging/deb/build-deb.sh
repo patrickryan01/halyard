@@ -22,7 +22,7 @@ Version: $V
 Architecture: amd64
 Maintainer: Fireball Industries <patrick@fireballz.ai>
 Installed-Size: $SIZE
-Depends: libgtk-3-0, libwebkit2gtk-4.1-0, libsecret-1-0, xdg-utils
+Depends: libgtk-3-0, libwebkit2gtk-4.1-0, libsecret-1-0, xdg-utils, fonts-dejavu-core
 Section: mail
 Priority: optional
 Homepage: https://github.com/patrickryan01/halyard
