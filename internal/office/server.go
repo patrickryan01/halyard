@@ -355,7 +355,7 @@ func (s *Server) handler() http.Handler {
 	serveStatic := func(w http.ResponseWriter, r *http.Request) {
 		// /static/<version>/<file> and /static/<file> are the same files: the version in the address is only there for a cache.
 		p := strings.TrimPrefix(r.URL.Path, "/static/")
-		if i := strings.Index(p, "/"); i > 0 && !strings.Contains(p[:i], ".") && p[:i] != "katex" && p[:i] != "spell" {
+		if i := strings.Index(p, "/"); i > 0 && !strings.Contains(p[:i], ".") && p[:i] != "katex" && p[:i] != "spell" && p[:i] != "fonts" {
 			p = p[i+1:]
 		}
 		w.Header().Set("Cache-Control", "no-cache")
