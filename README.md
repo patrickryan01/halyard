@@ -36,9 +36,13 @@ One combined inbox shows everything that needs you. One click on an account narr
 
 ---
 
-## 🔄 Sync Now, and KNOW It Worked
+## 🔄 The Mighty Sync Button
 
-One button. Every account. All at once. It shows you how far along it is, and when it's done it tells you **exactly** when your mail was last brought up to date.
+Microsoft took the Send/Receive button away. In the "New Outlook" it's gone. Your options now are View, then Sync, buried in a menu, or F9, which you'd only know about if you read a forum thread at 1 AM like a goddamn detective. For thirty years people hit that button when they were waiting on something important, and Microsoft looked at that and said "what if we hid it." And the "New Outlook" itself is Outlook on the web wearing a trench coat and calling itself an app. I'm not making that up. Their own docs say the experience is provided by Outlook on the web. They took the website, put it in a window, charged you for the window, and then hid the button. Incredible. Fuck that.
+
+**Halyard has The Mighty Sync Button.** It's big. It's right there. It's not in a menu. It's not behind a shortcut. It's not getting renamed in the next update, because I'm the one who writes the updates and I like the button.
+
+One press. Every account. All at once. It shows you how far along it is, and when it's done it tells you **exactly** when your mail was last brought up to date.
 
 No spinning wheel of hope. No "is it stuck or is that guy just not emailing me back." You know. You KNOW. Knowing is the whole point. I have trust issues and so should your mail client.
 
@@ -148,4 +152,4 @@ See `LICENSE`.
 
 *Last updated: 3 AM, obviously. With a White Monster, an inbox at zero, and a deep, abiding contempt for "Upgrade to Premium."*
 
-*P.S. If you build a mail client and you read this whole thing: it's not personal. It's just that mine's better. Come fight me. Bring a White Monster. I'll be the one in the hoodie, refreshing nothing, because Halyard already told me exactly when it synced.*
+*P.S. If you build a mail client and you read this whole thing: it's not personal. It's just that mine's better, and it still has a sync button. Come fight me. Bring a White Monster. I'll be the one in the hoodie, smashing The Mighty Sync Button for fun, because I can.*
