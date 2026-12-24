@@ -5,7 +5,7 @@ set -euo pipefail
 H=${1:?path to a Hearth checkout}; D=$(cd "$(dirname "$0")/.." && pwd)/internal/office; S=$H/internal/web/static
 [ -z "$(git -C "$H" status --porcelain internal/web/static ui/src/styles internal/docexport)" ] || { echo "Hearth checkout has local changes in the vendored paths" >&2; exit 1; }
 mkdir -p "$D/static"
-for f in ui.js editor.js live.js collab.js chrome.js richdoc.js math.js hearth.css favicon.svg favicon.ico sheets.js sheetsui.js deck.js slidesui.js spell.js \
+for f in ui.js editor.js live.js collab.js chrome.js richdoc.js math.js hearth.css favicon.svg favicon.ico inputtools.js sheets.js sheetsui.js deck.js slidesui.js spell.js \
   editor-licenses.txt richdoc-licenses.txt math-licenses.txt spell-licenses.txt emoji-licenses.txt; do [ -e "$S/$f" ] && cp "$S/$f" "$D/static/$f"; done
 rm -rf "$D/static/katex" "$D/static/spell" "$D/static/fonts"; cp -r "$S/katex" "$S/spell" "$S/fonts" "$D/static/"
 C=$H/ui/src/styles

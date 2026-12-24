@@ -26,7 +26,7 @@ var pageTmpl = template.Must(template.New("write").Parse(`<!doctype html>
 <section class="write-page"><div class="row spread write-head"><form method="post" action="/write/{{.ID}}/title" class="row"><input name="title" class="write-title" value="{{.Title}}" aria-label="Name of the document" title="{{.Path}}"><button type="submit" class="ghost small">Rename</button></form></div><div class="rd" data-richdoc="{{.ID}}" data-edit="1" data-comment="0" aria-label="Document"></div></section>
 </main></div></div>
 <script src="/static/local.js"></script>
-<script src="/static/ui.js"></script><script src="/static/editor.js"></script><script src="/static/live.js"></script><script src="/static/collab.js"></script><script src="/static/chrome.js"></script><script src="/static/richdoc.js"></script>
+<script src="/static/ui.js"></script><script src="/static/editor.js"></script><script src="/static/live.js"></script><script src="/static/collab.js"></script><script src="/static/chrome.js"></script><script src="/static/inputtools.js"></script><script src="/static/richdoc.js"></script>
 <script>window.addEventListener("load",function(){var m=document.getElementById("main");m.dispatchEvent(new CustomEvent("hearth:load",{bubbles:true,detail:{elt:m}}))});</script>
 </body>
 </html>
@@ -50,7 +50,7 @@ var sheetTmpl = template.Must(template.New("sheet").Parse(`<!doctype html>
 <section class="sheet-page"><div class="row spread sheet-head"><form method="post" action="/sheets/{{.ID}}/title" class="row"><input name="title" class="sheet-title" value="{{.Title}}" aria-label="Name of the sheet" title="{{.Path}}"><button type="submit" class="ghost small">Rename</button></form><span class="row small"><a class="chip" href="/sheets/{{.ID}}/export/xlsx">Download Excel</a><a class="chip" href="/sheets/{{.ID}}/export/csv">Download CSV</a><a class="chip" href="/sheets/{{.ID}}/export/tsv">Download TSV</a><a class="chip" href="/sheets/{{.ID}}/export/ods">Download OpenDocument</a><a class="chip" href="/sheets/{{.ID}}/export/pdf">Download PDF</a><a class="chip" href="/sheets/{{.ID}}/export/html">Download web page</a></span></div><div class="sheet" data-sheet="{{.ID}}" data-edit="1" aria-label="Spreadsheet"></div></section>
 </main></div></div>
 <script src="/static/local.js"></script>
-<script src="/static/ui.js"></script><script src="/static/editor.js"></script><script src="/static/live.js"></script><script src="/static/collab.js"></script><script src="/static/chrome.js"></script><script src="/static/sheets.js"></script><script src="/static/sheetsui.js"></script>
+<script src="/static/ui.js"></script><script src="/static/editor.js"></script><script src="/static/live.js"></script><script src="/static/collab.js"></script><script src="/static/chrome.js"></script><script src="/static/inputtools.js"></script><script src="/static/sheets.js"></script><script src="/static/sheetsui.js"></script>
 <script>window.addEventListener("load",function(){var m=document.getElementById("main");m.dispatchEvent(new CustomEvent("hearth:load",{bubbles:true,detail:{elt:m}}))});</script>
 </body>
 </html>
@@ -74,7 +74,7 @@ var deckTmpl = template.Must(template.New("deck").Parse(`<!doctype html>
 <section class="deck-page"><div class="row deck-head"><form method="post" action="/slides/{{.ID}}/title" class="row"><input name="title" class="sheet-title deck-title" value="{{.Title}}" aria-label="Name of the presentation. Press Enter to rename." title="{{.Path}}"></form></div><div class="deck" data-deck="{{.ID}}" data-edit="1" aria-label="Presentation"></div></section>
 </main></div></div>
 <script src="/static/local.js"></script>
-<script src="/static/ui.js"></script><script src="/static/editor.js"></script><script src="/static/live.js"></script><script src="/static/collab.js"></script><script src="/static/chrome.js"></script><script src="/static/deck.js"></script><script src="/static/slidesui.js"></script>
+<script src="/static/ui.js"></script><script src="/static/editor.js"></script><script src="/static/live.js"></script><script src="/static/collab.js"></script><script src="/static/chrome.js"></script><script src="/static/inputtools.js"></script><script src="/static/deck.js"></script><script src="/static/slidesui.js"></script>
 <script>window.addEventListener("load",function(){var m=document.getElementById("main");m.dispatchEvent(new CustomEvent("hearth:load",{bubbles:true,detail:{elt:m}}))});</script>
 </body>
 </html>
