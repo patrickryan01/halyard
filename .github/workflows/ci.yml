@@ -21,5 +21,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - run: node ui/web/ember-ui/verify.mjs
       - run: for f in ui/web/*.js ui/test/*.mjs tools/*.mjs; do node --check "$f"; done
       - run: GOOS=windows CGO_ENABLED=0 go vet ./cmd/halyardctl ./cmd/halyardd ./internal/...
