@@ -23,6 +23,8 @@ private fun scheme(p: EmberPalette, dark: Boolean) = if (dark) darkColorScheme(
     tertiary = p.teal600, surfaceTint = TealDark,
     background = p.surface, onBackground = p.ink, surface = p.card, onSurface = p.ink,
     surfaceVariant = p.raise, onSurfaceVariant = p.inkSoft, outline = p.border, outlineVariant = p.line,
+    surfaceBright = p.card, surfaceDim = p.surface, surfaceContainerLowest = p.card, surfaceContainerLow = p.surface,
+    surfaceContainer = p.raise, surfaceContainerHigh = p.raise, surfaceContainerHighest = p.hover,
     error = p.crit, onError = p.onEmber, scrim = p.scrim,
 ) else lightColorScheme(
     primary = Teal, onPrimary = Color.White, primaryContainer = TealSoft, onPrimaryContainer = Color(0xFF06211E),
@@ -30,6 +32,8 @@ private fun scheme(p: EmberPalette, dark: Boolean) = if (dark) darkColorScheme(
     tertiary = p.teal600, surfaceTint = Teal,
     background = p.surface, onBackground = p.ink, surface = p.card, onSurface = p.ink,
     surfaceVariant = p.raise, onSurfaceVariant = p.inkSoft, outline = p.border, outlineVariant = p.line,
+    surfaceBright = p.card, surfaceDim = p.surface, surfaceContainerLowest = p.card, surfaceContainerLow = p.surface,
+    surfaceContainer = p.raise, surfaceContainerHigh = p.raise, surfaceContainerHighest = p.hover,
     error = p.crit, onError = p.onEmber, scrim = p.scrim,
 )
 
