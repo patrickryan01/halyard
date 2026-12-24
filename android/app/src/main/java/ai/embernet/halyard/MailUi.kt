@@ -28,6 +28,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -74,7 +75,9 @@ fun MailScreen(m: Model, wide: Boolean) {
             }
         }
     }) {
-        if (wide) {
+        // two panes need room for a 380 dp list and a readable message, so a 7 inch tablet upright keeps one pane beside the rail
+        val twoPane = wide && LocalConfiguration.current.screenWidthDp >= 840
+        if (twoPane) {
             Row(Modifier.fillMaxSize()) {
                 Box(Modifier.width(380.dp).fillMaxHeight()) { ThreadList(m, onMenu = { scope.launch { drawer.open() } }) }
                 VerticalDivider()
