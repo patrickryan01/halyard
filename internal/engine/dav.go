@@ -65,7 +65,7 @@ func (e *Engine) SetDAV(ctx context.Context, accountID, rawURL, user, password s
 func (e *Engine) davFor(a mailtypes.Account) (*dav.Client, error) {
 	base := a.Settings[SDAVURL]
 	if base == "" {
-		return nil, errors.New("this account has no calendar and contacts server set: add one in its settings")
+		return nil, errors.New("Add your calendar and contacts server in this account's settings to see them here.")
 	}
 	user := a.Settings[SDAVUser]
 	if user == "" {

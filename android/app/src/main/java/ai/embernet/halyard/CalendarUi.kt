@@ -104,7 +104,7 @@ fun DavSetup(m: Model, account: String, error: String, done: () -> Unit) {
     var pass by remember { mutableStateOf("") }
     Column(Modifier.padding(24.dp).widthIn(max = 520.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(t("Your calendar and contacts live on a server. Enter its address and sign-in."))
-        Text(error, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(t(error), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         OutlinedTextField(url, { url = it }, Modifier.fillMaxWidth(), label = { Text(t("Server address")) }, singleLine = true)
         OutlinedTextField(user, { user = it }, Modifier.fillMaxWidth(), label = { Text(t("User name")) }, singleLine = true)
         OutlinedTextField(pass, { pass = it }, Modifier.fillMaxWidth(), label = { Text(t("Password")) }, singleLine = true, visualTransformation = PasswordVisualTransformation())
