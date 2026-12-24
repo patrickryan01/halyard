@@ -19,7 +19,7 @@
     // ---- layout ----
     var bar = el("div", "sheet-bar");
     var cellBox = el("input", "sheet-addr"); cellBox.readOnly = true; cellBox.setAttribute("aria-label", "Cell");
-    var fx = el("input", "sheet-fx"); fx.setAttribute("aria-label", "Formula"); fx.placeholder = "Type a value, or = for a formula";
+    var fx = el("textarea", "sheet-fx"); fx.rows = 1; fx.spellcheck = false; fx.setAttribute("aria-label", "Formula"); fx.placeholder = "Type a value, or = for a formula";
     var tools = el("div", "sheet-tools");
     var statusEl = el("span", "muted small sheet-status");
     var scroller = el("div", "sheet-scroll"); scroller.tabIndex = 0;
@@ -406,6 +406,8 @@
             if (v.k === "e") { td.classList.add("err"); }
           }
           var look = (grid.cond && grid.cond.length && evaluator().pre) ? evaluator().pre.look(a) : null;
+          var tb = tableCell(ar, ac);
+          if (tb) { td.classList.add(tb.head ? "tbl-h" : "tbl-d"); if (tb.alt) { td.classList.add("tbl-alt"); } td.style.setProperty("--tbl", tb.color); }
           if (f) { style(td, f, color); }
           if (look) { style(td, look, color); }
           if (td.classList.contains("angled") && td.firstChild && td.firstChild.nodeType === 3) { var sp = el("span", "angled-text", td.textContent); td.textContent = ""; td.appendChild(sp); }
@@ -907,6 +909,7 @@
         if (ck.s === "no") { state.status = ck.help || "That value is not allowed in " + a + "."; scroller.focus(); draw(); return; }
         if (ck.s === "warn") { state.status = ck.help || "That value does not fit the rule for " + a + "."; }
         setCells([{ c: a, v: v }]);
+        if (v !== "") { growTable(a); }
       }
       scroller.focus();
       if (move) { go(move.r, move.c); } else { draw(); }
@@ -921,8 +924,13 @@
       var next = q[1] && q[3] ? q[2] + "$" + q[4] : !q[1] && q[3] ? "$" + q[2] + q[4] : q[1] && !q[3] ? q[2] + q[4] : "$" + q[2] + "$" + q[4];
       fx.value = v.slice(0, hit.index) + next + v.slice(hit.index + hit[0].length); fx.setSelectionRange(hit.index + next.length, hit.index + next.length);
     }
+    if (window.HearthInput) { window.HearthInput.attach(fx, function (n) { return n.value.charAt(0) === "="; }); }
     fx.addEventListener("keydown", function (e) {
       if (e.key === "F4") { e.preventDefault(); cycleRef(); return; }
+      // Ctrl+Down opens the formula bar to several lines, Ctrl+Up folds it back to one (Google Sheets does the same)
+      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && (e.key === "ArrowDown" || e.key === "ArrowUp")) { e.preventDefault(); var open = e.key === "ArrowDown"; fx.classList.toggle("sheet-fx-open", open); fx.setAttribute("aria-expanded", open ? "true" : "false"); return; }
+      // Alt+Enter puts a new line in the cell
+      if (e.key === "Enter" && e.altKey && !e.ctrlKey && !e.metaKey) { e.preventDefault(); var a0 = fx.selectionStart, a1 = fx.selectionEnd; fx.value = fx.value.slice(0, a0) + "\n" + fx.value.slice(a1); fx.setSelectionRange(a0 + 1, a0 + 1); fx.dispatchEvent(new Event("input")); return; }
       if (e.key === "Enter" && e.shiftKey && (e.ctrlKey || e.metaKey)) { e.preventDefault(); var t = fx.value.trim(); if (t.charAt(0) === "=" && !/^=ARRAYFORMULA\(/i.test(t)) { fx.value = "=ARRAYFORMULA(" + t.slice(1) + ")"; } commit({ r: 1, c: 0 }); return; }
       if (e.key === "Enter") { e.preventDefault(); commit({ r: 1, c: 0 }); }
       else if (e.key === "Tab") { e.preventDefault(); commit({ r: 0, c: e.shiftKey ? -1 : 1 }); }
@@ -1109,7 +1117,11 @@
         case "Home": e.preventDefault(); go(0, -state.sel.c); return;
       }
       if (mod && (e.key === "b" || e.key === "i" || e.key === "u")) { e.preventDefault(); formatSel(e.key === "b" ? { b: "toggle" } : e.key === "i" ? { i: "toggle" } : { u: "toggle" }); return; }
-      if (!mod && !e.altKey && e.key.length === 1 && canEdit) { e.preventDefault(); beginEdit(e.key, true); }
+      if (!mod && !e.altKey && e.key.length === 1 && canEdit) {
+        e.preventDefault();
+        // with input tools on, a letter that starts a word is read in the chosen script from the first key
+        if (window.HearthInput && window.HearthInput.active() && window.HearthInput.wordKey(window.HearthInput.state().lang, e.key, false) && !/^=/.test(e.key)) { beginEdit("", true); window.HearthInput.feed(fx, e.key); } else { beginEdit(e.key, true); }
+      }
     });
     scroller.addEventListener("copy", function (e) { e.clipboardData.setData("text/plain", copyOut(false)); e.preventDefault(); });
     scroller.addEventListener("cut", function (e) { if (!canEdit) { return; } e.clipboardData.setData("text/plain", copyOut(true)); e.preventDefault(); state.status = "Cut: select where it goes and paste."; draw(); });
@@ -1406,6 +1418,54 @@
       if (grid.filter) { send({ t: "filter" }); return; }
       send({ t: "filter", filter: blockToFilter() });
     }
+    // ---- tables: Convert to table (Ctrl+Alt+T) names a block, bands its rows and puts the filter buttons on its header ----
+    // sendTogether sends edits that are one act to the person, so one undo takes all of them back
+    function sendTogether(list) {
+      var n0 = undoS.length; list.forEach(send);
+      if (undoS.length >= n0 + 2) { var merged = []; undoS.splice(n0).reverse().forEach(function (x) { merged = merged.concat(x); }); undoS.push(merged); }
+    }
+    function tableBlocks() { return (grid.tables || []).map(function (t) { return { t: t, b: S.rangesOf(t.range)[0] }; }).filter(function (x) { return x.b; }); }
+    function tableCell(r, c) {
+      var list = grid.tables; if (!list || !list.length) { return null; }
+      for (var i = 0; i < list.length; i++) {
+        var b = S.rangesOf(list[i].range)[0];
+        if (b && r >= b.r1 && r <= b.r2 && c >= b.c1 && c <= b.c2) { return { head: r === b.r1, alt: !list[i].noband && r > b.r1 && (r - b.r1) % 2 === 0, color: list[i].color || "#1c7ed6" }; }
+      }
+      return null;
+    }
+    function tableAtSel() { var q = norm(state.sel), l = tableBlocks(), i; for (i = 0; i < l.length; i++) { if (q.r1 >= l[i].b.r1 && q.r2 <= l[i].b.r2 && q.c1 >= l[i].b.c1 && q.c2 <= l[i].b.c2) { return l[i]; } } return null; }
+    function nextTableName() { var n = 1, names = (grid.tables || []).map(function (t) { return t.name.toLowerCase(); }); while (names.indexOf("table" + n) >= 0) { n++; } return "Table" + n; }
+    function convertToTable() {
+      if (!canEdit) { return; }
+      if (tableAtSel()) { state.status = "That block is already a table."; draw(); return; }
+      var b = blockToFilter(), rng = S.addr(b.r1, b.c1) + ":" + S.addr(b.r2, b.c2), hit = tableBlocks().some(function (x) { return x.b.r1 <= b.r2 && x.b.r2 >= b.r1 && x.b.c1 <= b.c2 && x.b.c2 >= b.c1; });
+      if (hit) { state.status = "That block runs into another table."; draw(); return; }
+      var id = "t" + Date.now().toString(36);
+      var ops = [{ t: "table", id: id, table: { id: id, name: nextTableName(), range: rng } }];
+      if (!grid.filter) { ops.push({ t: "filter", filter: { r1: b.r1, c1: b.c1, r2: b.r2, c2: b.c2 } }); }
+      sendTogether(ops);
+      state.status = "Made a table over " + rng + "."; draw();
+    }
+    function removeTable() { var x = tableAtSel(); if (!x) { state.status = "Select a cell in a table first."; draw(); return; } var ops = [{ t: "table", id: x.t.id }]; if (grid.filter && grid.filter.r1 === x.b.r1 && grid.filter.c1 === x.b.c1 && grid.filter.r2 === x.b.r2 && grid.filter.c2 === x.b.c2) { ops.push({ t: "filter" }); } sendTogether(ops); state.status = "Removed the table " + x.t.name + "; its cells stay."; draw(); }
+    function renameTable() {
+      var x = tableAtSel(); if (!x) { state.status = "Select a cell in a table first."; draw(); return; }
+      var nm = window.prompt("Table name", x.t.name); if (nm === null) { return; }
+      nm = nm.trim(); if (!nm) { return; }
+      var nt = clone(x.t); nt.name = nm; send({ t: "table", id: x.t.id, table: nt });
+    }
+    function bandTable() { var x = tableAtSel(); if (!x) { state.status = "Select a cell in a table first."; draw(); return; } var nt = clone(x.t); if (nt.noband) { delete nt.noband; } else { nt.noband = true; } send({ t: "table", id: x.t.id, table: nt }); }
+    // a value typed straight under a table makes the table one row longer, and its filter with it
+    function growTable(a) {
+      var p = S.parseAddr(a); if (!p) { return; }
+      tableBlocks().forEach(function (x) {
+        if (p.r !== x.b.r2 + 1 || p.c < x.b.c1 || p.c > x.b.c2) { return; }
+        var nt = clone(x.t); nt.range = S.addr(x.b.r1, x.b.c1) + ":" + S.addr(p.r, x.b.c2);
+        var f = grid.filter, ops = [{ t: "table", id: x.t.id, table: nt }];
+        if (f && f.r1 === x.b.r1 && f.c1 === x.b.c1 && f.r2 === x.b.r2 && f.c2 === x.b.c2) { var nf = clone(f); nf.r2 = p.r; ops.push({ t: "filter", filter: nf }); }
+        sendTogether(ops);
+      });
+    }
+    document.addEventListener("keydown", function (e) { if ((e.ctrlKey || e.metaKey) && e.altKey && !e.shiftKey && (e.key === "t" || e.key === "T") && root.isConnected && state.editing === null) { e.preventDefault(); convertToTable(); } });
     function sendFilter(f) {
       if (state.view) { f.id = state.view; send({ t: "fview", id: state.view, filter: f }); } else { delete f.id; delete f.name; send({ t: "filter", filter: f }); }
     }
@@ -2015,7 +2075,7 @@
     function dupe(x) { return x === undefined || x === null ? x : JSON.parse(JSON.stringify(x)); }
     var TABOPS = { addtab: 1, duptab: 1, deltab: 1, rntab: 1, mvtab: 1, tabcolor: 1 };
     // the lists an edit keeps by id: the op, the tab list it lives in, and the field that carries the item
-    var BYID = { cf: ["cond", "cond"], dv: ["valid", "rule"], chart: ["charts", "chart"], pivot: ["pivots", "pivot"], protect: ["prot", "prot"], fview: ["views", "filter"] };
+    var BYID = { cf: ["cond", "cond"], dv: ["valid", "rule"], chart: ["charts", "chart"], pivot: ["pivots", "pivot"], protect: ["prot", "prot"], table: ["tables", "table"], fview: ["views", "filter"] };
     // invert says how to put things back, worked out from the sheet as it is now (before the change goes in)
     function invert(ops) {
       var out = [];
@@ -2406,6 +2466,8 @@
         selSub(p, "Vertical align", "Align/Vertical alignment", pth); selSub(p, "Wrapping", "Align/Text wrapping", pth); selSub(p, "Rotation", "Align/Text rotation", pth);
         K(p, "Align/Indent +", "Increase indent", "", pth); K(p, "Align/Indent -", "Decrease indent", "", pth); sep(p);
         K(p, "Cells/Merge", "Merge cells", "", pth); K(p, "Cells/Unmerge", "Unmerge cells", "", pth); sep(p);
+        row(p, "Convert to table", "Ctrl+Alt+T", convertToTable, false, pth);
+        submenu(p, "Table", function (sp, q) { row(sp, "Rename the table", "", renameTable, false, q); row(sp, "Banded rows on or off", "", bandTable, false, q); row(sp, "Remove the table", "", removeTable, false, q); }, pth); sep(p);
         selSub(p, "Borders", "Borders/Borders", pth); ctl(p, "Borders/Border style", "Border style"); ctl(p, "Borders/Border color", "Border color"); sep(p);
         K(p, "Rules/Format rules", "Conditional formatting", "", pth); sep(p);
         row(p, "Tab color", "", function () { tabColorPanel(active); }, false, pth);
@@ -2420,6 +2482,7 @@
       ["Tools", function (p, pth) {
         K(p, "Filter/Comment", "Comment", "Ctrl+Alt+M", pth); K(p, "Filter/Note", "Note", "Shift+F2", pth); K(p, "Filter/Comments", "Show or hide the comments", "", pth);
         K(p, "Filter/History", "History of the selected cells", "", pth); sep(p);
+        row(p, "Input tools", "Ctrl+Shift+K", function () { if (window.HearthInput) { window.HearthInput.openPanel(null); } }, true, pth);
         row(p, "Close the open panel", "Esc", function () { panel.hidden = true; scroller.focus(); }, true, pth);
       }],
       ["Extensions", function (p, pth) {
@@ -2518,6 +2581,11 @@
 
     // ---- right-click menus on cells, rows and columns ----
     function showCtx(e, build) { kit.context(e, build); }
+    // after a right-click menu item the page has no focus owner, so undo and the arrow keys went nowhere until the grid was clicked; give the grid back its focus unless the item opened a box of its own
+    document.addEventListener("click", function (e) {
+      if (!root.isConnected || !e.target.closest || !e.target.closest(".hc-ctxmenu")) { return; }
+      setTimeout(function () { var a = document.activeElement; if (root.isConnected && (!a || a === document.body)) { scroller.focus(); } }, 0);
+    }, true);
     function clipRows(p, path) {
       row(p, "Cut", "Ctrl+X", function () { scroller.focus(); document.execCommand("cut"); }, false, path); row(p, "Copy", "Ctrl+C", function () { scroller.focus(); document.execCommand("copy"); }, true, path);
       row(p, "Paste", "Ctrl+V", function () { pasteFromSystem("all"); }, false, path);
@@ -2578,7 +2646,7 @@
       ["Top, right, bottom, left border", "Alt+Shift+1, 2, 3, 4"], ["Remove borders", "Alt+Shift+6"], ["Outer border", "Alt+Shift+7 or Ctrl+Shift+7"],
       ["Format as decimal, time, date, currency, percent, exponent", "Ctrl+Shift+1 to 6"], ["Insert or edit a note", "Shift+F2"], ["Insert or edit a comment", "Ctrl+Alt+M"],
       ["Open a menu", "Alt+F, E, V, I, O, D, T, N, H"], ["Filter drop-down of the cell", "Ctrl+Alt+R"], ["Sheet menu of the active tab", "Alt+Shift+S"], ["Move focus to the toolbar", "Ctrl+Alt+. or Ctrl+Alt+,"], ["Open the comments", "Ctrl+Alt+Shift+A"], ["Context menu", "Ctrl+Shift+\\ or Shift+F10"],
-      ["Show all formulas", "Ctrl+`"], ["Array formula (while typing)", "Ctrl+Shift+Enter"], ["Absolute or relative reference (while typing)", "F4"], ["Edit the cell", "F2"],
+      ["Show all formulas", "Ctrl+`"], ["Array formula (while typing)", "Ctrl+Shift+Enter"], ["Absolute or relative reference (while typing)", "F4"], ["Open, fold the formula bar (while typing)", "Ctrl+Down, Ctrl+Up"], ["New line in the cell (while typing)", "Alt+Enter"], ["Convert the range to a table", "Ctrl+Alt+T"], ["Edit the cell", "F2"], ["Input tools on or off", "Ctrl+Shift+K"],
       ["Read the column, read the row aloud", "Ctrl+Alt+Shift+C, Ctrl+Alt+Shift+R"], ["Say the sum of the selection", "Alt+Shift+Q"], ["Screen reader note", "Ctrl+Alt+Z"]];
     function openShortcuts() {
       panel.textContent = ""; panel.hidden = false; panel.appendChild(el("strong", "", "Keyboard shortcuts"));
