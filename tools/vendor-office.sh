@@ -9,7 +9,8 @@ for f in ui.js editor.js live.js collab.js chrome.js richdoc.js math.js hearth.c
   editor-licenses.txt richdoc-licenses.txt math-licenses.txt spell-licenses.txt emoji-licenses.txt; do [ -e "$S/$f" ] && cp "$S/$f" "$D/static/$f"; done
 rm -rf "$D/static/katex" "$D/static/spell" "$D/static/fonts"; cp -r "$S/katex" "$S/spell" "$S/fonts" "$D/static/"
 C=$H/ui/src/styles
-cat "$C/tokens.css" "$C/app.css" "$C/house.css" "$C/system.css" "$C/finish.css" "$C/fill.css" $( [ -e "$C/editors.css" ] && echo "$C/editors.css" ) "$C/controls.css" > "$D/static/shell.css"
+T=$C/tokens.css; [ -e "$T" ] || T=$H/ui/src/vendor/ember-ui/tokens.css # Hearth moved its tokens into the shared ui library in 2.56.57
+cat "$T" "$C/app.css" "$C/house.css" "$C/system.css" "$C/finish.css" "$C/fill.css" $( [ -e "$C/editors.css" ] && echo "$C/editors.css" ) "$C/controls.css" > "$D/static/shell.css"
 
 mkdir -p "$D/docexport"; for f in "$H"/internal/docexport/*.go; do case $f in *_test.go) ;; *) cp "$f" "$D/docexport/";; esac; done
 printf 'Hearth %s (%s)\nrefresh with tools/vendor-office.sh\n' "$(git -C "$H" rev-parse HEAD)" "$(git -C "$H" log -1 --format=%cs)" > "$D/static/VENDOR.txt"
