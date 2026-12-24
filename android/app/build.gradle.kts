@@ -19,6 +19,8 @@ android {
         ndk { abiFilters += prop("halyardAbi", "arm64-v8a,armeabi-v7a,x86_64").split(",") }
     }
 
+    sourceSets.getByName("main").kotlin.srcDir("../ember-ui/native")
+
     signingConfigs {
         create("release") {
             val ks = System.getenv("HALYARD_ANDROID_KEYSTORE")

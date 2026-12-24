@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- GENERATED from tokens.src.json. Do not edit. -->
+<resources>
+    <color name="en_ember">#FFD92D20</color>
+    <color name="en_ember_ink">#FFB42318</color>
+    <color name="en_ember_deep">#FF912018</color>
+    <color name="en_ember_tint">#FFFEF3F2</color>
+    <color name="en_ember_line">#47D92D20</color>
+    <color name="en_on_ember">#FFFFFFFF</color>
+    <color name="en_teal">#FF0B1E2D</color>
+    <color name="en_teal_600">#FF0E7490</color>
+    <color name="en_teal_tint">#FFECFEFF</color>
+    <color name="en_bg">#FFFFFFFF</color>
+    <color name="en_surface">#FFF7F8FA</color>
+    <color name="en_card">#FFFFFFFF</color>
+    <color name="en_rail">#FFFFFFFF</color>
+    <color name="en_raise">#FFF2F4F7</color>
+    <color name="en_hover">#FFF2F4F7</color>
+    <color name="en_ink">#FF101828</color>
+    <color name="en_ink_soft">#FF475467</color>
+    <color name="en_ink_faint">#FF667085</color>
+    <color name="en_border">#FFEAECF0</color>
+    <color name="en_line">#FFD0D5DD</color>
+    <color name="en_line_strong">#FF98A2B3</color>
+    <color name="en_focus">#FFB42318</color>
+    <color name="en_d1">#FFD92D20</color>
+    <color name="en_d2">#FF0E7490</color>
+    <color name="en_d3">#FFD97706</color>
+    <color name="en_d4">#FF2563EB</color>
+    <color name="en_d5">#FF7A5AF8</color>
+    <color name="en_d6">#FF039855</color>
+    <color name="en_ok">#FF039855</color>
+    <color name="en_ok_text">#FF05603A</color>
+    <color name="en_ok_tint">#FFECFDF3</color>
+    <color name="en_warn">#FFF79009</color>
+    <color name="en_warn_text">#FF93370D</color>
+    <color name="en_warn_tint">#FFFFFAEB</color>
+    <color name="en_info">#FF2E90FA</color>
+    <color name="en_info_text">#FF175CD3</color>
+    <color name="en_info_tint">#FFEFF8FF</color>
+    <color name="en_crit">#FFD92D20</color>
+    <color name="en_crit_text">#FF912018</color>
+    <color name="en_crit_tint">#FFFEF3F2</color>
+    <color name="en_scrim">#73101828</color>
+</resources>

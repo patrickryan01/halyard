@@ -28,6 +28,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -74,7 +75,9 @@ fun MailScreen(m: Model, wide: Boolean) {
             }
         }
     }) {
-        if (wide) {
+        // two panes need room for a 380 dp list and a readable message, so a 7 inch tablet upright keeps one pane beside the rail
+        val twoPane = wide && LocalConfiguration.current.screenWidthDp >= 840
+        if (twoPane) {
             Row(Modifier.fillMaxSize()) {
                 Box(Modifier.width(380.dp).fillMaxHeight()) { ThreadList(m, onMenu = { scope.launch { drawer.open() } }) }
                 VerticalDivider()
@@ -279,7 +282,7 @@ fun ComposeScreen(m: Model, d: Draft) {
                 IconButton({ sync(); m.send(d) }, enabled = to.isNotBlank()) { Icon(Icons.AutoMirrored.Filled.Send, t("Send")) }
             })
     }) { pad ->
-        Column(Modifier.padding(pad).fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Column(Modifier.padding(pad).fillMaxSize().imePadding().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             if (m.accounts.size > 1) {
                 Box {
                     TextButton({ menu = true }) { Text(t("From") + ": " + (m.accounts.firstOrNull { it.id == from }?.email ?: "")) }
@@ -294,7 +297,8 @@ fun ComposeScreen(m: Model, d: Draft) {
             d.files.forEach { f ->
                 AssistChip({ d.files.remove(f) }, label = { Text(f.name + "  " + sizeText(f.data.size.toLong())) }, trailingIcon = { Icon(Icons.Filled.Close, null, Modifier.size(16.dp)) })
             }
-            OutlinedTextField(body, { body = it }, Modifier.fillMaxWidth().heightIn(min = 260.dp))
+            // the body takes all the height left above the keyboard and the bar, so no empty screen sits under it
+            OutlinedTextField(body, { body = it }, Modifier.fillMaxWidth().weight(1f).padding(bottom = 12.dp))
         }
     }
 }
