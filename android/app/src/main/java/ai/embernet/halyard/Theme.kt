@@ -19,11 +19,15 @@ private val TealSoftDark = Color(0xFF1F4640)
 
 private fun scheme(p: EmberPalette, dark: Boolean) = if (dark) darkColorScheme(
     primary = TealDark, onPrimary = Color(0xFF06211E), primaryContainer = TealSoftDark, onPrimaryContainer = TealSoft,
+    secondary = TealDark, onSecondary = Color(0xFF06211E), secondaryContainer = TealSoftDark, onSecondaryContainer = TealSoft,
+    tertiary = p.teal600, surfaceTint = TealDark,
     background = p.surface, onBackground = p.ink, surface = p.card, onSurface = p.ink,
     surfaceVariant = p.raise, onSurfaceVariant = p.inkSoft, outline = p.border, outlineVariant = p.line,
     error = p.crit, onError = p.onEmber, scrim = p.scrim,
 ) else lightColorScheme(
     primary = Teal, onPrimary = Color.White, primaryContainer = TealSoft, onPrimaryContainer = Color(0xFF06211E),
+    secondary = Teal, onSecondary = Color.White, secondaryContainer = TealSoft, onSecondaryContainer = Color(0xFF06211E),
+    tertiary = p.teal600, surfaceTint = Teal,
     background = p.surface, onBackground = p.ink, surface = p.card, onSurface = p.ink,
     surfaceVariant = p.raise, onSurfaceVariant = p.inkSoft, outline = p.border, outlineVariant = p.line,
     error = p.crit, onError = p.onEmber, scrim = p.scrim,
