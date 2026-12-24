@@ -28,6 +28,7 @@ jobs:
         with:
           gradle-version: '8.13'
       - run: go test ./mobile ./pdftools
+      - run: node android/ember-ui/verify.mjs
       - name: The core as an AAR
         run: |
           set -eo pipefail
