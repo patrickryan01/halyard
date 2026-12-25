@@ -96,7 +96,7 @@ H.tools.add({
 
     // The right-click menu of a file (a long press on a touch screen): open, rename, move, share, version history, open as PDF. Hearth says what
     // this person may do with the file and checks every action again; what it refuses is shown as it said it.
-    let menuEl = null, menuId = '', pressT = null, pressAt = null, held = false;
+    let menuEl = null, menuId = '', pressT = null, pressAt = null, held = false, lastDown = 0, openedAt = 0;
     const closeMenu = () => { if (menuEl) { menuEl.remove(); menuEl = null; } menuId = ''; document.removeEventListener('keydown', menuKey, true); };
     function menuKey(e) {
       if (!menuEl) return;
@@ -121,6 +121,9 @@ H.tools.add({
       if (!f) return;
       menuId = f.id;
       menuEl = document.createElement('div'); menuEl.className = 'ctxm'; menuEl.setAttribute('role', 'menu'); menuEl.setAttribute('aria-label', t('File'));
+      // The click that ends a long press lands where the finger is, which by then is on the menu. It belongs to the press that opened the menu.
+      openedAt = Date.now();
+      menuEl.addEventListener('click', e => { if (e.detail > 0 && lastDown < openedAt) { e.stopPropagation(); e.preventDefault(); } }, true);
       document.body.appendChild(menuEl);
       document.addEventListener('keydown', menuKey, true);
       if (f.attached) {
@@ -241,7 +244,7 @@ H.tools.add({
     root.addEventListener('pointermove', e => { if (pressAt && Math.hypot(e.clientX - pressAt.x, e.clientY - pressAt.y) > 10) { clearTimeout(pressT); pressAt = null; } });
     for (const ev of ['pointerup', 'pointercancel']) root.addEventListener(ev, () => { clearTimeout(pressT); pressAt = null; });
     root.addEventListener('click', e => { if (held) { held = false; e.preventDefault(); e.stopPropagation(); } }, true);
-    document.addEventListener('pointerdown', e => { if (menuEl && !menuEl.contains(e.target)) closeMenu(); });
+    document.addEventListener('pointerdown', e => { lastDown = Date.now(); if (menuEl && !menuEl.contains(e.target)) closeMenu(); }, true);
     window.addEventListener('blur', closeMenu);
     root.addEventListener('click', async e => {
       const n = e.target.closest('[data-space]'); if (n) { cur = n.dataset.space; drawTree(); return loadFiles(); }

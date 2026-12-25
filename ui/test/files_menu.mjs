@@ -108,6 +108,10 @@ try {
   }, [box.x + 20, box.y + box.height / 2]);
   await pg.waitForSelector('.ctxm.sheet', { timeout: 3000 });
   ok(true, 'a long press opens the menu as a sheet on a phone');
+  // the click that ends the press lands on the menu where the finger is: it is not a choice
+  await pg.evaluate(() => document.querySelector('.ctxm [data-act=open]').dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 })));
+  await pg.waitForTimeout(300);
+  ok((await pg.$('.ctxm.sheet')) !== null, 'the click that ends a long press does not pick an item under the finger');
   await shot('files-menu-phone');
   ok(errs.length === 0, 'no page errors ' + JSON.stringify(errs));
 } catch (e) { console.log('ERR', e.message); fails.push(e.message); await shot('files-menu-error'); }
