@@ -15,6 +15,8 @@ type Val struct {
 	S string
 	A *Arr
 	L *lambda
+	// Fmt is a number format the value carries to where it shows, as QUERY's format clause hands one to each cell it fills.
+	Fmt string
 }
 
 func num(n float64) Val { return Val{K: 'n', N: n} }
@@ -449,6 +451,7 @@ type Eval struct {
 	spill map[string]Val   // cells an array formula filled beside its own
 	arr   int              // above 0 while inside ARRAYFORMULA, where a range is an array
 	prep  bool
+	depth int             // how deep named functions call each other
 	nm    map[*node]*node // formula trees with the sheet's names put in
 	// makers, when set, lists the cells whose formulas fill others, so prepare need not look at every cell
 	makers map[string]bool
@@ -1134,6 +1137,9 @@ func (e *Eval) call(n *node) Val {
 	if f, ok := registry[n.s]; ok {
 		return f(e, n)
 	}
+	if v, ok := e.callNamed(n); ok {
+		return v
+	}
 	return errv(ErrName)
 }
 
@@ -1172,13 +1178,25 @@ func Display(v Val, f *Format) string {
 }
 
 // DisplayColor is Display and the color a format like [Red]0 asks the cell to show it in.
-func DisplayColor(v Val, f *Format) (string, string) {
+func DisplayColor(v Val, f *Format) (string, string) { return DisplayColorIn(v, f, "") }
+
+// DisplayIn is Display under a sheet locale (File > Settings).
+func DisplayIn(v Val, f *Format, locale string) string {
+	t, _ := DisplayColorIn(v, f, locale)
+	return t
+}
+
+// DisplayColorIn is DisplayColor under a sheet locale.
+func DisplayColorIn(v Val, f *Format, locale string) (string, string) {
+	if (f == nil || f.Fmt == "") && v.Fmt != "" && v.K == 'n' {
+		return FormatNumberIn(v.Fmt, v.N, locale) // a number a formula carries its own format for, as QUERY's format clause gives
+	}
 	if f == nil || f.Fmt == "" {
 		return v.Text(), ""
 	}
 	switch v.K {
 	case 'n':
-		return FormatNumber(f.Fmt, v.N)
+		return FormatNumberIn(f.Fmt, v.N, locale)
 	case 's':
 		return FormatText(f.Fmt, v.S), ""
 	}

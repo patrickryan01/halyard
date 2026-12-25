@@ -51,6 +51,8 @@ type Format struct {
 	// date, file), with Hr as where the chip goes. The cell's value is the text it shows.
 	Hr   string `json:"hr,omitempty"`
 	Chip string `json:"chip,omitempty"`
+	// Dir is the direction the text of the cell runs: rtl or ltr; empty follows what is typed.
+	Dir string `json:"dir,omitempty"`
 }
 
 // safeLink says whether an address may be written into a link: a web address, a mailto: address, or a place in the sheet.
@@ -142,18 +144,30 @@ type Grid struct {
 	Tables []Table `json:"tables,omitempty"`
 	// Notes are the plain notes pinned to cells (see notes.go); they move with their cell.
 	Notes []Note `json:"notes,omitempty"`
+	// Slicers are the slicers of the tab (see slicers.go); each filters the charts and pivot tables made from its data.
+	Slicers []Slicer `json:"slicers,omitempty"`
+	// Notify are the conditional notification rules of the tab (see notifyrules.go).
+	Notify []NotifyRule `json:"notify,omitempty"`
+	// Timelines are the timeline views of the tab (see timelines.go).
+	Timelines []Timeline `json:"timelines,omitempty"`
 
 	// Name and ID belong to a tab. The grid a document holds is its first tab and has no ID; the others are in Tabs,
 	// each a grid of its own. A document with one tab reads exactly as it did before tabs.
 	Name string `json:"name,omitempty"`
 	ID   string `json:"id,omitempty"`
 	// Color is the color of the tab's label, #rrggbb; empty is none.
-	Color string  `json:"tc,omitempty"`
-	Tabs  []*Grid `json:"tabs,omitempty"`
+	Color string `json:"tc,omitempty"`
+	// Dir is rtl for a sheet whose columns run right to left (Google's Direction button); empty is left to right.
+	Dir  string  `json:"dir,omitempty"`
+	Tabs []*Grid `json:"tabs,omitempty"`
 	// Names are the sheet's named ranges; the first tab holds them for every tab.
 	Names []Named `json:"names,omitempty"`
 	// Print is how the sheet prints; the first tab holds it for every tab (printsetup.go).
 	Print *PrintSetup `json:"print,omitempty"`
+	// Settings are File > Settings, the theme and the sheet direction; the first tab holds them (settings.go).
+	Settings *Settings `json:"settings,omitempty"`
+	// Funcs are the named functions; the first tab holds them for every tab (namedfuncs.go).
+	Funcs []NamedFunc `json:"funcs,omitempty"`
 
 	// feeds are the answers to what IMPORT and AI formulas asked for; the first tab holds them for every tab (feeds.go).
 	feeds *Feeds
@@ -332,6 +346,18 @@ type Op struct {
 	PrintSetup *PrintSetup `json:"ps,omitempty"`
 	// Note is the text of a note edit, for the cell named by ID; empty lifts the note.
 	Note string `json:"note,omitempty"`
+	// Timeline is the timeline view a tview edit sets; absent, the edit removes the one named by ID.
+	Timeline *Timeline `json:"tview,omitempty"`
+	// Notify is the rule a notify edit sets; absent, the edit removes the one named by ID.
+	Notify *NotifyRule `json:"notify,omitempty"`
+	// Slicer is the slicer a slicer edit sets; absent, the edit removes the one named by ID.
+	Slicer *Slicer `json:"slicer,omitempty"`
+	// Func is the named function a func edit sets; absent, the edit removes the one named by ID.
+	Func *NamedFunc `json:"func,omitempty"`
+	// Settings is what a settings edit sets; absent, the edit returns every setting to its default.
+	Settings *Settings `json:"settings,omitempty"`
+	// Dir is the direction a dir edit sets for the tab: rtl, or empty for left to right.
+	Dir string `json:"dir,omitempty"`
 	// Color is the tab color a tabcolor edit sets, #rrggbb, or empty to clear it.
 	Color string `json:"color,omitempty"`
 }
@@ -426,6 +452,10 @@ func (g *Grid) Apply(op Op) error {
 		return nil
 	case "noop":
 		return nil
+	case "settings":
+		return g.setSettings(op)
+	case "func":
+		return g.setFunc(op)
 	case "name":
 		return g.setNamed(op)
 	case "tabcolor":
@@ -636,6 +666,12 @@ func (g *Grid) applyIn(op Op) error {
 		}
 		g.Fr, g.Fc = op.Rows, op.Cols
 		return nil
+	case "dir":
+		if op.Dir != "" && op.Dir != "rtl" {
+			return ErrBad
+		}
+		g.Dir = op.Dir
+		return nil
 	case "merge":
 		return g.mergeBlock(op)
 	case "sort":
@@ -662,6 +698,12 @@ func (g *Grid) applyIn(op Op) error {
 		return g.setTable(op)
 	case "note":
 		return g.setNote(op)
+	case "slicer":
+		return g.setSlicer(op)
+	case "notify":
+		return g.setNotify(op)
+	case "tview":
+		return g.setTimeline(op)
 	case "set":
 		for _, s := range op.Cells {
 			r, c, ok := ParseAddr(s.C)
@@ -688,6 +730,9 @@ func (g *Grid) applyIn(op Op) error {
 					}
 					if f.Rot < -90 || f.Rot > 90 {
 						return ErrBad // a text angle is from 90 degrees down to 90 up
+					}
+					if f.Dir != "" && f.Dir != "rtl" && f.Dir != "ltr" {
+						return ErrBad
 					}
 					if (f.Hr != "" && !safeLink(f.Hr)) || (f.Chip != "" && f.Chip != "person" && f.Chip != "date" && f.Chip != "file") {
 						return ErrBad
@@ -843,6 +888,9 @@ func (g *Grid) structure(op Op) error {
 	g.moveProt(row, op)
 	g.moveTables(row, op)
 	g.moveNotes(row, op)
+	g.moveSlicers(row, op)
+	g.moveNotify(row, op)
+	g.moveTimelines(row, op)
 	return nil
 }
 
@@ -1077,6 +1125,52 @@ func TransformOp(a, b Op) Op {
 					return Op{T: "noop"}
 				}
 				a.Table = &nt
+			}
+		case "tview":
+			if a.Timeline != nil {
+				nt, ok := shiftTimeline(*a.Timeline, b.Axis == "r", b.T == "del", b.At, b.N)
+				if !ok {
+					return Op{T: "noop"}
+				}
+				a.Timeline = &nt
+			}
+		case "notify":
+			if a.Notify != nil {
+				nr := *a.Notify
+				if nr.Range = shiftRanges(nr.Range, b.Axis == "r", b.T == "del", b.At, b.N); nr.Range == "" {
+					return Op{T: "noop"}
+				}
+				if nr.ToRange != "" {
+					nr.ToRange = shiftRanges(nr.ToRange, b.Axis == "r", b.T == "del", b.At, b.N)
+				}
+				var cs []NotifyCond
+				for _, c := range nr.Conds {
+					if c.Range = shiftRanges(c.Range, b.Axis == "r", b.T == "del", b.At, b.N); c.Range != "" {
+						cs = append(cs, c)
+					}
+				}
+				nr.Conds = cs
+				a.Notify = &nr
+			}
+		case "slicer":
+			if a.Slicer != nil {
+				ns := *a.Slicer
+				if ns.Range = shiftRanges(ns.Range, b.Axis == "r", b.T == "del", b.At, b.N); ns.Range == "" {
+					return Op{T: "noop"}
+				}
+				if b.Axis == "c" {
+					col, ok := ShiftCell(Addr(0, ns.Crit.Col), false, b.T == "del", b.At, b.N)
+					if !ok {
+						return Op{T: "noop"}
+					}
+					_, ns.Crit.Col, _ = ParseAddr(col)
+					if ns.Def != nil {
+						d := *ns.Def
+						d.Col = ns.Crit.Col
+						ns.Def = &d
+					}
+				}
+				a.Slicer = &ns
 			}
 		case "pivot":
 			if a.Pivot != nil {
