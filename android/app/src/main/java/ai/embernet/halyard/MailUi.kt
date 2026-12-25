@@ -187,7 +187,7 @@ fun MessageCard(m: Model, msg: Msg, expanded: Boolean) {
                 else Text(msg.text.lineSequence().firstOrNull { it.isNotBlank() } ?: "", maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall)
             }
             Text(whenText(msg.date), style = MaterialTheme.typography.labelSmall)
-            m.threads.firstOrNull { it.id == msg.threadId }?.let { th -> ThreadMenu(m, th, msgMenu, msg) { msgMenu = false } }
+            (m.openThread?.takeIf { it.id == msg.threadId } ?: m.threads.firstOrNull { it.id == msg.threadId })?.let { th -> ThreadMenu(m, th, msgMenu, msg) { msgMenu = false } }
         }
         if (open) {
             if (msg.html.isNotBlank()) HtmlBody(m, msg) else SelectionContainer2 { Text(msg.text, Modifier.padding(12.dp)) }
