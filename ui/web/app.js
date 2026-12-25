@@ -685,6 +685,7 @@ function settingsDialog() {
     '<h3>Appearance</h3><div class="grid2" style="grid-template-columns:1fr 1fr"><div><label class="l">Theme</label><select id="theme"><option value="auto">Match system</option><option value="light">Light</option><option value="dark">Dark</option></select></div><div><label class="l">Density</label><select id="density"><option value="comfortable">Comfortable</option><option value="compact">Compact</option></select></div></div>' +
     '<h3>Behavior</h3><div class="row2"><div><label class="l">Undo send delay</label><select id="undo"><option value="0">Off</option><option>5</option><option>10</option><option>20</option><option>30</option></select></div>' +
     '<label><input type="checkbox" id="imgs" style="width:auto"> Always load remote images (they can tell the sender you read the message)</label><label><input type="checkbox" id="notif" style="width:auto"> Desktop notifications for new mail</label></div>' +
+    '<h3>Default app</h3><div class="row2"><label><input type="checkbox" id="defapp" style="width:auto"> Make Halyard the default app for documents, spreadsheets, presentations and PDFs</label><div class="pill" id="defstat" hidden></div><div><button class="btn" id="defnow" hidden>Make Halyard the default now</button></div></div>' +
     '<details id="signinapps"><summary><b>Advanced: sign-in apps</b></summary><div class="row2"><div class="pill">Only for an organization that gave you its own Google or Microsoft app. Leave empty to use the one built into this copy of the app.</div>' +
     '<label class="l">Google client ID</label><input id="sg_id" autocomplete="off"><label class="l">Google client secret</label><input id="sg_sec" type="password" autocomplete="off" placeholder="' + ((s.signInApps || {}).google && s.signInApps.google.hasSecret ? 'saved, leave empty to keep it' : '') + '">' +
     '<label class="l">Microsoft application (client) ID</label><input id="sm_id" autocomplete="off"><label class="l">Microsoft directory (tenant)</label><input id="sm_ten" placeholder="common"></div></details>' +
@@ -699,6 +700,15 @@ function settingsDialog() {
     b.innerHTML = '<div>Endpoint <span class="kbd">' + esc(m.url) + '</span></div><textarea rows="7" readonly style="width:100%;font-family:var(--font-mono);font-size:12px;margin-top:6px">' + esc(cfg) + '</textarea><button class="btn" id="copycfg" style="margin-top:6px">Copy client config</button>';
     $('#copycfg', el).onclick = () => { navigator.clipboard.writeText(cfg).then(() => toast('Copied')); };
   }).catch(() => { const b = $('#mcpbox', el); if (b) b.textContent = 'Not available here.'; });
+  $('#defapp', el).checked = s.defaultApp !== 'false';
+  defaultAppState().then(st => {
+    if (!st || !st.supported) return;
+    const b = $('#defnow', el), p = $('#defstat', el); if (!b || !p) return;
+    p.hidden = false; b.hidden = false;
+    p.textContent = t(st.default >= st.total ? 'Halyard is the default for these files.' : 'Halyard is not the default for every one of these files yet.');
+    if (st.mode === 'settings') p.textContent += ' ' + t('Windows asks you to confirm each file type on its Default apps page.');
+    b.onclick = () => makeDefaultApp().then(r => { if (r) $('#defstat', el).textContent = t(r.default >= r.total ? 'Halyard is the default for these files.' : 'Halyard is not the default for every one of these files yet.') + (r.mode === 'settings' ? ' ' + t('Windows asks you to confirm each file type on its Default apps page.') : ''); });
+  });
   $('#theme', el).value = s.theme; $('#density', el).value = s.density; $('#undo', el).value = s.undoSeconds; $('#imgs', el).checked = s.loadImages === 'true'; $('#notif', el).checked = s.notifications === 'true';
   const sia = d.signInApps || {};
   $('#sg_id', el).value = (sia.google || {}).clientId || ''; $('#sm_id', el).value = (sia.microsoft || {}).clientId || ''; $('#sm_ten', el).value = (sia.microsoft || {}).tenant || '';
@@ -709,10 +719,30 @@ function settingsDialog() {
     for (const a of d.accounts) await api('accounts/update', { id: a.id, name: $('[data-name="' + a.id + '"]', el).value, signature: $('[data-sig="' + a.id + '"]', el).value });
     const apps = { oauth_google_client_id: $('#sg_id', el).value.trim(), oauth_microsoft_client_id: $('#sm_id', el).value.trim(), oauth_microsoft_tenant: $('#sm_ten', el).value.trim() };
     if ($('#sg_sec', el).value) apps.oauth_google_client_secret = $('#sg_sec', el).value;
-    await api('settings', { ...apps, theme: $('#theme', el).value, density: $('#density', el).value, undoSeconds: $('#undo', el).value, loadImages: String($('#imgs', el).checked), notifications: String($('#notif', el).checked) });
+    await api('settings', { ...apps, theme: $('#theme', el).value, density: $('#density', el).value, undoSeconds: $('#undo', el).value, loadImages: String($('#imgs', el).checked), notifications: String($('#notif', el).checked), defaultApp: String($('#defapp', el).checked) });
     if ($('#notif', el).checked && window.Notification && Notification.permission === 'default') Notification.requestPermission();
     await refreshState(); el.remove(); render(); toast('Saved');
   };
+}
+
+// ---------- default app for office files and PDFs ----------
+// Linux sets the person's own defaults when they say yes. Windows 10 and 11 never let a program take a default, so Windows opens Halyard's page
+// in Settings > Default apps and the person confirms there. Nothing here runs until the person clicks.
+const defaultAppState = () => api('defaultapp').catch(() => null);
+async function makeDefaultApp() {
+  try { const r = await api('defaultapp', {}); if (r.mode === 'settings') toast(t('Windows asks you to confirm each file type on its Default apps page.')); else toast(t(r.default >= r.total ? 'Halyard is the default for these files.' : 'Halyard is not the default for every one of these files yet.')); return r; }
+  catch (e) { toast(e.message, { err: true }); return null; }
+}
+// Asked once, after the first account is in: the box on Settings is on, and this question is how the person confirms it.
+async function offerDefaultApp() {
+  const s = S.data.settings;
+  if (s.defaultApp === 'false' || s.defaultAppAsked === 'true' || !S.data.accounts.length) return;
+  const st = await defaultAppState();
+  if (!st || !st.supported || st.default >= st.total) return;
+  await api('settings', { defaultAppAsked: 'true' }).catch(() => {});
+  dialog('<h2>Make Halyard the default app for documents, spreadsheets, presentations and PDFs</h2><div class="btns"><button class="btn" data-close>Not now</button><button class="btn primary" id="defyes">Make Halyard the default now</button></div>', el => {
+    $('#defyes', el).onclick = async () => { el.remove(); await makeDefaultApp(); };
+  });
 }
 
 // ---------- composer ----------
@@ -965,5 +995,6 @@ document.addEventListener('keydown', onKey);
     window.__native = true;
     window.runtime.EventsOn('mailto', url => { const u = new URL(url); openComposer({ mode: 'new', to: [{ email: decodeURIComponent(u.pathname) }], subject: u.searchParams.get('subject') || '', html: esc(u.searchParams.get('body') || '') }); });
     window.runtime.EventsEmit('ready');
+    offerDefaultApp();
   }
 })();

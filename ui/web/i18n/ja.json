@@ -571,5 +571,12 @@
 "{n} unread messages": "未読メッセージ {n} 件",
 "{n} waiting to send": "{n}件が送信待ち",
 "{x} account": "{x} アカウント",
-"Join the meeting": "会議に参加"
+"Join the meeting": "会議に参加",
+"Default app": "既定のアプリ",
+"Make Halyard the default app for documents, spreadsheets, presentations and PDFs": "Halyard を文書、スプレッドシート、プレゼンテーション、PDF の既定のアプリにする",
+"Make Halyard the default now": "今すぐ Halyard を既定のアプリにする",
+"Halyard is the default for these files.": "Halyard はこれらのファイルの既定のアプリです。",
+"Halyard is not the default for every one of these files yet.": "Halyard はまだこれらのファイルすべての既定のアプリではありません。",
+"Windows asks you to confirm each file type on its Default apps page.": "Windows の「既定のアプリ」ページで、ファイルの種類ごとに確認します。",
+"Not now": "今はしない"
 }

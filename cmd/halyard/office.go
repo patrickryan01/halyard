@@ -147,7 +147,7 @@ func fileArgs(args []string) []string {
 			continue
 		}
 		if st, err := os.Stat(a); err == nil && !st.IsDir() {
-			if k := office.KindOf(office.Ext(a)); k != "" && office.Ext(a) != "pdf" {
+			if k := office.KindOf(office.Ext(a)); k != "" {
 				abs, _ := filepath.Abs(a)
 				out = append(out, abs)
 			}

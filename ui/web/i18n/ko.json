@@ -571,5 +571,12 @@
 "{n} unread messages": "읽지 않은 메시지 {n}개",
 "{n} waiting to send": "{n}개 전송 대기 중",
 "{x} account": "{x} 계정",
-"Join the meeting": "회의 참가"
+"Join the meeting": "회의 참가",
+"Default app": "기본 앱",
+"Make Halyard the default app for documents, spreadsheets, presentations and PDFs": "Halyard를 문서, 스프레드시트, 프레젠테이션, PDF의 기본 앱으로 설정",
+"Make Halyard the default now": "지금 Halyard를 기본 앱으로 설정",
+"Halyard is the default for these files.": "Halyard가 이 파일들의 기본 앱입니다.",
+"Halyard is not the default for every one of these files yet.": "Halyard가 아직 이 파일 모두의 기본 앱은 아닙니다.",
+"Windows asks you to confirm each file type on its Default apps page.": "Windows는 기본 앱 페이지에서 각 파일 형식을 확인하도록 요청합니다.",
+"Not now": "나중에"
 }

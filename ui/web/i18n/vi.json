@@ -571,5 +571,12 @@
 "{n} unread messages": "{n} thư chưa đọc",
 "{n} waiting to send": "{n} đang chờ gửi",
 "{x} account": "Tài khoản {x}",
-"Join the meeting": "Tham gia cuộc họp"
+"Join the meeting": "Tham gia cuộc họp",
+"Default app": "Ứng dụng mặc định",
+"Make Halyard the default app for documents, spreadsheets, presentations and PDFs": "Đặt Halyard làm ứng dụng mặc định cho tài liệu, bảng tính, bản trình bày và PDF",
+"Make Halyard the default now": "Đặt Halyard làm ứng dụng mặc định ngay",
+"Halyard is the default for these files.": "Halyard là ứng dụng mặc định cho các tệp này.",
+"Halyard is not the default for every one of these files yet.": "Halyard chưa là ứng dụng mặc định cho tất cả các tệp này.",
+"Windows asks you to confirm each file type on its Default apps page.": "Windows yêu cầu bạn xác nhận từng loại tệp trên trang Ứng dụng mặc định.",
+"Not now": "Để sau"
 }

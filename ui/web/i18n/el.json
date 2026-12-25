@@ -571,5 +571,12 @@
 "{n} unread messages": "{n} μη αναγνωσμένα μηνύματα",
 "{n} waiting to send": "{n} περιμένουν αποστολή",
 "{x} account": "Λογαριασμός {x}",
-"Join the meeting": "Συμμετοχή στη σύσκεψη"
+"Join the meeting": "Συμμετοχή στη σύσκεψη",
+"Default app": "Προεπιλεγμένη εφαρμογή",
+"Make Halyard the default app for documents, spreadsheets, presentations and PDFs": "Ορίστε το Halyard ως προεπιλεγμένη εφαρμογή για έγγραφα, υπολογιστικά φύλλα, παρουσιάσεις και PDF",
+"Make Halyard the default now": "Ορισμός του Halyard ως προεπιλογής τώρα",
+"Halyard is the default for these files.": "Το Halyard είναι η προεπιλεγμένη εφαρμογή για αυτά τα αρχεία.",
+"Halyard is not the default for every one of these files yet.": "Το Halyard δεν είναι ακόμη η προεπιλεγμένη εφαρμογή για όλα αυτά τα αρχεία.",
+"Windows asks you to confirm each file type on its Default apps page.": "Τα Windows σάς ζητούν να επιβεβαιώσετε κάθε τύπο αρχείου στη σελίδα Προεπιλεγμένες εφαρμογές.",
+"Not now": "Όχι τώρα"
 }

@@ -571,5 +571,12 @@
 "{n} unread messages": "{n} messaggi da leggere",
 "{n} waiting to send": "{n} in attesa di invio",
 "{x} account": "Account {x}",
-"Join the meeting": "Partecipa alla riunione"
+"Join the meeting": "Partecipa alla riunione",
+"Default app": "App predefinita",
+"Make Halyard the default app for documents, spreadsheets, presentations and PDFs": "Imposta Halyard come app predefinita per documenti, fogli di calcolo, presentazioni e PDF",
+"Make Halyard the default now": "Imposta Halyard come app predefinita ora",
+"Halyard is the default for these files.": "Halyard è l'app predefinita per questi file.",
+"Halyard is not the default for every one of these files yet.": "Halyard non è ancora l'app predefinita per tutti questi file.",
+"Windows asks you to confirm each file type on its Default apps page.": "Windows chiede di confermare ogni tipo di file nella pagina App predefinite.",
+"Not now": "Non ora"
 }

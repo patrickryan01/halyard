@@ -571,5 +571,12 @@
 "{n} unread messages": "{n} непрочетени съобщения",
 "{n} waiting to send": "{n} чакат за изпращане",
 "{x} account": "Профил {x}",
-"Join the meeting": "Присъединяване към срещата"
+"Join the meeting": "Присъединяване към срещата",
+"Default app": "Приложение по подразбиране",
+"Make Halyard the default app for documents, spreadsheets, presentations and PDFs": "Направете Halyard приложение по подразбиране за документи, електронни таблици, презентации и PDF",
+"Make Halyard the default now": "Направи Halyard приложение по подразбиране сега",
+"Halyard is the default for these files.": "Halyard е приложението по подразбиране за тези файлове.",
+"Halyard is not the default for every one of these files yet.": "Halyard още не е приложение по подразбиране за всички тези файлове.",
+"Windows asks you to confirm each file type on its Default apps page.": "Windows ви моли да потвърдите всеки тип файл на страницата Приложения по подразбиране.",
+"Not now": "Не сега"
 }

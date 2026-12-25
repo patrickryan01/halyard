@@ -571,5 +571,12 @@
 "{n} unread messages": "{n} 封未读邮件",
 "{n} waiting to send": "{n} 项等待发送",
 "{x} account": "{x} 账户",
-"Join the meeting": "加入会议"
+"Join the meeting": "加入会议",
+"Default app": "默认应用",
+"Make Halyard the default app for documents, spreadsheets, presentations and PDFs": "将 Halyard 设为文档、电子表格、演示文稿和 PDF 的默认应用",
+"Make Halyard the default now": "立即将 Halyard 设为默认应用",
+"Halyard is the default for these files.": "Halyard 是这些文件的默认应用。",
+"Halyard is not the default for every one of these files yet.": "Halyard 还不是所有这些文件的默认应用。",
+"Windows asks you to confirm each file type on its Default apps page.": "Windows 会在“默认应用”页面请你确认每种文件类型。",
+"Not now": "暂不"
 }

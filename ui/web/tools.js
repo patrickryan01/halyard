@@ -85,6 +85,16 @@ H.tools.add({
   },
 });
 
+// a PDF handed to the program (double click, "open with", the command line) opens in the PDF tool
+if (window.runtime && window.runtime.EventsOn) window.runtime.EventsOn('openpdf', async f => {
+  if (!f || !f.id) return;
+  try {
+    const r = await fetch('/api/office/localpdf?id=' + encodeURIComponent(f.id), { headers: TOKEN ? { 'X-Token': TOKEN } : {} });
+    if (!r.ok) throw new Error('could not read the PDF');
+    H.tools.show('pdf'); await H.tools.openPdfFile(new File([await r.blob()], f.name || 'file.pdf', { type: 'application/pdf' }));
+  } catch (e) { toast(e.message, { err: true }); }
+});
+
 cmd('tool-pdf-open', 'Open a PDF', 'Ctrl+O', () => { H.tools.show('pdf'); if (H.tools.openPdfDialog) H.tools.openPdfDialog(); });
 
 // A PDF opened from Hearth Files gets a Save to Hearth button that puts the edited file back on the same file in Hearth.
