@@ -14,7 +14,24 @@ async function mountPdf(host, src) {
     theme: { preference: (document.documentElement.dataset.theme === 'dark') ? 'dark' : 'light' },
   });
   addTypedSignature(host, viewer);
+  pinchZoom(host);
   return viewer;
+}
+
+// Safari reports a trackpad pinch as gesture events and sends no wheel events, so the viewer's own Ctrl+wheel zoom never hears it. Each step of the pinch
+// goes to the viewer as the Ctrl+wheel event a Chrome pinch would send, so the PDF zooms in place and the window around it stays where it is.
+function pinchZoom(host) {
+  let last = 1;
+  const opts = { passive: false, capture: true };
+  host.addEventListener('gesturestart', e => { e.preventDefault(); last = 1; }, opts);
+  host.addEventListener('gesturechange', e => {
+    e.preventDefault();
+    const r = e.scale / last; last = e.scale;
+    if (!isFinite(r) || r <= 0 || r === 1) return;
+    const t = (e.composedPath && e.composedPath()[0]) || host;
+    t.dispatchEvent(new WheelEvent('wheel', { bubbles: true, cancelable: true, composed: true, ctrlKey: true, clientX: e.clientX, clientY: e.clientY, deltaY: -Math.log(r) * 100, deltaMode: 0 }));
+  }, opts);
+  host.addEventListener('gestureend', e => e.preventDefault(), opts);
 }
 
 // A typed signature: the person types a name, picks a hand, and it becomes a signature they can place like a drawn one.
