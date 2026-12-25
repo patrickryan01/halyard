@@ -138,10 +138,14 @@ func (d *Doc) renderSheet(body, format string) ([]byte, error) {
 	if err != nil {
 		return nil, errors.New("this sheet could not be read")
 	}
-	if sheets.UsesFeeds(g) {
+	res := localResolver
+	if d.svc != nil {
+		res = d.svc.resolverFor(d, g)
+	}
+	if sheets.UsesFeeds(g) || len(res.Customs) > 0 {
 		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 		defer cancel()
-		sheets.ResolveFeeds(ctx, g, localResolver)
+		sheets.ResolveFeeds(ctx, g, res)
 	}
 	switch format {
 	case "xlsx":
@@ -253,23 +257,36 @@ func (s *Server) sheetImports(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		Reqs []sheets.Request `json:"reqs"`
 	}
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 256<<10)).Decode(&in); err != nil || len(in.Reqs) == 0 || len(in.Reqs) > 12 {
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 256<<10)).Decode(&in); err != nil || len(in.Reqs) == 0 || len(in.Reqs) > 40 {
 		writeJSON(w, 400, map[string]string{"error": "malformed request"})
 		return
 	}
+	d := s.pathDoc(w, r)
+	res := localResolver
+	if d.svc != nil {
+		res = &sheets.Resolver{}
+		*res = *localResolver
+		res.Custom = func(ctx context.Context, name string, args []string) ([][]any, error) {
+			return d.svc.runCustom(ctx, d, name, args)
+		}
+	}
 	out := make([]sheets.Answer, len(in.Reqs))
 	done := make(chan int, len(in.Reqs))
+	slots := make(chan struct{}, 6) // a script runtime each: a burst of custom functions is worked through, not all at once
 	for i, q := range in.Reqs {
-		if !feedFns[q.Fn] || len(q.Args) == 0 || len(q.Args) > 4 {
+		custom := strings.HasPrefix(q.Fn, sheets.CustomPrefix) && len(q.Fn) > len(sheets.CustomPrefix)
+		if !custom && (!feedFns[q.Fn] || len(q.Args) == 0 || len(q.Args) > 4) || custom && len(q.Args) > 20 {
 			out[i] = sheets.Answer{Key: q.Key, Err: sheets.ErrValue}
 			done <- i
 			continue
 		}
 		q.Key = sheets.FeedKey(q.Fn, q.Args)
 		go func(i int, q sheets.Request) {
+			slots <- struct{}{}
+			defer func() { <-slots }()
 			ctx, cancel := context.WithTimeout(r.Context(), 25*time.Second)
 			defer cancel()
-			out[i] = localResolver.Answer(ctx, q)
+			out[i] = res.Answer(ctx, q)
 			done <- i
 		}(i, q)
 	}

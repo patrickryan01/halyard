@@ -202,7 +202,7 @@
   // has loaded, or where it cannot (an old browser), the engine below answers. The Go side keeps one sheet open: it is
   // sent whole once, then only the cells an edit changed (found by comparing the new grid with the one it last saw; a
   // grid is replaced by an edit and never changed), and the page asks it for the cells it is drawing, one at a time.
-  var engine = { ready: false, loading: false, waiting: [], base: "", root: null, shape: "", spills: 0, feeds: {} };
+  var engine = { ready: false, loading: false, waiting: [], base: "", root: null, shape: "", spills: 0, feeds: {}, customs: [] };
   try { var me = document.currentScript; if (me && me.src) { engine.base = me.src.slice(0, me.src.lastIndexOf("/") + 1); } } catch (_) { /* a page with no current script keeps the fallback */ }
   function loadEngine(cb) {
     if (engine.ready) { if (cb) { cb(); } return; }
@@ -233,6 +233,7 @@
     // the rules ride with the shape: conditional formatting and validation read cells, so the engine needs them
     function ruled(x) { return { id: x.id, name: x.name, rows: x.rows, cols: x.cols, cond: x.cond, valid: x.valid, pivots: x.pivots, slicers: x.slicers }; }
     var top = ruled(root); delete top.id; top.names = root.names; top.funcs = root.funcs; top.settings = root.settings;
+    if (engine.customs.length) { top.customs = engine.customs; } // the functions the sheet's script defines: the engine asks the server for their answers
     top.tabs = t.slice(1).map(ruled);
     return JSON.stringify(top);
   }
@@ -278,6 +279,14 @@
     engine.manual = !!on;
     if (!on) { engine.frozen = false; return; }
     if (!engine.frozen && engine.ready) { if (sync(root)) { engine.frozen = true; } }
+  }
+  // setCustoms names the functions the sheet's script defines; the engine then treats a call to one as a request for the server's answer. It reports whether the list changed.
+  function setCustoms(names) {
+    var list = (names || []).map(function (n) { return String(n).toUpperCase(); }).sort(), same = list.join(",") === engine.customs.join(",");
+    if (same) { return false; }
+    engine.customs = list; engine.root = null; // the shape carries the list, so the next sync opens the sheet again
+    Object.keys(engine.feeds).forEach(function (k) { if (k.indexOf("CUSTOM:") === 0) { delete engine.feeds[k]; } });
+    return true;
   }
   function calcNow() { engine.frozen = false; engine.root = null; engine.thaw = true; }
   // wanted is what the formulas of root asked for from outside the sheet (IMPORT and AI), not yet answered; feed hands answers back
@@ -631,7 +640,7 @@
       dec = t.charAt(t.length - 3); th = t.charAt(1);
       return (marksCache[locale] = [dec, th]);
     }
-    if (["de", "es", "it", "pt", "nl", "tr", "pl", "ru", "sv", "fr", "da", "nb", "fi", "cs", "sk", "hu", "id"].indexOf(base) >= 0) { dec = ","; th = "."; if (locale === "es-MX" || locale === "es-419") { dec = "."; th = ","; } else if (["fr-FR", "fr-CA", "sv-SE", "ru-RU", "pl-PL", "fi-FI", "cs-CZ", "sk-SK", "nb-NO"].indexOf(locale) >= 0) { th = "\u202f"; } }
+    if (["de", "es", "it", "pt", "nl", "tr", "pl", "ru", "sv", "fr", "da", "nb", "fi", "cs", "sk", "hu", "id", "et", "sl", "uk"].indexOf(base) >= 0) { dec = ","; th = "."; if (locale === "es-MX" || locale === "es-419") { dec = "."; th = ","; } else if (["fr-FR", "fr-CA", "sv-SE", "ru-RU", "pl-PL", "fi-FI", "cs-CZ", "sk-SK", "nb-NO", "et-EE", "uk-UA"].indexOf(locale) >= 0) { th = "\u202f"; } }
     return [dec, th];
   }
   function localize(t) {
@@ -1160,7 +1169,7 @@
     setList(root, "names", out);
   }
   // ---- named functions (internal/sheets/namedfuncs.go) and settings (settings.go) ----
-  var LOCALES = ["en-US", "en-GB", "en-CA", "en-AU", "de-DE", "fr-FR", "fr-CA", "es-ES", "es-MX", "es-419", "it-IT", "pt-BR", "pt-PT", "nl-NL", "sv-SE", "da-DK", "nb-NO", "fi-FI", "cs-CZ", "sk-SK", "hu-HU", "pl-PL", "ru-RU", "tr-TR", "id-ID", "ja-JP", "zh-CN", "ko-KR", "he-IL", "ar-SA"];
+  var LOCALES = ["en-US", "en-GB", "en-CA", "en-AU", "de-DE", "fr-FR", "fr-CA", "es-ES", "es-MX", "es-419", "it-IT", "pt-BR", "pt-PT", "nl-NL", "sv-SE", "da-DK", "nb-NO", "fi-FI", "cs-CZ", "sk-SK", "hu-HU", "pl-PL", "ru-RU", "tr-TR", "id-ID", "ja-JP", "zh-CN", "ko-KR", "he-IL", "ar-SA", "et-EE", "ms-MY", "sl-SI", "uk-UA"];
   function validSettings(s) {
     if (s.locale && LOCALES.indexOf(s.locale) < 0) { return false; }
     if (s.calc && s.calc !== "auto" && s.calc !== "manual") { return false; }
@@ -1815,7 +1824,7 @@
 
   window.HearthSheets = {
     colName: colName, colIndex: colIndex, parseAddr: parseAddr, addr: addr,
-    Eval: Eval, loadEngine: loadEngine, wanted: wanted, feed: feed, fromTyped: fromTyped, text: text, display: display, formatted: formatted, drawnOf: drawnOf, rangesOf: rangesOf, ruleAt: ruleAt, shiftFormula: shiftFormula, fillSeries: fillSeries, smartFill: smartFill,
+    Eval: Eval, loadEngine: loadEngine, setCustoms: setCustoms, wanted: wanted, feed: feed, fromTyped: fromTyped, text: text, display: display, formatted: formatted, drawnOf: drawnOf, rangesOf: rangesOf, ruleAt: ruleAt, shiftFormula: shiftFormula, fillSeries: fillSeries, smartFill: smartFill,
     rewriteRefs: rewriteRefs, hiddenAxis: hiddenAxis, validName: validName, setManual: setManual, dateSerial: dateSerial, slicerHidden: slicerHidden, slicerBlock: slicerBlock, filterHiddenOf: filterHidden, setLocale: setLocale, formulaLocal: formulaLocal, typedNumber: typedNumber, calcNow: calcNow, filterHidden: filterHidden, tabOf: tabOf, allTabs: allTabs, tabName: tabName, parse: parse, apply: apply, transform: transform, isStructure: isStructure, trimText: trimText, SEPS: SEPS, detectSeparator: detectSeparator, splitText: splitText, uniqueRows: uniqueRows, emptyGrid: emptyGrid,
     MAX_ROWS: MAX_ROWS, MAX_COLS: MAX_COLS
   };

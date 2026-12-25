@@ -5,12 +5,19 @@ set -euo pipefail
 H=${1:?path to a Hearth checkout}; D=$(cd "$(dirname "$0")/.." && pwd)/internal/office; S=$H/internal/web/static
 [ -z "$(git -C "$H" status --porcelain internal/web/static ui/src/styles internal/docexport)" ] || { echo "Hearth checkout has local changes in the vendored paths" >&2; exit 1; }
 mkdir -p "$D/static"
-for f in ui.js editor.js live.js collab.js chrome.js richdoc.js math.js hearth.css favicon.svg favicon.ico inputtools.js sheets.js sheetsui.js deck.js slidesui.js spell.js \
+for f in ui.js editor.js live.js collab.js chrome.js richdoc.js math.js hearth.css favicon.svg favicon.ico inputtools.js sheets.js sheetsui.js deck.js slidesui.js spell.js scripting.js \
   editor-licenses.txt richdoc-licenses.txt math-licenses.txt spell-licenses.txt emoji-licenses.txt; do [ -e "$S/$f" ] && cp "$S/$f" "$D/static/$f"; done
 rm -rf "$D/static/katex" "$D/static/spell" "$D/static/fonts"; cp -r "$S/katex" "$S/spell" "$S/fonts" "$D/static/"
 C=$H/ui/src/styles
 T=$C/tokens.css; [ -e "$T" ] || T=$H/ui/src/vendor/ember-ui/tokens.css # Hearth moved its tokens into the shared ui library in 2.56.57
 cat "$T" "$C/app.css" "$C/house.css" "$C/system.css" "$C/finish.css" "$C/fill.css" $( [ -e "$C/editors.css" ] && echo "$C/editors.css" ) "$C/controls.css" > "$D/static/shell.css"
+
+# A file on this computer has no Hearth records, so the editor's permission lists and its reference leave them out. The lines are matched whole, and the run stops if Hearth
+# has changed them, so a new Hearth cannot slip a records permission into Halyard.
+J="$D/static/scripting.js"
+grep -q '^  var SCOPE_ORDER = \["doc.read", "doc.write", "records.read", "records.write", "fetch", "ui"\];$' "$J" || { echo "scripting.js: the scope list changed in Hearth, read it before vendoring" >&2; exit 1; }
+grep -q '^    \["Hearth", "Hearth.tasks.list' "$J" || { echo "scripting.js: the reference row for Hearth records moved, read it before vendoring" >&2; exit 1; }
+sed -i 's#^  var SCOPE_ORDER = .*#  var SCOPE_ORDER = ["doc.read", "doc.write", "fetch", "ui"];#; /^    \["Hearth", "Hearth.tasks.list/d' "$J"
 
 mkdir -p "$D/docexport"; for f in "$H"/internal/docexport/*.go; do case $f in *_test.go) ;; *) cp "$f" "$D/docexport/";; esac; done
 printf 'Hearth %s (%s)\nrefresh with tools/vendor-office.sh\n' "$(git -C "$H" rev-parse HEAD)" "$(git -C "$H" log -1 --format=%cs)" > "$D/static/VENDOR.txt"
@@ -25,6 +32,11 @@ for p in sheets slides; do
   [ -d "$H/internal/$p/testdata" ] && cp -r "$H/internal/$p/testdata" "$D/$p/"
   sed -i "s#github.com/Embernet-ai/hearth/internal/#$M/#g" "$D"/$p/*.go
 done
+# The script runtime (QuickJS on wazero) is Hearth's package, the parts with no database in them: the sandbox, its limits, the scopes and the Utilities calls. The
+# document side (the host over the open file, the sidecar store, the pages' routes) is Halyard's own, in internal/office/scripts*.go.
+mkdir -p "$D/scripting"
+for f in runtime.go runtime_test.go prelude.js prelude_doc.js scopes.go util.go; do cp "$H/internal/scripting/$f" "$D/scripting/$f"; done
+sed -i "s#github.com/Embernet-ai/hearth/internal/#$M/#g" "$D"/scripting/*.go
 # the shared test vectors the two packages' tests read (the page's own rebase code is tested against the same files)
 mkdir -p "$D/collab/testdata"; cp "$H"/internal/collab/testdata/sheet-vectors.json "$H"/internal/collab/testdata/deck-vectors.json "$D/collab/testdata/"
 # the formula engine for the page, built from the copy above, with the Go toolchain's own wasm_exec.js (they must match)
