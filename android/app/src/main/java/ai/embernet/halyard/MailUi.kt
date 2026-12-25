@@ -97,6 +97,7 @@ fun MailScreen(m: Model, wide: Boolean) {
 @Composable
 fun ThreadList(m: Model, onMenu: () -> Unit) {
     var q by remember { mutableStateOf(m.query) }
+    var menuFor by remember { mutableStateOf("") }
     Scaffold(
         topBar = {
             Column {
@@ -122,7 +123,7 @@ fun ThreadList(m: Model, onMenu: () -> Unit) {
                 val sel = m.openThread?.id == th.id
                 Row(
                     Modifier.fillMaxWidth().background(if (sel) MaterialTheme.colorScheme.primaryContainer else Color.Transparent)
-                        .combinedClickable(onClick = { m.open(th) }, onLongClick = { m.act(if (th.unread > 0) "read" else "unread", listOf(th.id)) })
+                        .combinedClickable(onClick = { m.open(th) }, onLongClick = { menuFor = th.id })
                         .padding(horizontal = 16.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.Top,
                 ) {
@@ -139,6 +140,7 @@ fun ThreadList(m: Model, onMenu: () -> Unit) {
                     }
                     if (th.attach) Icon(Icons.Filled.AttachFile, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     if (th.starred) Icon(Icons.Filled.Star, null, Modifier.size(18.dp), tint = Color(0xFFF5B301))
+                    ThreadMenu(m, th, menuFor == th.id) { menuFor = "" }
                 }
                 HorizontalDivider(color = MaterialTheme.colorScheme.outline)
             }
@@ -171,18 +173,21 @@ fun ThreadView(m: Model, showBack: Boolean) {
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun MessageCard(m: Model, msg: Msg, expanded: Boolean) {
     var open by remember(msg.id) { mutableStateOf(expanded) }
     val ctx = LocalContext.current
     Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp).background(MaterialTheme.colorScheme.surface, MaterialTheme.shapes.medium)) {
-        Row(Modifier.fillMaxWidth().clickable { open = !open }.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+        var msgMenu by remember { mutableStateOf(false) }
+        Row(Modifier.fillMaxWidth().combinedClickable(onClick = { open = !open }, onLongClick = { msgMenu = true }).padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(msg.fromName.ifEmpty { msg.fromEmail }, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 if (open) Text(t("To") + ": " + msg.to.joinToString(", "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
                 else Text(msg.text.lineSequence().firstOrNull { it.isNotBlank() } ?: "", maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall)
             }
             Text(whenText(msg.date), style = MaterialTheme.typography.labelSmall)
+            m.threads.firstOrNull { it.id == msg.threadId }?.let { th -> ThreadMenu(m, th, msgMenu, msg) { msgMenu = false } }
         }
         if (open) {
             if (msg.html.isNotBlank()) HtmlBody(m, msg) else SelectionContainer2 { Text(msg.text, Modifier.padding(12.dp)) }
@@ -299,6 +304,30 @@ fun ComposeScreen(m: Model, d: Draft) {
             }
             // the body takes all the height left above the keyboard and the bar, so no empty screen sits under it
             OutlinedTextField(body, { body = it }, Modifier.fillMaxWidth().weight(1f).padding(bottom = 12.dp))
+        }
+    }
+}
+
+/** The long-press menu, the same list the web Halyard offers: reply, reply all, forward, move, label, read or unread, star, archive, delete. [only] is the one message a press on a message card names; a press on a row names the newest message. */
+@Composable
+fun ThreadMenu(m: Model, th: Thr, show: Boolean, only: Msg? = null, onClose: () -> Unit) {
+    var pick by remember(show) { mutableStateOf("") }
+    val mine = m.folders.filter { it.accountId == th.accountId }
+    val targets = if (pick == "label") mine else mine.filter { !it.isLabel }
+    DropdownMenu(show, { onClose() }) {
+        if (pick.isEmpty()) {
+            DropdownMenuItem({ Text(t("Reply")) }, { onClose(); m.withNewest(th, only) { m.replyTo(it, false) } })
+            DropdownMenuItem({ Text(t("Reply all")) }, { onClose(); m.withNewest(th, only) { m.replyTo(it, true) } })
+            DropdownMenuItem({ Text(t("Forward")) }, { onClose(); m.withNewest(th, only) { m.forward(it) } })
+            DropdownMenuItem({ Text(t("Move to a folder")) }, { pick = "move" })
+            DropdownMenuItem({ Text(t("Add a label or copy to a folder")) }, { pick = "label" })
+            DropdownMenuItem({ Text(if (th.unread > 0) t("Mark as read") else t("Mark as unread")) }, { onClose(); m.act(if (th.unread > 0) "read" else "unread", listOf(th.id)) })
+            DropdownMenuItem({ Text(if (th.starred) t("Star") else t("Star")) }, { onClose(); m.act(if (th.starred) "unstar" else "star", listOf(th.id), quiet = true) })
+            DropdownMenuItem({ Text(t("Archive")) }, { onClose(); m.act("archive", listOf(th.id)) })
+            DropdownMenuItem({ Text(t("Delete")) }, { onClose(); m.act("trash", listOf(th.id)) })
+        } else {
+            DropdownMenuItem({ Text(t("Back")) }, { pick = "" })
+            targets.forEach { f -> DropdownMenuItem({ Text(f.name) }, { val k = pick; onClose(); m.act(k, listOf(th.id), folder = f.id) }) }
         }
     }
 }

@@ -192,6 +192,15 @@ class Model : ViewModel() {
         }
     }
 
+    /** Runs [then] on the newest message of [th], or on [only] when one message was named; reads the thread when it is not open. */
+    fun withNewest(th: Thr, only: Msg?, then: (Msg) -> Unit) {
+        if (only != null) { then(only); return }
+        messages.lastOrNull { it.threadId == th.id }?.let { then(it); return }
+        viewModelScope.launch {
+            try { Api.getArr("/api/thread", "id" to th.id).objects().map(::parseMsg).lastOrNull()?.let(then) } catch (e: Exception) { say(e.message ?: "error") }
+        }
+    }
+
     fun compose(d: Draft = Draft()) {
         if (d.accountId.isEmpty()) d.accountId = accountFilter.ifEmpty { accounts.firstOrNull()?.id ?: "" }
         draft = d
