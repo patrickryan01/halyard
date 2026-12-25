@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"strings"
@@ -103,6 +104,9 @@ func (s *Server) editorDoor() (*hearthproxy.Door, error) {
 }
 
 var editorPaths = map[string]string{"doc": "/write/", "sheet": "/sheets/", "deck": "/slides/"}
+
+// historyPath is a file's version history page in Hearth, drawn in the window through the same door the editors use.
+const historyPath = "/documents/%s/history"
 
 func (s *Server) hearthRoutes(h func(string, func(http.ResponseWriter, *http.Request))) {
 	// The address that draws one Hearth Documents, Sheets or Slides file as an editor on its own, for the tool's tab.
@@ -400,6 +404,67 @@ func (s *Server) hearthRoutes(h func(string, func(http.ResponseWriter, *http.Req
 			return nil, err
 		}
 		return nil, c.Rename(ctx, in.ID, in.Title)
+	}))
+	// The right-click menu of a file in Files: what this person may do with it, and the people and folders its panels offer.
+	h("GET /api/hearth/menu", view(s, func(ctx context.Context, q func(string) string) (any, error) {
+		c, err := s.hearth()
+		if err != nil {
+			return nil, err
+		}
+		return c.Menu(ctx, q("id"))
+	}))
+	h("POST /api/hearth/share", call(s, func(ctx context.Context, in struct {
+		ID     string `json:"id"`
+		Person string `json:"person"`
+		Level  string `json:"level"`
+		Until  string `json:"until"`
+	}) (any, error) {
+		c, err := s.hearth()
+		if err != nil {
+			return nil, err
+		}
+		return nil, c.Share(ctx, in.ID, in.Person, in.Level, in.Until)
+	}))
+	h("POST /api/hearth/unshare", call(s, func(ctx context.Context, in struct {
+		ID     string `json:"id"`
+		Person string `json:"person"`
+	}) (any, error) {
+		c, err := s.hearth()
+		if err != nil {
+			return nil, err
+		}
+		return nil, c.Unshare(ctx, in.ID, in.Person)
+	}))
+	// A Documents, Sheets or Slides file as a PDF, made by Hearth, to open in the PDF tool.
+	h("GET /api/hearth/pdf", func(w http.ResponseWriter, r *http.Request) {
+		c, err := s.hearth()
+		if err != nil {
+			fail(w, 400, err)
+			return
+		}
+		q := r.URL.Query()
+		b, err := c.ExportPDF(r.Context(), q.Get("kind"), q.Get("id"))
+		if err != nil {
+			fail(w, 502, err)
+			return
+		}
+		name := q.Get("name")
+		if name == "" {
+			name = "file.pdf"
+		}
+		file(w, name, "application/pdf", b)
+	})
+	// A file's version history page, as an address for the window to draw.
+	h("GET /api/hearth/history", view(s, func(ctx context.Context, q func(string) string) (any, error) {
+		id := q("id")
+		if id == "" || strings.ContainsAny(id, "/?#") {
+			return nil, errors.New("that is not a Hearth file")
+		}
+		d, err := s.editorDoor()
+		if err != nil {
+			return nil, err
+		}
+		return map[string]string{"url": d.URL(fmt.Sprintf(historyPath, id))}, nil
 	}))
 	h("POST /api/hearth/archive", call(s, func(ctx context.Context, in idIn) (any, error) {
 		c, err := s.hearth()

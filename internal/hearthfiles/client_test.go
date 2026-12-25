@@ -149,3 +149,59 @@ func TestDiscardEmptyAsksHearthAndToleratesAnOldOne(t *testing.T) {
 		t.Fatalf("an older Hearth: %v %v", ok, err)
 	}
 }
+
+// The Files right-click menu: what Hearth says a person may do, sharing and unsharing, and a PDF drawn by Hearth.
+func TestFileMenuShareAndPDF(t *testing.T) {
+	var gotPath, gotBody, gotAuth string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gotPath, gotAuth = r.Method+" "+r.URL.Path, r.Header.Get("Authorization")
+		b := new(bytes.Buffer)
+		_, _ = b.ReadFrom(r.Body)
+		gotBody = b.String()
+		switch r.URL.Path {
+		case "/files/menu/d1":
+			_, _ = w.Write([]byte(`{"id":"d1","title":"Quote","kind":"doc","rename":true,"move":false,"share":true,"guests":null,"people":[{"id":"p1","name":"Ana"}]}`))
+		case "/files/menu/d1/share", "/files/menu/d1/unshare":
+			_, _ = w.Write([]byte(`{}`))
+		case "/documents/d1/export/pdf":
+			_, _ = w.Write([]byte("%PDF-1.7\nbody"))
+		case "/sheets/s1/export/pdf":
+			w.Header().Set("Content-Type", "text/html")
+			_, _ = w.Write([]byte("<html>editor</html>"))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+	c, err := New(srv.URL, "tok")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	m, err := c.Menu(ctx, "d1")
+	if err != nil || !m.Rename || m.Move || !m.Share || len(m.People) != 1 || m.Guests == nil || m.Spaces == nil {
+		t.Fatalf("menu = %+v %v", m, err)
+	}
+	if gotAuth != "Bearer tok" {
+		t.Fatalf("the menu was asked for without the token: %q", gotAuth)
+	}
+	if err := c.Share(ctx, "d1", "p1", "edit", "2027-01-31"); err != nil || gotPath != "POST /files/menu/d1/share" || gotBody != `{"expires":"2027-01-31","level":"edit","person":"p1"}` {
+		t.Fatalf("share = %v %q %q", err, gotPath, gotBody)
+	}
+	if err := c.Unshare(ctx, "d1", "p1"); err != nil || gotPath != "POST /files/menu/d1/unshare" {
+		t.Fatalf("unshare = %v %q", err, gotPath)
+	}
+	if b, err := c.ExportPDF(ctx, "doc", "d1"); err != nil || !bytes.HasPrefix(b, []byte("%PDF-")) {
+		t.Fatalf("pdf = %q %v", b, err)
+	}
+	// Hearth answered with its editor page instead of a PDF: the person is told what to do, not handed a broken file.
+	if _, err := c.ExportPDF(ctx, "sheet", "s1"); err != ErrNoPDF {
+		t.Fatalf("a page was taken for a PDF: %v", err)
+	}
+	if _, err := c.ExportPDF(ctx, "note", "x"); err != ErrNoPDF {
+		t.Fatalf("an unknown kind was exported: %v", err)
+	}
+	if _, err := c.Menu(ctx, "missing"); err != ErrNotFound {
+		t.Fatalf("a missing file's menu = %v", err)
+	}
+}
