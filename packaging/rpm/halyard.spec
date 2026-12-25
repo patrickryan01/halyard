@@ -1,7 +1,8 @@
 # Halyard for EmberRTOS Desktop (openSUSE Tumbleweed). Source0 is written by packaging/make-source.sh.
 %global debug_package %{nil}
 Name:           halyard
-Version:        %{?hver}%{!?hver:1.0.10}
+%{!?hver:%{error:define hver, the release version}}
+Version:        %{hver}
 Release:        0
 Summary:        Modular mail client for Google, Microsoft 365 and self-hosted mail
 License:        SUSE-NonFree
