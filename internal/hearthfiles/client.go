@@ -345,3 +345,96 @@ func (c *Client) DiscardEmpty(ctx context.Context, id string) (bool, error) {
 	}
 	return out.Discarded, err
 }
+
+// Menu is what the right-click menu of one file may offer this person, and what its panels list: who may rename, move and share it, the
+// people and folders to pick from, and who it is shared with now. Hearth decides every flag; each action is checked again when it is taken.
+type Menu struct {
+	ID      string       `json:"id"`
+	Title   string       `json:"title"`
+	Kind    string       `json:"kind"`
+	PDF     string       `json:"pdf"`
+	Rename  bool         `json:"rename"`
+	Move    bool         `json:"move"`
+	Share   bool         `json:"share"`
+	Space   string       `json:"space"`
+	Guests  []MenuGuest  `json:"guests"`
+	People  []MenuPerson `json:"people"`
+	Spaces  []MenuPerson `json:"spaces"`
+	History string       `json:"history"`
+}
+
+// MenuPerson is a person or a folder in a menu list.
+type MenuPerson struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+}
+
+// MenuGuest is somebody a file is shared with.
+type MenuGuest struct {
+	ID      string `json:"id"`
+	Name    string `json:"name"`
+	Level   string `json:"level"`
+	Expires string `json:"expires,omitempty"`
+}
+
+// Menu asks Hearth what this person may do with one file.
+func (c *Client) Menu(ctx context.Context, id string) (Menu, error) {
+	var m Menu
+	err := c.getJSON(ctx, "/files/menu/"+url.PathEscape(id), &m)
+	if m.Guests == nil {
+		m.Guests = []MenuGuest{}
+	}
+	if m.People == nil {
+		m.People = []MenuPerson{}
+	}
+	if m.Spaces == nil {
+		m.Spaces = []MenuPerson{}
+	}
+	return m, err
+}
+
+// Share lets a person open the file as a viewer, a commenter or an editor ("view", "comment", "edit"), until the day given (YYYY-MM-DD) or with no end.
+func (c *Client) Share(ctx context.Context, id, person, level, until string) error {
+	return c.sendJSON(ctx, "POST", "/files/menu/"+url.PathEscape(id)+"/share", map[string]string{"person": person, "level": level, "expires": until}, nil)
+}
+
+// Unshare takes a person off the file's guests.
+func (c *Client) Unshare(ctx context.Context, id, person string) error {
+	return c.sendJSON(ctx, "POST", "/files/menu/"+url.PathEscape(id)+"/unshare", map[string]string{"person": person}, nil)
+}
+
+// ErrNoPDF is a file Hearth cannot draw as a PDF from here.
+var ErrNoPDF = errors.New("Hearth cannot make a PDF of this one from here. Open it and use File, Download as PDF")
+
+// ExportPDF is a Documents, Sheets or Slides file drawn as a PDF by Hearth. A PDF file is its own bytes.
+func (c *Client) ExportPDF(ctx context.Context, kind, id string) ([]byte, error) {
+	var path string
+	switch kind {
+	case "doc":
+		path = "/documents/" + url.PathEscape(id) + "/export/pdf"
+	case "sheet":
+		path = "/sheets/" + url.PathEscape(id) + "/export/pdf"
+	case "deck":
+		path = "/slides/" + url.PathEscape(id) + "/export/pdf"
+	case "pdf":
+		return c.Download(ctx, id)
+	default:
+		return nil, ErrNoPDF
+	}
+	res, err := c.do(ctx, "GET", path, "", nil)
+	if err != nil {
+		return nil, err
+	}
+	if res.StatusCode != http.StatusOK {
+		return nil, fail(res)
+	}
+	defer res.Body.Close()
+	b, err := io.ReadAll(io.LimitReader(res.Body, 256<<20))
+	if err != nil {
+		return nil, err
+	}
+	if !bytes.HasPrefix(b, []byte("%PDF-")) {
+		return nil, ErrNoPDF
+	}
+	return b, nil
+}

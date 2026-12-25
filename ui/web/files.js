@@ -93,6 +93,159 @@ H.tools.add({
       const el = dialog('<h2>' + esc(title) + '</h2><select id="fsel" style="width:100%">' + opts + '</select><div class="btns"><button class="btn" data-close>Cancel</button><button class="btn primary" id="fok">Move</button></div>');
       $('#fok', el).onclick = async () => { const v = $('#fsel', el).value; el.remove(); await done(v); };
     }
+
+    // The right-click menu of a file (a long press on a touch screen): open, rename, move, share, version history, open as PDF. Hearth says what
+    // this person may do with the file and checks every action again; what it refuses is shown as it said it.
+    let menuEl = null, menuId = '', pressT = null, pressAt = null, held = false, lastDown = 0, openedAt = 0;
+    const closeMenu = () => { if (menuEl) { menuEl.remove(); menuEl = null; } menuId = ''; document.removeEventListener('keydown', menuKey, true); };
+    function menuKey(e) {
+      if (!menuEl) return;
+      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeMenu(); return; }
+      const items = Array.from(menuEl.querySelectorAll('[role=menuitem]:not([disabled])'));
+      if (!items.length || (e.key !== 'ArrowDown' && e.key !== 'ArrowUp')) return;
+      e.preventDefault();
+      const at = items.indexOf(document.activeElement);
+      items[(at + (e.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length].focus();
+    }
+    function placeMenu(x, y) {
+      if (window.innerWidth <= 800) { menuEl.classList.add('sheet'); menuEl.style.cssText = ''; return; }
+      menuEl.classList.remove('sheet');
+      const w = menuEl.offsetWidth, h = menuEl.offsetHeight;
+      menuEl.style.left = Math.max(8, Math.min(x, window.innerWidth - w - 8)) + 'px';
+      menuEl.style.top = Math.max(8, Math.min(y, window.innerHeight - h - 8)) + 'px';
+    }
+    function menuItems(list) { return list.map(i => (i.sep ? '<hr>' : '') + '<button type="button" role="menuitem" class="ctxi" data-act="' + i.id + '"' + (i.off ? ' disabled' : '') + '><span>' + esc(t(i.label)) + (i.hint ? '<small>' + esc(t(i.hint)) + '</small>' : '') + '</span>' + (i.more ? '<b aria-hidden="true">\u203a</b>' : '') + '</button>').join(''); }
+    async function openMenu(x, y, row) {
+      closeMenu();
+      const f = files.find(r => r.id === row.id && !!r.attached === row.att);
+      if (!f) return;
+      menuId = f.id;
+      menuEl = document.createElement('div'); menuEl.className = 'ctxm'; menuEl.setAttribute('role', 'menu'); menuEl.setAttribute('aria-label', t('File'));
+      // The click that ends a long press lands where the finger is, which by then is on the menu. It belongs to the press that opened the menu.
+      openedAt = Date.now();
+      menuEl.addEventListener('click', e => { if (e.detail > 0 && lastDown < openedAt) { e.stopPropagation(); e.preventDefault(); } }, true);
+      document.body.appendChild(menuEl);
+      document.addEventListener('keydown', menuKey, true);
+      if (f.attached) {
+        const openable = ['doc', 'sheet', 'deck'].includes(f.parentKind);
+        menuEl.innerHTML = '<p class="ctxt" data-no-i18n>' + esc(f.title) + '</p>' + menuItems([{ id: 'dl', label: 'Open' }].concat(openable ? [{ id: 'parent', label: 'Open what it is attached to' }] : []));
+        placeMenu(x, y);
+        menuEl.onclick = e => {
+          const b = e.target.closest('[data-act]'); if (!b) return;
+          closeMenu();
+          const a = $('tr[data-att="' + CSS.escape(f.id) + '"] a.att', root);
+          if (b.dataset.act === 'dl' && a) a.click();
+          else if (b.dataset.act === 'parent') H.tools.openEditor({ id: f.doc, kind: f.parentKind });
+        };
+        return;
+      }
+      const base = [{ id: 'open', label: 'Open' }, { id: 'rename', label: 'Rename', more: true, sep: true, off: true }, { id: 'move', label: 'Move to a folder', more: true, off: true }, { id: 'share', label: 'Share', more: true, off: true }, { id: 'history', label: 'Version history', sep: true, off: true }, { id: 'pdf', label: f.kind === 'pdf' ? 'Open in the PDF viewer' : 'Open as PDF', off: true }];
+      menuEl.innerHTML = '<p class="ctxt" data-no-i18n>' + esc(f.title) + '</p>' + menuItems(base);
+      placeMenu(x, y);
+      const first = menuEl.querySelector('[data-act=open]'); if (first) first.focus();
+      let m;
+      try { m = await api('hearth/menu?id=' + encodeURIComponent(f.id)); }
+      catch (e) { if (menuId === f.id) { closeMenu(); toast(e.message, { err: true }); } return; }
+      if (!menuEl || menuId !== f.id) return;
+      const live = [{ id: 'open', label: 'Open' }, { id: 'rename', label: 'Rename', more: true, sep: true, off: !m.rename }, { id: 'move', label: 'Move to a folder', more: true, off: !m.move }, { id: 'share', label: 'Share', more: true, off: !m.share, hint: m.share ? '' : 'Only its owner, a folder manager or an admin' }, { id: 'history', label: 'Version history', sep: true }]
+        .concat(m.pdf ? [{ id: 'pdf', label: f.kind === 'pdf' ? 'Open in the PDF viewer' : 'Open as PDF' }] : []);
+      const title = menuEl.querySelector('.ctxt').outerHTML;
+      menuEl.innerHTML = title + menuItems(live);
+      placeMenu(x, y);
+      menuEl.onclick = e => { const b = e.target.closest('[data-act]'); if (b && !b.disabled) menuAct(b.dataset.act, f, m, x, y); };
+    }
+    function panel(title, html) {
+      const t0 = menuEl.querySelector('.ctxt').outerHTML;
+      menuEl.innerHTML = t0 + '<button type="button" role="menuitem" class="ctxi back" data-act="back"><b aria-hidden="true">\u2039</b><span>' + esc(t(title)) + '</span></button><div class="ctxp">' + html + '</div>';
+    }
+    async function menuAct(act, f, m, x, y) {
+      if (act === 'back') { menuEl.onclick = null; const keep = { x, y }; const again = menuId; closeMenu(); return openMenu(keep.x, keep.y, { id: again, att: false }); }
+      if (act === 'open') { closeMenu(); return openFile(f); }
+      if (act === 'pdf') {
+        closeMenu();
+        try {
+          if (f.kind === 'pdf') return openFile(f);
+          const r = await fetch('/api/hearth/pdf?kind=' + encodeURIComponent(f.kind) + '&id=' + encodeURIComponent(f.id) + '&name=' + encodeURIComponent(f.title || 'file'), { headers: TOKEN ? { 'X-Token': TOKEN } : {} });
+          if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'could not make the PDF');
+          const file = new File([await r.blob()], (f.title || 'file') + '.pdf', { type: 'application/pdf' });
+          // Not tied to the file in Hearth: saving this PDF files a new one and never writes over the Document, Sheet or Slides it came from.
+          H.tools.show('pdf'); await H.tools.openPdfFile(file, { title: f.title });
+        } catch (e) { toast(e.message, { err: true }); }
+        return;
+      }
+      if (act === 'history') {
+        closeMenu();
+        try {
+          const u = (await api('hearth/history?id=' + encodeURIComponent(f.id))).url;
+          const el = dialog('<h2 data-no-i18n>' + esc(f.title) + '</h2><iframe class="histframe" title="' + esc(t('Version history')) + '" src="' + esc(u) + '" style="width:min(880px,86vw);height:68vh;border:1px solid var(--line);border-radius:8px"></iframe><div class="btns"><button class="btn" data-close>' + esc(t('Close')) + '</button></div>');
+          el.querySelector('.dialog').style.maxWidth = '92vw';
+        } catch (e) { toast(e.message, { err: true }); }
+        return;
+      }
+      if (act === 'rename') {
+        panel('Rename', '<input class="ctxin" aria-label="' + esc(t('New name')) + '" data-no-i18n maxlength="300"><button type="button" class="btn primary" data-do="rename">' + esc(t('Rename')) + '</button>');
+        const inp = menuEl.querySelector('.ctxin'); inp.value = f.title; inp.focus(); inp.select();
+        const go = async () => {
+          const v = inp.value.trim(); if (!v) return;
+          try { await api('hearth/rename', { id: f.id, title: v }); f.title = v; closeMenu(); drawList(); toast(t('Renamed'), {}); }
+          catch (e) { toast(e.message, { err: true }); }
+        };
+        menuEl.onclick = e => { if (e.target.closest('[data-act=back]')) menuAct('back', f, m, x, y); else if (e.target.closest('[data-do]')) go(); };
+        inp.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); go(); } };
+        return;
+      }
+      if (act === 'move') {
+        const rows = m.spaces.map(sp => '<button type="button" role="menuitem" class="ctxi" data-space-to="' + esc(sp.id) + '" data-no-i18n><b class="ck">' + (m.space === sp.id ? '\u2713' : '') + '</b><span>' + esc(sp.name) + '</span></button>').join('');
+        panel('Move to a folder', rows + '<button type="button" role="menuitem" class="ctxi" data-space-to=""><b class="ck">' + (m.space === '' ? '\u2713' : '') + '</b><span>' + esc(t('No folder')) + '</span></button>');
+        menuEl.onclick = async e => {
+          if (e.target.closest('[data-act=back]')) return menuAct('back', f, m, x, y);
+          const b = e.target.closest('[data-space-to]'); if (!b) return;
+          try { await api('hearth/move', { id: f.id, space: b.dataset.spaceTo }); closeMenu(); toast(t('Moved'), {}); await loadFiles(); }
+          catch (er) { toast(er.message, { err: true }); }
+        };
+        return;
+      }
+      if (act === 'share') {
+        const LV = { view: 'Viewer (read only)', comment: 'Commenter', edit: 'Editor' };
+        const draw = () => {
+          const who = m.guests.length ? '<p class="hint">' + esc(t('Shared with')) + '</p>' + m.guests.map(g => '<div class="ctxg"><span data-no-i18n>' + esc(g.name) + ' <small>' + esc(t(LV[g.level] || g.level)) + (g.expires ? ' ' + esc(g.expires) : '') + '</small></span><button type="button" class="ctxx" data-un="' + esc(g.id) + '" aria-label="' + esc(t('Stop sharing with {x}', { x: g.name })) + '">\u00d7</button></div>').join('') : '<p class="hint">' + esc(t('Only the people who work on it can open it.')) + '</p>';
+          panel('Share', who + '<select class="ctxsel" aria-label="' + esc(t('Person')) + '" data-no-i18n><option value="">' + esc(t('Add someone')) + '\u2026</option>' + m.people.map(p => '<option value="' + esc(p.id) + '">' + esc(p.name) + '</option>').join('') + '</select>' +
+            '<select class="ctxlv" aria-label="' + esc(t('As')) + '">' + Object.keys(LV).map(k => '<option value="' + k + '">' + esc(t(LV[k])) + '</option>').join('') + '</select>' +
+            '<label class="hint">' + esc(t('Until (optional)')) + '<input type="date" class="ctxuntil" aria-label="' + esc(t('Last day')) + '"></label><button type="button" class="btn primary" data-do="share">' + esc(t('Share')) + '</button>');
+        };
+        draw();
+        menuEl.onclick = async e => {
+          if (e.target.closest('[data-act=back]')) return menuAct('back', f, m, x, y);
+          const un = e.target.closest('[data-un]');
+          try {
+            if (un) { await api('hearth/unshare', { id: f.id, person: un.dataset.un }); m.guests = m.guests.filter(g => g.id !== un.dataset.un); draw(); return; }
+            if (e.target.closest('[data-do]')) {
+              const person = menuEl.querySelector('.ctxsel').value; if (!person) return;
+              const level = menuEl.querySelector('.ctxlv').value, until = menuEl.querySelector('.ctxuntil').value;
+              await api('hearth/share', { id: f.id, person, level, until });
+              m.guests = m.guests.filter(g => g.id !== person).concat([{ id: person, name: (m.people.find(p => p.id === person) || {}).name || '', level, expires: until }]);
+              draw(); toast(t('Shared'), {});
+            }
+          } catch (er) { toast(er.message, { err: true }); }
+        };
+      }
+    }
+    const rowOf = el => { const tr = el.closest && el.closest('tr[data-id], tr[data-att]'); return tr ? { id: tr.dataset.id || tr.dataset.att, att: !tr.dataset.id } : null; };
+    root.addEventListener('contextmenu', e => {
+      const r = rowOf(e.target); if (!r || e.shiftKey || (e.target.closest && e.target.closest('input, select, textarea'))) return;
+      e.preventDefault(); held = false; openMenu(e.clientX, e.clientY, r);
+    });
+    root.addEventListener('pointerdown', e => {
+      if (e.pointerType === 'mouse') return;
+      const r = rowOf(e.target); if (!r) return;
+      clearTimeout(pressT); pressAt = { x: e.clientX, y: e.clientY };
+      pressT = setTimeout(() => { held = true; openMenu(pressAt.x, pressAt.y, r); }, 480);
+    });
+    root.addEventListener('pointermove', e => { if (pressAt && Math.hypot(e.clientX - pressAt.x, e.clientY - pressAt.y) > 10) { clearTimeout(pressT); pressAt = null; } });
+    for (const ev of ['pointerup', 'pointercancel']) root.addEventListener(ev, () => { clearTimeout(pressT); pressAt = null; });
+    root.addEventListener('click', e => { if (held) { held = false; e.preventDefault(); e.stopPropagation(); } }, true);
+    document.addEventListener('pointerdown', e => { lastDown = Date.now(); if (menuEl && !menuEl.contains(e.target)) closeMenu(); }, true);
+    window.addEventListener('blur', closeMenu);
     root.addEventListener('click', async e => {
       const n = e.target.closest('[data-space]'); if (n) { cur = n.dataset.space; drawTree(); return loadFiles(); }
       const find = i => files.find(f => f.id === i);
