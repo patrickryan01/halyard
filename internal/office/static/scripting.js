@@ -14,12 +14,104 @@
     ["Sheets", "Sheets.active() is the open sheet. getSheets(), getSheetByName(n), getActiveSheet(), insertSheet(n), deleteSheet(s), getActiveRange()."],
     ["Sheet", "getName, setName, getRange(\"A1:B2\") or getRange(row, col, rows, cols), getDataRange, getLastRow, getLastColumn, appendRow(values), insertRowsBefore/After, deleteRows, insertColumnsBefore/After, deleteColumns, setFrozenRows, setFrozenColumns, clear."],
     ["Range", "getValues, getValue, getDisplayValues, getFormulas, setValues, setValue, setFormula, setFormulas, setNote, clear, clearContent, clearFormat, setBackground, setFontColor, setFontWeight, setFontStyle, setFontSize, setFontFamily, setNumberFormat, setHorizontalAlignment, setVerticalAlignment, setWrap, setLink, merge, breakApart, sort({column, ascending}), offset."],
-    ["Docs", "Docs.active(): getTitle, getText, append(text), replace(find, with, all)."],
+    ["Docs", "Docs.active() (also DocumentApp.getActiveDocument()) is the open document: getBody(), getText(), getSelection(), getCursor(), append(text), replace(find, with, all). The body has getParagraphs, getTables, getLists, appendParagraph(text), insertParagraph(index, text), appendListItem(text, numbered), appendTable(rows), appendHorizontalRule, replaceText(regex, text), findText(regex), clear. A paragraph has getText, setText, setHeading(DocumentApp.ParagraphHeading.HEADING1), editAsText(); text has setBold, setItalic, setUnderline, setStrikethrough and setLinkUrl, for the whole paragraph or (start, endInclusive, on). A table has getRow, getCell, appendTableRow(values), removeRow; a cell has getText and setText."],
     ["UI", "UI.alert(text), UI.toast(text), UI.dialog({title, fields, submit}), UI.html({title, html, sidebar}), UI.menu(name).item(label, fn).separator().add()."],
     ["Utilities", "formatDate, base64Encode, base64Decode, sha256, uuid, parseCsv, formatCsv, sleep."],
-    ["Fetch", "Fetch.get(url) returns {body, type} for a web address on a host you allowed in Script permissions."],
+    ["Fetch", "Fetch.get(url) and Fetch.post(url, body, {contentType, headers}) return {body, type} for a web address on a host you allowed in Script permissions. An object body is sent as JSON; Authorization and your own X- headers are allowed, Cookie is not. A run makes at most 100 web calls."],
     ["Others", "Session.user(), Storage.get/set/delete/keys, console.log, Logger.log."],
   ];
+
+
+  // ---- the code box: colors for what is being read, and suggestions as you type ----
+  // The server sends the catalogue of what a script can call (api.json: each object, its methods, what they return), so the suggestions are always the real API.
+  var hlEsc = { "&": "&amp;", "<": "&lt;", ">": "&gt;" };
+  function hlHTML(src, words) {
+    var out = "", i = 0, n = src.length, prev = "", m;
+    function span(c, s) { return '<span class="hs-' + c + '">' + s.replace(/[&<>]/g, function (x) { return hlEsc[x]; }) + "</span>"; }
+    function plain(s) { return s.replace(/[&<>]/g, function (x) { return hlEsc[x]; }); }
+    while (i < n) {
+      var c = src.charAt(i), rest = src.slice(i);
+      if (c === "/" && src.charAt(i + 1) === "/") { m = /^\/\/[^\n]*/.exec(rest); out += span("c", m[0]); i += m[0].length; continue; }
+      if (c === "/" && src.charAt(i + 1) === "*") { m = /^\/\*[\s\S]*?(\*\/|$)/.exec(rest); out += span(/^\/\*\*/.test(m[0]) ? "d" : "c", m[0]); i += m[0].length; continue; }
+      if (c === '"' || c === "'") { m = (c === '"' ? /^"(?:[^"\\\n]|\\.)*("|$)/ : /^'(?:[^'\\\n]|\\.)*('|$)/).exec(rest); out += span("s", m[0]); i += m[0].length; prev = "s"; continue; }
+      if (c === "`") { m = /^`(?:[^`\\]|\\[\s\S])*(`|$)/.exec(rest); out += span("s", m[0]); i += m[0].length; prev = "s"; continue; }
+      if (c === "/" && (prev === "" || /[(,=:[!&|?{};+\-*%<>~^]$/.test(prev)) && (m = /^\/(?:[^\/\\\n\[]|\\.|\[(?:[^\]\\\n]|\\.)*\])+\/[a-z]*/.exec(rest))) { out += span("r", m[0]); i += m[0].length; prev = "s"; continue; }
+      if (/[0-9]/.test(c) || (c === "." && /[0-9]/.test(src.charAt(i + 1)) && !/[\w)\]]$/.test(prev))) { m = /^(0[xX][0-9a-fA-F]+|\d[\d_]*\.?\d*(?:[eE][+-]?\d+)?|\.\d+)/.exec(rest); out += span("n", m[0]); i += m[0].length; prev = "n"; continue; }
+      if (/[A-Za-z_$]/.test(c)) {
+        m = /^[A-Za-z_$][\w$]*/.exec(rest); var w = m[0], cls = "";
+        if (words.kw[w]) { cls = "k"; } else if (words.api[w]) { cls = "a"; } else if (words.def[w] && /function\s*$/.test(src.slice(Math.max(0, i - 20), i))) { cls = "f"; }
+        out += cls ? span(cls, w) : plain(w); i += w.length; prev = w; continue;
+      }
+      out += plain(c); if (!/\s/.test(c)) { prev = c; } i++;
+    }
+    return out;
+  }
+  function hlWords(api, files) {
+    var kw = {}, ap = {}, def = {};
+    ((api && api.keywords) || []).forEach(function (k) { kw[k] = true; });
+    ((api && api.globals) || []).forEach(function (g) { ap[g.n] = true; });
+    ((api && api.builtins) || []).forEach(function (g) { ap[g] = true; });
+    var re = /^\s*(?:async\s+)?function\s+([A-Za-z_$][\w$]*)/gm, mm;
+    (files || []).forEach(function (f) { re.lastIndex = 0; while ((mm = re.exec(f.code))) { def[mm[1]] = true; } });
+    return { kw: kw, api: ap, def: def };
+  }
+
+  // What the cursor is after: the type of the thing before the last dot, so the list shows the methods that thing really has.
+  function typeOfChain(expr, api, files, depth) {
+    expr = expr.trim();
+    if (!api || depth > 4) { return ""; }
+    var types = api.types, cur = "", rest = expr, m = /^([A-Za-z_$][\w$]*)/.exec(rest);
+    if (!m) { return ""; }
+    var name = m[1]; rest = rest.slice(name.length);
+    var g = (api.globals || []).filter(function (x) { return x.n === name; })[0];
+    if (g) { cur = g.type; }
+    else {
+      // a variable the code set from a chain: var sheet = Sheets.active().getActiveSheet();
+      var src = (files || []).map(function (f) { return f.code; }).join("\n"), re = new RegExp("(?:var|let|const)\\s+" + name.replace(/\$/g, "\\$") + "\\s*=\\s*([^;\\n]+)"), vm = re.exec(src);
+      if (!vm) { return ""; }
+      cur = typeOfChain(vm[1], api, files, (depth || 0) + 1);
+    }
+    while (cur && rest) {
+      rest = rest.replace(/^\s+/, "");
+      var pm = /^\.\s*([A-Za-z_$][\w$]*)/.exec(rest); if (!pm) { break; }
+      rest = rest.slice(pm[0].length);
+      var depthN = 0, j = 0;
+      if (rest.charAt(0) === "(") { for (j = 0; j < rest.length; j++) { if (rest.charAt(j) === "(") { depthN++; } else if (rest.charAt(j) === ")") { depthN--; if (depthN === 0) { j++; break; } } } if (depthN !== 0) { return ""; } rest = rest.slice(j); }
+      var mem = ((types[cur] || []).filter(function (x) { return x.n === pm[1]; })[0]);
+      if (!mem || !mem.ret) { return ""; }
+      cur = mem.ret.replace(/\[\]$/, "");
+      while (/^\s*\[[^\]]*\]/.test(rest)) { rest = rest.replace(/^\s*\[[^\]]*\]/, ""); }
+    }
+    return rest.trim() ? "" : cur;
+  }
+
+  // suggest(textBeforeCursor) -> {from: how many characters the typed word is, items: [{n, sig, doc, kind}]}
+  function suggest(before, api, files, force) {
+    if (!api) { return null; }
+    var m = /([A-Za-z_$][\w$]*)?$/.exec(before), word = m ? m[1] || "" : "", head = before.slice(0, before.length - word.length);
+    var items = [], seen = {};
+    function add(n, sig, doc, kind) { if (!seen[n] && n.toLowerCase().indexOf(word.toLowerCase()) === 0 && n !== word) { seen[n] = true; items.push({ n: n, sig: sig || n, doc: doc || "", kind: kind }); } }
+    if (/\.\s*$/.test(head)) {
+      var expr = head.replace(/\.\s*$/, ""), cm = /((?:[A-Za-z_$][\w$]*)(?:\s*\([^()]*\))?(?:\s*\[[^\]]*\])*(?:\s*\.\s*[A-Za-z_$][\w$]*(?:\s*\([^()]*\))?(?:\s*\[[^\]]*\])*)*)$/.exec(expr);
+      var ty = cm ? typeOfChain(cm[1], api, files, 0) : "";
+      if (ty && api.types[ty]) { api.types[ty].forEach(function (x) { add(x.n, x.sig, x.doc, "method"); }); }
+      else if (/^[A-Za-z_$]/.test(word) || force) {
+        // a type we cannot work out: offer every method a script has, so a typo is not a dead end
+        (api.union || ["Spreadsheet", "Sheet", "Range", "Menu"]).forEach(function (t) { (api.types[t] || []).forEach(function (x) { add(x.n, x.sig, x.doc, "method"); }); });
+      }
+    } else if (word || force) {
+      (api.globals || []).forEach(function (g) { add(g.n, g.n, g.doc, "api"); });
+      (api.builtins || []).forEach(function (b) { add(b, b, "", "api"); });
+      var fre = /^\s*(?:async\s+)?function\s+([A-Za-z_$][\w$]*)\s*\(([^)]*)\)/gm, mm;
+      (files || []).forEach(function (f) { fre.lastIndex = 0; while ((mm = fre.exec(f.code))) { add(mm[1], mm[1] + "(" + mm[2] + ")", "A function in this project.", "fn"); } });
+      (api.keywords || []).forEach(function (k) { add(k, k, "", "kw"); });
+      var wre = /[A-Za-z_$][\w$]{2,}/g, src = (files || []).map(function (f) { return f.code; }).join("\n"), wm, cnt = 0;
+      while ((wm = wre.exec(src)) && cnt < 400) { cnt++; add(wm[0], wm[0], "", "word"); }
+    }
+    if (!items.length) { return null; }
+    items.sort(function (a, b) { var o = { method: 0, fn: 1, api: 2, kw: 3, word: 4 }; return (o[a.kind] - o[b.kind]) || (a.n < b.n ? -1 : 1); });
+    return { from: word.length, items: items.slice(0, 12) };
+  }
 
   var kitCache = null;
   function overlay() { var o = el("div", "hs-overlay"); document.body.appendChild(o); return o; }
@@ -205,15 +297,56 @@
       bar.appendChild(el("span", "hs-grow"));
       bar.appendChild(fnSel); bar.appendChild(runB); if (canEdit) { bar.appendChild(saveB); }
       cp.appendChild(bar);
-      var wrap = el("div", "hs-code"), gutter = el("pre", "hs-gutter"), ta = document.createElement("textarea");
+      var wrap = el("div", "hs-code"), gutter = el("pre", "hs-gutter"), box = el("div", "hs-box"), hl = el("pre", "hs-hl"), ta = document.createElement("textarea"), pop = el("div", "hs-suggest");
       ta.className = "hs-ta"; ta.spellcheck = false; ta.setAttribute("aria-label", "Script code"); ta.setAttribute("autocapitalize", "off"); ta.readOnly = !canEdit; ta.value = files[0].code;
-      wrap.appendChild(gutter); wrap.appendChild(ta); cp.appendChild(wrap);
+      hl.setAttribute("aria-hidden", "true"); pop.hidden = true; pop.setAttribute("role", "listbox");
+      box.appendChild(hl); box.appendChild(ta); box.appendChild(pop); wrap.appendChild(gutter); wrap.appendChild(box); cp.appendChild(wrap);
+      var sug = null, sel = 0;
       var out = el("div", "hs-out-pane"); cp.appendChild(out); cp.appendChild(status);
       function say(t) { status.textContent = t; }
-      function gut() { var n = ta.value.split("\n").length, s = ""; for (var i = 1; i <= n; i++) { s += i + "\n"; } gutter.textContent = s; gutter.scrollTop = ta.scrollTop; }
-      ta.addEventListener("input", function () { files[cur].code = ta.value; dirty = true; gut(); fnList(); });
-      ta.addEventListener("scroll", function () { gutter.scrollTop = ta.scrollTop; });
+      function gut() {
+        var n = ta.value.split("\n").length, s = ""; for (var i = 1; i <= n; i++) { s += i + "\n"; } gutter.textContent = s; gutter.scrollTop = ta.scrollTop;
+        hl.innerHTML = hlHTML(ta.value, hlWords(state && state.api, files)) + "\n "; hl.scrollTop = ta.scrollTop; hl.scrollLeft = ta.scrollLeft;
+      }
+      // the suggestion list: under the word being typed, chosen with the arrow keys, taken with Tab or Enter, closed with Escape
+      var cw = 0;
+      function charW() { if (!cw) { var c = document.createElement("canvas").getContext("2d"); c.font = "12.5px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace"; cw = c.measureText("M").width || 7.5; } return cw; }
+      function closeSug() { sug = null; pop.hidden = true; pop.textContent = ""; }
+      function showSug(force) {
+        if (!canEdit || !state || !state.api) { return; }
+        var before = ta.value.slice(0, ta.selectionStart), r = suggest(before, state.api, files, force);
+        if (!r) { closeSug(); return; }
+        sug = r; sel = 0; paintSug();
+        var lines = before.split("\n"), col = lines[lines.length - 1].length - r.from;
+        pop.style.left = Math.max(0, 8 + col * charW() - ta.scrollLeft) + "px"; pop.style.top = (8 + lines.length * 18.75 - ta.scrollTop + 2) + "px"; pop.hidden = false;
+      }
+      function paintSug() {
+        pop.textContent = "";
+        sug.items.forEach(function (it, i) {
+          var row = el("div", "hs-sug" + (i === sel ? " on" : "")); row.setAttribute("role", "option");
+          row.appendChild(el("span", "hs-sug-n", it.sig)); if (it.doc) { row.appendChild(el("span", "hs-sug-d", it.doc)); }
+          row.addEventListener("mousedown", function (e) { e.preventDefault(); sel = i; takeSug(); });
+          pop.appendChild(row);
+        });
+      }
+      function takeSug() {
+        if (!sug) { return; }
+        var it = sug.items[sel], end = ta.selectionStart, start = end - sug.from, call = "";
+        // a method or function takes its bracket with it: both brackets when it takes nothing, the opening one when it takes something; none when one is already there
+        if ((it.kind === "method" || it.kind === "fn") && ta.value.charAt(end) !== "(") { call = /\(\s*\)\s*$/.test(it.sig) || !/\(/.test(it.sig) ? "()" : "("; }
+        ta.setRangeText(it.n + call, start, end, "end"); closeSug(); ta.dispatchEvent(new Event("input", { bubbles: false })); closeSug();
+      }
+      ta.addEventListener("input", function (e) { files[cur].code = ta.value; dirty = true; gut(); fnList(); var last = ta.value.charAt(ta.selectionStart - 1); if (/[\w$.]/.test(last)) { showSug(false); } else { closeSug(); } });
+      ta.addEventListener("blur", function () { setTimeout(closeSug, 120); });
+      ta.addEventListener("click", closeSug);
+      ta.addEventListener("scroll", function () { gutter.scrollTop = ta.scrollTop; hl.scrollTop = ta.scrollTop; hl.scrollLeft = ta.scrollLeft; if (sug) { closeSug(); } });
       ta.addEventListener("keydown", function (e) {
+        if (sug) {
+          if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); sel = (sel + (e.key === "ArrowDown" ? 1 : sug.items.length - 1)) % sug.items.length; paintSug(); return; }
+          if (e.key === "Enter" || e.key === "Tab") { e.preventDefault(); takeSug(); return; }
+          if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); closeSug(); return; }
+        }
+        if ((e.ctrlKey || e.metaKey) && e.key === " ") { e.preventDefault(); showSug(true); return; }
         if (e.key === "Tab" && !e.ctrlKey && !e.altKey) {
           e.preventDefault(); var s = ta.selectionStart; ta.setRangeText("  ", s, ta.selectionEnd, "end"); ta.dispatchEvent(new Event("input"));
         } else if ((e.ctrlKey || e.metaKey) && e.key === "s") { e.preventDefault(); save(); }
@@ -233,7 +366,7 @@
         if (!canEdit) { return Promise.resolve(false); }
         say("Saving...");
         return api("PUT", "/scripts/" + docId, { version: version, files: files }).then(function (r) {
-          if (r.status === 200) { version = r.json.version; state.version = version; state.files = files.map(function (f) { return { name: f.name, code: f.code }; }); state.functions = r.json.functions; functionsChanged(r.json.custom); dirty = false; say("Saved."); return true; }
+          if (r.status === 200) { version = r.json.version; state.version = version; state.files = files.map(function (f) { return { name: f.name, code: f.code }; }); state.functions = r.json.functions; functionsChanged(r.json.custom, r.json.customDocs); dirty = false; say("Saved."); return true; }
           say((r.json && r.json.error) || "Not saved."); return false;
         });
       }
@@ -275,13 +408,19 @@
       // triggers pane: simple ones are the reserved names, installable ones are set up here and run as you
       function drawerTrig() {
         var p = panes.trig; p.textContent = "";
-        p.appendChild(el("p", "small", "Name a function onOpen or onEdit and it runs when someone who can edit opens the file or changes a cell. Triggers below run the function you pick, as you, with the permissions you granted."));
-        api("GET", "/scripts/" + docId + "/triggers").then(function (r) {
+        p.appendChild(el("p", "small", "Name a function onOpen or onEdit and it runs when someone who can edit opens the file or changes a cell. Triggers below run the function you pick, as you, with the permissions you granted. A schedule can also run a function of an add-on you installed, in this file."));
+        Promise.all([api("GET", "/scripts/" + docId + "/triggers"), api("GET", "/addons")]).then(function (both) {
+          var r = both[0], kind = o.kind === "sheet" ? "sheet" : "document";
+          // the add-ons this person has installed that run in this kind of file, each with the functions it defines: a schedule can run one of them
+          var mine = ((both[1].json && both[1].json.addons) || []).filter(function (a) { return a.installed && !a.withdrawn && (a.runsIn || []).indexOf(kind) >= 0; }).map(function (a) {
+            var names = [], re = /^\s*(?:async\s+)?function\s+([A-Za-z_$][\w$]*)\s*\(/gm, m; (a.files || []).forEach(function (f) { re.lastIndex = 0; while ((m = re.exec(f.code))) { if (m[1].slice(-1) !== "_" && names.indexOf(m[1]) < 0 && !/^on(Open|Edit|Install|Change)$/.test(m[1])) { names.push(m[1]); } } });
+            return { id: a.id, name: a.name, names: names.sort() };
+          }).filter(function (a) { return a.names.length; });
           var me = r.json.me, list = r.json.triggers || [], box = el("div");
           if (!list.length) { box.appendChild(el("p", "small", "No triggers set up yet.")); }
           list.forEach(function (t) {
             var row = el("div", "hs-trig small");
-            row.appendChild(el("span", "", t.function + "  on " + trigText(t) + (t.enabled ? "" : "  (off after repeated failures)") + (t.failures ? "  failed " + t.failures + " in a row" : "")));
+            row.appendChild(el("span", "", t.function + (t.addonId ? "  of the add-on " + (t.addonName || "") : "") + "  on " + trigText(t) + (t.enabled ? "" : "  (" + (t.note || "off after repeated failures") + ")") + (t.failures ? "  failed " + t.failures + " in a row" : "")));
             if (t.principal === me || canEdit) { row.appendChild(btn("Remove", "ghost small", function () { api("DELETE", "/scripts/" + docId + "/triggers/" + t.id).then(drawerTrig); })); }
             box.appendChild(row);
           });
@@ -293,14 +432,21 @@
           [["minutes", "Every few minutes"], ["hour", "Every few hours"], ["day", "Every day"], ["week", "Every week"], ["month", "Every month"]].forEach(function (x) { var o2 = el("option", "", x[1]); o2.value = x[0]; ev2.appendChild(o2); });
           ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"].forEach(function (x, i) { var o2 = el("option", "", x); o2.value = String(i); wd.appendChild(o2); });
           hr.type = "number"; hr.min = "0"; hr.max = "23"; hr.value = "9"; hr.setAttribute("aria-label", "Hour of the day, 0 to 23"); md.type = "number"; md.min = "1"; md.max = "28"; md.value = "1"; md.setAttribute("aria-label", "Day of the month");
-          var names = []; fnNames().forEach(function (f) { names.push(f); var o2 = el("option", "", f); o2.value = f; fn.appendChild(o2); });
+          var names = [], from = document.createElement("select"); from.setAttribute("aria-label", "Whose function");
+          var o0 = el("option", "", "This file's script"); o0.value = ""; from.appendChild(o0);
+          mine.forEach(function (a) { var o3 = el("option", "", "Add-on: " + a.name); o3.value = a.id; from.appendChild(o3); });
+          function fillFns() {
+            fn.textContent = ""; var pick = mine.filter(function (a) { return a.id === from.value; })[0];
+            (pick ? pick.names : fnNames()).forEach(function (f) { names.push(f); var o2 = el("option", "", f); o2.value = f; fn.appendChild(o2); });
+          }
+          fillFns(); from.addEventListener("change", fillFns);
           function nOptions() { n.textContent = ""; var vals = ev2.value === "minutes" ? [1, 5, 10, 15, 30] : [1, 2, 3, 4, 6, 8, 12]; vals.forEach(function (v) { var o2 = el("option", "", String(v)); o2.value = String(v); n.appendChild(o2); }); }
-          function vis() { var t = ev.value === "time"; ev2.hidden = !t; n.hidden = !t || (ev2.value !== "minutes" && ev2.value !== "hour"); hr.hidden = !t || ["day", "week", "month"].indexOf(ev2.value) < 0; wd.hidden = !t || ev2.value !== "week"; md.hidden = !t || ev2.value !== "month"; nOptions(); }
+          function vis() { var t = ev.value === "time"; from.hidden = !t || !mine.length; if (!t) { from.value = ""; fillFns(); } ev2.hidden = !t; n.hidden = !t || (ev2.value !== "minutes" && ev2.value !== "hour"); hr.hidden = !t || ["day", "week", "month"].indexOf(ev2.value) < 0; wd.hidden = !t || ev2.value !== "week"; md.hidden = !t || ev2.value !== "month"; nOptions(); }
           ev.addEventListener("change", vis); ev2.addEventListener("change", vis); vis();
-          [fn, ev, ev2, n, wd, md, hr].forEach(function (c) { form.appendChild(c); });
+          [from, fn, ev, ev2, n, wd, md, hr].forEach(function (c) { form.appendChild(c); });
           form.appendChild(btn("Add trigger", "ghost small primary", function () {
             if (!fn.value) { toast("Write a function first."); return; }
-            var body = { event: ev.value, function: fn.value };
+            var body = { event: ev.value, function: fn.value }; if (from.value) { body.addonId = from.value; }
             if (ev.value === "time") { body.every = ev2.value; body.interval = +n.value || 0; body.atHour = +hr.value || 0; body.weekday = +wd.value || 0; body.monthday = +md.value || 1; try { body.zone = Intl.DateTimeFormat().resolvedOptions().timeZone; } catch (e) { /* the server picks */ } }
             api("POST", "/scripts/" + docId + "/triggers", body).then(function (r2) { if (r2.status === 200) { drawerTrig(); } else { toast((r2.json && r2.json.error) || "Not added."); } });
           }));
@@ -379,9 +525,9 @@
     }
 
     // ---- triggers from the page: opening the file, and a person's own edits ----
-    function functionsChanged(names) { if (o.onFunctions) { o.onFunctions(names || []); } }
+    function functionsChanged(names, docs) { if (o.onFunctions) { o.onFunctions(names || [], docs || []); } }
     ctl.start = function () {
-      load().then(function (st) { if (st) { functionsChanged(st.custom); } });
+      load().then(function (st) { if (st) { functionsChanged(st.custom, st.customDocs); } });
       if (!canEdit) { return; }
       api("POST", "/scripts/" + docId + "/event", { event: "open", tab: o.getTab ? o.getTab() : "" }).then(function (r) {
         if (r.status === 200) { (r.json.ui || []).forEach(function (u) { if (u.type === "menu") { setMenu(u); } }); }
@@ -476,5 +622,5 @@
     };
     return ctl;
   }
-  window.HearthScripts = { attach: HS_attach };
+  window.HearthScripts = { attach: HS_attach, editor: { hlHTML: hlHTML, hlWords: hlWords, suggest: suggest, typeOfChain: typeOfChain } };
 })();
