@@ -1273,6 +1273,35 @@ main .sheet-tools .sheet-color input[type=color] { width: 2rem; height: 2rem; mi
 .sheet-tab-tools { display: inline-flex; gap: .2rem; margin-left: auto; flex: none; }
 .sheet-tab-tools button.ghost { min-height: 1.8rem; font-size: .78rem; padding: 0 .55rem; border: 1px solid var(--line, #8886); border-radius: 8px; background: transparent; }
 .sheet-scroll { position: relative; overflow: auto; height: max(22rem, calc(100vh - 12.5rem)); height: max(22rem, calc(100dvh - 12.5rem)); border: 1px solid var(--line, #8886); border-radius: 6px; outline: none; background: var(--bg, #fff); }
+.sheet-scroll.sheet-rtl { transform: scaleX(-1); }
+.sheet-scroll.sheet-rtl th, .sheet-scroll.sheet-rtl td { transform: scaleX(-1); }
+.sheet-scroll.sheet-rtl td.sheet-cell { text-align: start; }
+.sheet-scroll td.sheet-cell[dir=rtl] { text-align: right; }
+.sheet-slicers { display: flex; flex-wrap: wrap; gap: .6rem; width: 100%; margin-bottom: .4rem; }
+.sheet-slicer { min-width: 12rem; padding: .5rem .7rem; }
+.sheet-slicer-act { display: flex; gap: .3rem; margin-top: .3rem; }
+.sheet-timelines { width: 100%; }
+.sheet-timeline { margin: 0 0 .6rem; padding: .5rem; }
+.sheet-tl-bar { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem; margin-bottom: .4rem; }
+.sheet-tl-scroll { overflow-x: auto; border: 1px solid var(--line, #8886); border-radius: 6px; }
+.sheet-tl-inner { position: relative; min-height: 60px; }
+.sheet-tl-axis { position: absolute; left: 0; right: 0; top: 0; height: 26px; border-bottom: 1px solid var(--line, #8886); }
+.sheet-tl-tick { position: absolute; top: 4px; padding-left: 4px; border-left: 1px solid var(--line, #8886); font-size: .72rem; white-space: nowrap; height: 22px; }
+.sheet-tl-today { position: absolute; top: 0; bottom: 0; width: 2px; background: #e03131; opacity: .7; pointer-events: none; }
+.sheet-tl-card { position: absolute; box-sizing: border-box; border: 0; border-radius: 5px; padding: 0 .4rem; color: #fff; font-size: .78rem; text-align: left; white-space: nowrap; cursor: grab; touch-action: none; user-select: none; text-shadow: 0 0 2px #0006; }
+.sheet-tl-card.clip { overflow: hidden; text-overflow: ellipsis; }
+.sheet-tl-empty { padding: .6rem; }
+.sheet-calc { align-self: center; }
+.sheet-stats { display: flex; flex-wrap: wrap; gap: .6rem; }
+.sheet-stat { min-width: 11rem; max-width: 15rem; padding: .5rem; border: 1px solid var(--line, #8886); border-radius: 8px; }
+.sheet-stat-bar { position: relative; margin: .15rem 0; min-height: 1.1rem; background: transparent; }
+.sheet-stat-fill { position: absolute; left: 0; top: 0; bottom: 0; background: #1c7ed644; border-radius: 3px; }
+.sheet-stat-lab { position: relative; padding: 0 .25rem; }
+.sheet-themes { display: flex; flex-wrap: wrap; gap: .5rem; }
+.sheet-theme { display: flex; flex-direction: column; align-items: flex-start; gap: .25rem; min-width: 7rem; }
+.sheet-theme.on { border-color: #1c7ed6; box-shadow: 0 0 0 1px #1c7ed6; }
+.sheet-theme-sw { display: flex; gap: 2px; }
+.sheet-theme-sw i { display: inline-block; width: 1rem; height: 1rem; border-radius: 3px; }
 .sheet-scroll:focus-visible { outline: none; border-color: #1c7ed6; box-shadow: 0 0 0 1px #1c7ed6; }
 .sheet-spacer { position: absolute; top: 0; left: 0; width: 1px; pointer-events: none; }
 .sheet-grid { border-collapse: collapse; table-layout: fixed; position: relative; font-size: var(--zfont, .85rem); }
@@ -2282,3 +2311,17 @@ body.dk-presenter { margin: 0; padding: .8rem; display: grid; grid-template-colu
 .hc-it-cand .hc-it-py { width: 100%; font-size: .75rem; opacity: .7; }
 .hc-it-cand button { border: 0; background: none; color: inherit; font: inherit; padding: .1rem .25rem; border-radius: 4px; cursor: pointer; }
 .hc-it-cand button:hover { background: color-mix(in srgb, #1c7ed6 20%, transparent); }
+/* a run of bordered paragraphs that asked for a rule between them (Format, Paragraph borders and shading, Between paragraphs) */
+.rd-doc [data-pbm] + [data-pbm] { border-top: var(--pbm); }
+.rd-doc p[data-pb], .rd-doc h1[data-pb], .rd-doc h2[data-pb], .rd-doc h3[data-pb], .rd-doc h4[data-pb], .rd-doc h5[data-pb], .rd-doc h6[data-pb] { box-sizing: border-box; }
+/* the comments panel: search, filter and minimize (Docs, View, Comments) */
+.rd-cfilter { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 8px; }
+.rd-cfilter input[type=search] { flex: 1 1 100%; min-width: 0; }
+.rd-thread-min .rd-msg ~ .rd-msg, .rd-thread-min input[aria-label="Reply"], .rd-thread-min .row, .rd-thread-min .rd-assigned, .rd-thread-min .rd-assist-note { display: none; }
+.rd-thread-min .rd-cbody { max-height: 1.4em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rd-thread:focus-visible { outline: 2px solid #1a73e8; outline-offset: 1px; }
+/* the outline's remove button, and folding a heading in a pageless document */
+.rd-ol-row { display: flex; align-items: center; gap: 4px; } .rd-ol-row > a { flex: 1 1 auto; min-width: 0; } .rd-ol-x { visibility: hidden; padding: 0 6px; } .rd-ol-row:hover .rd-ol-x, .rd-ol-x:focus-visible { visibility: visible; }
+.rd-doc .rd-fold { position: absolute; margin-left: -22px; width: 18px; height: 18px; padding: 0; border: 0; background: transparent; color: #5f6368; cursor: pointer; font-size: 13px; line-height: 18px; opacity: 0; }
+.rd-doc h1:hover > .rd-fold, .rd-doc h2:hover > .rd-fold, .rd-doc h3:hover > .rd-fold, .rd-doc h4:hover > .rd-fold, .rd-doc h5:hover > .rd-fold, .rd-doc h6:hover > .rd-fold, .rd-doc .rd-fold:focus-visible, .rd-doc .rd-fold[aria-expanded="false"] { opacity: 1; }
+.rd-doc .rd-folded { display: none; }

@@ -52,7 +52,23 @@
     // ---- reading the sheet ----
     var ev = null;
     function evaluator() { if (!ev) { ev = new S.Eval(grid, doc, active); } return ev; }
-    function show(m) { doc = m; grid = S.tabOf(doc, active) || (active = "", doc); }
+    // Someone who can only read a sheet still filters it with its slicers: their choice is theirs alone, kept in this browser, and never sent
+    var baseDoc = null, viewCrit = {};
+    try { viewCrit = JSON.parse(window.localStorage.getItem("hearth.sheet.slicers." + docId) || "{}") || {}; } catch (_) { viewCrit = {}; }
+    function saveViewCrit() { try { window.localStorage.setItem("hearth.sheet.slicers." + docId, JSON.stringify(viewCrit)); } catch (_) { /* a browser that keeps nothing keeps the choice for this visit */ } }
+    function withViewSlicers(m) {
+      if (canEdit || !Object.keys(viewCrit).length) { return m; }
+      function over(t) {
+        if (!(t.slicers || []).some(function (x) { return viewCrit[x.id]; })) { return t; }
+        var c = {}, k; for (k in t) { c[k] = t[k]; }
+        c.slicers = t.slicers.map(function (x) { if (!viewCrit[x.id]) { return x; } var y = clone(x); y.crit = clone(viewCrit[x.id]); return y; });
+        return c;
+      }
+      var top = over(m);
+      if (m.tabs && m.tabs.length) { if (top === m) { top = {}; for (var k in m) { top[k] = m[k]; } } top.tabs = m.tabs.map(over); }
+      return top;
+    }
+    function show(m) { baseDoc = m; doc = withViewSlicers(m); grid = S.tabOf(doc, active) || (active = "", doc); }
     function cellOf(a) { return grid.cells[a] || {}; }
     function rowsN() { return grid.rows; }
     function colsN() { return grid.cols; }
@@ -306,6 +322,7 @@
     }
     function paint() {
       ev = null;
+      applyDoc();
       drawTabs();
       var L = layout(), vis = L.vis, nVis = vis ? vis.length : rowsN();
       var h = scroller.clientHeight || 480;
@@ -409,6 +426,7 @@
           var tb = tableCell(ar, ac);
           if (tb) { td.classList.add(tb.head ? "tbl-h" : "tbl-d"); if (tb.alt) { td.classList.add("tbl-alt"); } td.style.setProperty("--tbl", tb.color); }
           if (f) { style(td, f, color); }
+          td.dir = f && f.dir ? f.dir : "auto"; // a cell of right to left text runs that way by itself, as in Sheets
           if (look) { style(td, look, color); }
           if (td.classList.contains("angled") && td.firstChild && td.firstChild.nodeType === 3) { var sp = el("span", "angled-text", td.textContent); td.textContent = ""; td.appendChild(sp); }
           if (f && (f.hr || f.chip) && !td.classList.contains("drawn")) { richCell(td, f); }
@@ -453,7 +471,7 @@
       announceCell();
       var cur = cellOf(S.addr(state.sel.r, state.sel.c));
       cellBox.value = S.addr(state.sel.r, state.sel.c);
-      if (!state.editing) { fx.value = cur.v || ""; }
+      if (!state.editing) { fx.value = S.formulaLocal(cur.v || "", true); }
       var shownRows = fl ? Math.max(0, fl.r2 - fl.r1 - L.filtered) : 0;
       statusEl.textContent = state.status || quickSum() || (fl && (fl.cols || []).length ? (state.view ? "Filter view " + (fl.name || "") + ": " : "Filter: ") + shownRows + " of " + (fl.r2 - fl.r1) + " rows shown" : "");
       drawView();
@@ -463,6 +481,8 @@
     // ---- charts: drawn from a range, the first row and column are labels ----
     function drawCharts() {
       charts.textContent = "";
+      drawSlicers();
+      drawTimelines();
       (grid.charts || []).forEach(function (ch) {
         var box = el("figure", "sheet-chart card");
         var cap = el("figcaption", "small", ch.title || ch.range);
@@ -503,18 +523,18 @@
       var vbX = ch.yt ? -16 : 0, vbH = ch.xt ? 236 : 220;
       svg.setAttribute("viewBox", vbX + " 0 " + (420 - vbX) + " " + vbH); svg.setAttribute("class", "chart"); svg.setAttribute("role", "img"); svg.setAttribute("aria-label", ch.title || ch.range);
       if (!m) { return svg; }
-      var c1 = S.colIndex(m[1]), r1 = +m[2] - 1, c2 = S.colIndex(m[3]), r2 = +m[4] - 1, e = evaluator(), T = ch.type || "bar";
+      var c1 = S.colIndex(m[1]), r1 = +m[2] - 1, c2 = S.colIndex(m[3]), r2 = +m[4] - 1, e = evaluator(), T = ch.type || "bar", sliced = S.slicerHidden(grid, ch.id, { r1: r1, c1: c1, r2: r2, c2: c2 }, e); // the rows the sheet's slicers turn away
       function add(tag, attrs, txt, parent) { var n = document.createElementNS(NS, tag); for (var k in attrs) { n.setAttribute(k, attrs[k]); } if (txt !== undefined && txt !== null) { n.textContent = txt; } (parent || svg).appendChild(n); return n; }
       function cellV(r, c) { return e.cell(S.addr(r, c)); }
       function numAt(r, c) { var v = cellV(r, c); return v.k === "n" ? v.n : (v.k === "s" && v.s !== "" && !isNaN(parseFloat(v.s)) ? parseFloat(v.s) : null); }
       function txtAt(r, c) { return S.text(cellV(r, c)); }
       function fmt(x) { return S.text({ k: "n", n: Math.round(x * 100) / 100 }); }
-      var colors = CHART_COLORS.map(function (c0, ci) { return (ch.colors && ch.colors[ci]) || c0; }), i, j, k;
+      var colors = themeColors().map(function (c0, ci) { return (ch.colors && ch.colors[ci]) || c0; }), i, j, k;
       if (ch.colors && ch.colors.length > colors.length) { colors = colors.concat(ch.colors.slice(colors.length)); }
       // the labels down the first column and the series along the rest, the first row naming them
       var labels = [], series = [];
       for (j = c1 + 1; j <= c2; j++) { series.push({ name: txtAt(r1, j), v: [] }); }
-      for (i = r1 + 1; i <= r2; i++) {
+      for (i = r1 + 1; i <= r2; i++) { if (sliced[i]) { continue; }
         labels.push(txtAt(i, c1));
         for (j = c1 + 1; j <= c2; j++) { var nv = numAt(i, j); series[j - c1 - 1].v.push(nv === null ? 0 : nv); }
       }
@@ -530,7 +550,7 @@
         loadGeo();
         if (!window.HearthGeo) { add("text", { x: 210, y: 110, "font-size": 12, "text-anchor": "middle", fill: "currentColor", "fill-opacity": .6 }, "Loading the map"); return svg; }
         var geoVal = {}, glo = Infinity, ghi = -Infinity, gi;
-        for (gi = r1 + 1; gi <= r2; gi++) {
+        for (gi = r1 + 1; gi <= r2; gi++) { if (sliced[gi]) { continue; }
           var gk = txtAt(gi, c1).trim().toLowerCase(), gv2 = numAt(gi, c1 + 1); if (!gk || gv2 === null) { continue; }
           geoVal[GEO_ALIAS[gk] || gk] = gv2; glo = Math.min(glo, gv2); ghi = Math.max(ghi, gv2);
         }
@@ -555,7 +575,7 @@
       }
       if (T === "table") {
         var fo = add("foreignObject", { x: 0, y: 0, width: 420, height: 220 }), tb = document.createElement("table"); tb.className = "sheet-chart-table";
-        for (i = r1; i <= r2 && i < r1 + 12; i++) { var tr = document.createElement("tr"); for (j = c1; j <= c2; j++) { var td = document.createElement(i === r1 ? "th" : "td"); td.textContent = txtAt(i, j); tr.appendChild(td); } tb.appendChild(tr); }
+        for (i = r1; i <= r2 && i < r1 + 12; i++) { if (i > r1 && sliced[i]) { continue; } var tr = document.createElement("tr"); for (j = c1; j <= c2; j++) { var td = document.createElement(i === r1 ? "th" : "td"); td.textContent = txtAt(i, j); tr.appendChild(td); } tb.appendChild(tr); }
         fo.appendChild(tb); return svg;
       }
       if (T === "score") {
@@ -581,7 +601,7 @@
       if (T === "org") {
         // name, boss
         var nodes = {}, kids = {}, roots = [];
-        for (i = r1 + 1; i <= r2; i++) { var nm = txtAt(i, c1), bs = c2 > c1 ? txtAt(i, c1 + 1) : ""; if (!nm) { continue; } nodes[nm] = bs; }
+        for (i = r1 + 1; i <= r2; i++) { if (sliced[i]) { continue; } var nm = txtAt(i, c1), bs = c2 > c1 ? txtAt(i, c1 + 1) : ""; if (!nm) { continue; } nodes[nm] = bs; }
         Object.keys(nodes).forEach(function (n) { var b = nodes[n]; if (b && nodes[b] !== undefined && b !== n) { (kids[b] = kids[b] || []).push(n); } else { roots.push(n); } });
         var lv = [], widthOf = {};
         function w(n, seen) { if (seen[n]) { return 1; } seen[n] = true; var ks = kids[n] || []; widthOf[n] = ks.length ? ks.reduce(function (a2, k2) { return a2 + w(k2, seen); }, 0) : 1; return widthOf[n]; }
@@ -597,7 +617,7 @@
         // label, start, end (dates like 2026-01-31, or numbers)
         function tv(r, c) { var v = cellV(r, c); if (v.k === "n") { return v.n; } var t = Date.parse(S.text(v)); return isNaN(t) ? null : t; }
         var items = [], lo2 = Infinity, hi2 = -Infinity;
-        for (i = r1 + 1; i <= r2; i++) { var a3 = tv(i, c1 + 1), b3 = tv(i, c1 + 2); if (a3 === null || b3 === null) { continue; } items.push({ n: txtAt(i, c1), a: a3, b: Math.max(a3, b3) }); lo2 = Math.min(lo2, a3); hi2 = Math.max(hi2, b3); }
+        for (i = r1 + 1; i <= r2; i++) { if (sliced[i]) { continue; } var a3 = tv(i, c1 + 1), b3 = tv(i, c1 + 2); if (a3 === null || b3 === null) { continue; } items.push({ n: txtAt(i, c1), a: a3, b: Math.max(a3, b3) }); lo2 = Math.min(lo2, a3); hi2 = Math.max(hi2, b3); }
         if (!items.length) { return svg; } if (hi2 === lo2) { hi2 = lo2 + 1; }
         var rowH = Math.min(26, 190 / items.length);
         items.forEach(function (it, ix) { var x = 90 + (it.a - lo2) / (hi2 - lo2) * 320, ww2 = Math.max(3, (it.b - it.a) / (hi2 - lo2) * 320); add("text", { x: 4, y: 18 + ix * rowH + rowH / 2, "font-size": 10, fill: "currentColor" }, it.n.slice(0, 13)); add("rect", { x: x - (x + ww2 > 410 ? Math.max(0, x + ww2 - 410) : 0), y: 12 + ix * rowH, width: ww2, height: rowH - 4, rx: 3, fill: colors[ix % colors.length] }); });
@@ -622,7 +642,7 @@
       if (T === "scatter" || T === "bubble") {
         var pts = [], xs0 = Infinity, xs1 = -Infinity, ys0 = Infinity, ys1 = -Infinity, sz1 = 0;
         var yc = T === "bubble" ? c1 + 2 : c1 + 1, lc = T === "bubble" ? c1 : -1, xc = T === "bubble" ? c1 + 1 : c1, szc = c1 + 3;
-        for (i = r1 + 1; i <= r2; i++) {
+        for (i = r1 + 1; i <= r2; i++) { if (sliced[i]) { continue; }
           var px = numAt(i, xc), py = numAt(i, yc); if (px === null || py === null) { continue; }
           var sz = T === "bubble" ? (numAt(i, szc) || 1) : 0; pts.push({ x: px, y: py, s: sz, l: lc >= 0 ? txtAt(i, lc) : "" });
           xs0 = Math.min(xs0, px); xs1 = Math.max(xs1, px); ys0 = Math.min(ys0, py); ys1 = Math.max(ys1, py); sz1 = Math.max(sz1, sz);
@@ -635,7 +655,7 @@
       }
       // ---- histogram: the first column of numbers, in equal bins ----
       if (T === "hist") {
-        var hv = []; for (i = r1 + 1; i <= r2; i++) { var hn = numAt(i, c1); if (hn !== null) { hv.push(hn); } }
+        var hv = []; for (i = r1 + 1; i <= r2; i++) { if (sliced[i]) { continue; } var hn = numAt(i, c1); if (hn !== null) { hv.push(hn); } }
         if (!hv.length) { return svg; }
         var hmin = Math.min.apply(null, hv), hmax = Math.max.apply(null, hv), nb = Math.max(1, Math.ceil(Math.log2(hv.length) + 1)); if (hmax === hmin) { hmax = hmin + 1; }
         var bw2 = (hmax - hmin) / nb, bins = []; for (i = 0; i < nb; i++) { bins.push(0); }
@@ -649,7 +669,7 @@
       // ---- candlestick: label, low, open, close, high ----
       if (T === "candle") {
         var cs = [], clo = Infinity, chi = -Infinity;
-        for (i = r1 + 1; i <= r2; i++) { var lw = numAt(i, c1 + 1), op = numAt(i, c1 + 2), cl = numAt(i, c1 + 3), hg = numAt(i, c1 + 4); if ([lw, op, cl, hg].some(function (x) { return x === null; })) { continue; } cs.push({ l: txtAt(i, c1), lw: lw, op: op, cl: cl, hg: hg }); clo = Math.min(clo, lw); chi = Math.max(chi, hg); }
+        for (i = r1 + 1; i <= r2; i++) { if (sliced[i]) { continue; } var lw = numAt(i, c1 + 1), op = numAt(i, c1 + 2), cl = numAt(i, c1 + 3), hg = numAt(i, c1 + 4); if ([lw, op, cl, hg].some(function (x) { return x === null; })) { continue; } cs.push({ l: txtAt(i, c1), lw: lw, op: op, cl: cl, hg: hg }); clo = Math.min(clo, lw); chi = Math.max(chi, hg); }
         if (!cs.length) { return svg; } if (chi === clo) { chi = clo + 1; }
         var CX0 = 44, CX1 = 410, CY0 = 10, CY1 = 180, cw = (CX1 - CX0) / cs.length;
         function cy(v) { return CY1 - (v - clo) / (chi - clo) * (CY1 - CY0); }
@@ -659,7 +679,7 @@
       }
       // ---- tree map: label, size (a parent column in between groups them) ----
       if (T === "tree") {
-        var tn = []; for (i = r1 + 1; i <= r2; i++) { var sv = numAt(i, c2); if (sv !== null && sv > 0) { tn.push({ l: txtAt(i, c1), v: sv, g: c2 - c1 >= 2 ? txtAt(i, c1 + 1) : "" }); } }
+        var tn = []; for (i = r1 + 1; i <= r2; i++) { if (sliced[i]) { continue; } var sv = numAt(i, c2); if (sv !== null && sv > 0) { tn.push({ l: txtAt(i, c1), v: sv, g: c2 - c1 >= 2 ? txtAt(i, c1 + 1) : "" }); } }
         if (!tn.length) { return svg; }
         tn.sort(function (a2, b2) { return b2.v - a2.v; });
         var groups = {}, gorder = []; tn.forEach(function (q) { if (!groups[q.g]) { groups[q.g] = []; gorder.push(q.g); } groups[q.g].push(q); });
@@ -896,14 +916,14 @@
       if (!canEdit) { return; }
       var a = S.addr(state.sel.r, state.sel.c);
       state.editing = a;
-      fx.value = replace ? text : (cellOf(a).v || "");
+      fx.value = replace ? text : S.formulaLocal(cellOf(a).v || "", true);
       fx.focus();
       if (!replace) { fx.select(); }
     }
     function commit(move) {
       if (state.editing === null) { return; }
       var a = state.editing; state.editing = null;
-      var v = fx.value;
+      var v = S.typedNumber(S.formulaLocal(fx.value, false));
       if ((cellOf(a).v || "") !== v) {
         var ck = evaluator().pre ? evaluator().pre.check(a, v) : { s: "ok" };
         if (ck.s === "no") { state.status = ck.help || "That value is not allowed in " + a + "."; scroller.focus(); draw(); return; }
@@ -2075,7 +2095,7 @@
     function dupe(x) { return x === undefined || x === null ? x : JSON.parse(JSON.stringify(x)); }
     var TABOPS = { addtab: 1, duptab: 1, deltab: 1, rntab: 1, mvtab: 1, tabcolor: 1 };
     // the lists an edit keeps by id: the op, the tab list it lives in, and the field that carries the item
-    var BYID = { cf: ["cond", "cond"], dv: ["valid", "rule"], chart: ["charts", "chart"], pivot: ["pivots", "pivot"], protect: ["prot", "prot"], table: ["tables", "table"], fview: ["views", "filter"] };
+    var BYID = { tview: ["timelines", "tview"], notify: ["notify", "notify"], slicer: ["slicers", "slicer"], cf: ["cond", "cond"], dv: ["valid", "rule"], chart: ["charts", "chart"], pivot: ["pivots", "pivot"], protect: ["prot", "prot"], table: ["tables", "table"], fview: ["views", "filter"] };
     // invert says how to put things back, worked out from the sheet as it is now (before the change goes in)
     function invert(ops) {
       var out = [];
@@ -2117,6 +2137,9 @@
           out.unshift(inv);
         }
         else if (op.t === "name") { var id3 = op.id || (op.named && op.named.id), w3 = listFind(doc.names, id3), inv3 = { t: "name", id: id3, tab: "" }; if (w3) { inv3.named = dupe(w3); } out.unshift(inv3); }
+        else if (op.t === "settings") { var inv6 = { t: "settings", tab: "" }; if (doc.settings) { inv6.settings = dupe(doc.settings); } out.unshift(inv6); }
+        else if (op.t === "func") { var id7 = op.id || (op.func && op.func.id), w7 = listFind(doc.funcs, id7), inv7 = { t: "func", id: id7, tab: "" }; if (w7) { inv7.func = dupe(w7); } out.unshift(inv7); }
+        else if (op.t === "dir") { out.unshift({ t: "dir", dir: grid.dir || "" }); }
         else if (op.t === "note") { var ad = String(op.id || "").toUpperCase(), n0 = listFind(grid.notes, ad, "c"); out.unshift({ t: "note", id: ad, note: n0 ? n0.t : "" }); }
         else if (op.t === "filter") { var inv4 = { t: "filter" }; if (grid.filter) { inv4.filter = dupe(grid.filter); } out.unshift(inv4); }
         else if (op.t === "print") { var inv5 = { t: "print" }; if (doc.print) { inv5.ps = dupe(doc.print); } out.unshift(inv5); }
@@ -2247,6 +2270,577 @@
     }
     function clearFormats() { setCells(selCells().filter(function (a) { return cellOf(a).f && Object.keys(cellOf(a).f).length; }).map(function (a) { return { c: a, f: {} }; })); }
     function clearValues() { setCells(selCells().filter(function (a) { return cellOf(a).v; }).map(function (a) { return { c: a, v: "" }; })); }
+    // ---- Data cleanup and Split text to columns, as in Google's Data menu ----
+    // One cell chosen means the block of data around it; a range means exactly that range.
+    function cleanBlock() {
+      var s = norm(state.sel);
+      if (s.r1 !== s.r2 || s.c1 !== s.c2) { return s; }
+      var r1 = s.r1, r2 = s.r1, c1 = s.c1, c2 = s.c1, grew = true;
+      function filled(r, c) { return r >= 0 && c >= 0 && !!(grid.cells[S.addr(r, c)] && grid.cells[S.addr(r, c)].v); }
+      function rowHas(r, a, b) { for (var c = a; c <= b; c++) { if (filled(r, c)) { return true; } } return false; }
+      function colHas(c, a, b) { for (var r = a; r <= b; r++) { if (filled(r, c)) { return true; } } return false; }
+      while (grew) {
+        grew = false;
+        if (r1 > 0 && rowHas(r1 - 1, Math.max(c1 - 1, 0), c2 + 1)) { r1--; grew = true; }
+        if (rowHas(r2 + 1, Math.max(c1 - 1, 0), c2 + 1)) { r2++; grew = true; }
+        if (c1 > 0 && colHas(c1 - 1, r1, r2)) { c1--; grew = true; }
+        if (colHas(c2 + 1, r1, r2)) { c2++; grew = true; }
+      }
+      return { r1: r1, r2: r2, c1: c1, c2: c2 };
+    }
+    function checkRow(text, cb) { var l = el("label"); l.style.cssText = "display:flex;flex-direction:row;justify-content:flex-start;align-items:center;gap:.5rem;margin:.2rem 0;width:auto;font-size:.85rem"; cb.style.cssText = "flex:none;width:auto;margin:0"; var t = el("span", "", text); t.style.cssText = "flex:0 1 auto;text-align:left;min-width:0"; l.appendChild(cb); l.appendChild(t); return l; }
+    function say2(t) { state.status = t; draw(); }
+    function trimWhitespace() {
+      var b = cleanBlock(), out = [], r, c;
+      for (r = b.r1; r <= b.r2; r++) { for (c = b.c1; c <= b.c2; c++) { var a = S.addr(r, c), v = cellOf(a).v; if (v && v[0] !== "=") { var t = S.trimText(v); if (t !== v) { out.push({ c: a, v: t }); } } } }
+      setCells(out); say2(out.length ? "Trimmed the spaces in " + out.length + (out.length === 1 ? " cell." : " cells.") : "No extra spaces found.");
+    }
+    function removeDuplicatesPanel() {
+      if (!canEdit) { return; }
+      var b = cleanBlock(), width = b.c2 - b.c1 + 1;
+      panel.textContent = ""; panel.hidden = false; panel.appendChild(el("strong", "", "Remove duplicates from " + S.addr(b.r1, b.c1) + ":" + S.addr(b.r2, b.c2)));
+      var hdr = el("input"); hdr.type = "checkbox"; hdr.checked = true; panel.appendChild(checkRow("Data has header row", hdr));
+      var all = el("input"); all.type = "checkbox"; all.checked = true; panel.appendChild(checkRow("Select all", all));
+      var boxes = [], i;
+      function label(i) { var h = hdr.checked ? S.text(evaluator().cell(S.addr(b.r1, b.c1 + i))) : ""; return "Column " + S.colName(b.c1 + i) + (h ? " - " + h : ""); }
+      var list = el("div"); panel.appendChild(list);
+      for (i = 0; i < width; i++) { var cb = el("input"); cb.type = "checkbox"; cb.checked = true; boxes.push(cb); list.appendChild(checkRow(label(i), cb)); }
+      all.addEventListener("change", function () { boxes.forEach(function (x) { x.checked = all.checked; }); });
+      var go = el("button", "ghost small", "Remove duplicates"); go.type = "button";
+      go.addEventListener("click", function () {
+        var cols = [], rows = [], r, c;
+        boxes.forEach(function (x, j) { if (x.checked) { cols.push(j); } });
+        if (!cols.length) { return; }
+        for (r = b.r1; r <= b.r2; r++) { var line = []; for (c = b.c1; c <= b.c2; c++) { line.push(S.text(evaluator().cell(S.addr(r, c)))); } rows.push(line); }
+        var keep = S.uniqueRows(rows, cols, hdr.checked), removed = rows.length - keep.length, out = [];
+        if (removed) {
+          for (var k = 0; k < rows.length; k++) {
+            for (c = b.c1; c <= b.c2; c++) {
+              var tgt = S.addr(b.r1 + k, c);
+              if (k < keep.length) { var src = cellOf(S.addr(b.r1 + keep[k], c)); if (keep[k] !== k) { var item = { c: tgt, v: src.v || "" }; if (src.f) { item.f = src.f; } out.push(item); } }
+              else if (cellOf(tgt).v || cellOf(tgt).f) { out.push({ c: tgt, v: "", f: {} }); }
+            }
+          }
+          setCells(out);
+        }
+        panel.hidden = true; scroller.focus();
+        say2(removed + " duplicate " + (removed === 1 ? "row" : "rows") + " found and removed. " + (rows.length - removed - (hdr.checked ? 1 : 0)) + " unique " + (rows.length - removed - (hdr.checked ? 1 : 0) === 1 ? "row remains." : "rows remain."));
+      });
+      panel.appendChild(go);
+    }
+    function splitTextPanel() {
+      if (!canEdit) { return; }
+      var b = cleanBlock();
+      panel.textContent = ""; panel.hidden = false; panel.appendChild(el("strong", "", "Split text to columns, " + S.addr(b.r1, b.c1) + ":" + S.addr(b.r2, b.c2)));
+      var sel = el("select", "small"), custom = el("input", "small"); custom.setAttribute("aria-label", "Custom separator"); custom.placeholder = "Custom separator"; custom.hidden = true;
+      [["auto", "Detect automatically"], ["comma", "Comma"], ["semicolon", "Semicolon"], ["period", "Period"], ["space", "Space"], ["custom", "Custom"]].forEach(function (o) { var x = el("option", "", o[1]); x.value = o[0]; sel.appendChild(x); });
+      sel.addEventListener("change", function () { custom.hidden = sel.value !== "custom"; });
+      panel.appendChild(field("Separator", sel)); panel.appendChild(custom);
+      var go = el("button", "ghost small", "Split"); go.type = "button";
+      go.addEventListener("click", function () {
+        var texts = [], r, c, out = [], sep;
+        for (r = b.r1; r <= b.r2; r++) { for (c = b.c1; c <= b.c2; c++) { var v = cellOf(S.addr(r, c)).v; if (v && v[0] !== "=") { texts.push(v); } } }
+        sep = sel.value === "auto" ? S.detectSeparator(texts) : sel.value === "custom" ? custom.value : S.SEPS[sel.value];
+        if (!sep) { panel.hidden = true; say2("Nothing to split on."); return; }
+        for (r = b.r1; r <= b.r2; r++) { for (c = b.c1; c <= b.c2; c++) {
+          var v2 = cellOf(S.addr(r, c)).v; if (!v2 || v2[0] === "=") { continue; }
+          var parts = S.splitText(v2, sep); if (parts.length < 2) { continue; }
+          parts.forEach(function (pt, j) { if (c + j < S.MAX_COLS) { out.push({ c: S.addr(r, c + j), v: pt }); } });
+        } }
+        setCells(out); panel.hidden = true; scroller.focus(); say2(out.length ? "Split into columns." : "Nothing to split.");
+      });
+      panel.appendChild(go);
+    }
+    // ---- Format > Alternating colors: banding that follows the rows, made of conditional rules (a header rule, then odd and even rows) ----
+    function altRules(b, head, foot, hc, c1, c2, fc) {
+      var rules = [], top = b.r1 + (head ? 1 : 0), bot = b.r2 - (foot ? 1 : 0), id = "alt-" + ruleId();
+      function rng(r1, r2) { return S.addr(r1, b.c1) + ":" + S.addr(r2, b.c2); }
+      if (head) { rules.push({ id: id + "h", range: rng(b.r1, b.r1), kind: "formula", v1: "=TRUE", v2: "", look: { bg: hc, b: true } }); }
+      if (foot) { rules.push({ id: id + "f", range: rng(b.r2, b.r2), kind: "formula", v1: "=TRUE", v2: "", look: { bg: fc } }); }
+      if (top <= bot) {
+        var first = S.addr(top, b.c1);
+        rules.push({ id: id + "a", range: rng(top, bot), kind: "formula", v1: "=ISEVEN(ROW(" + first + ")-" + (top + 1) + ")", v2: "", look: { bg: c1 } });
+        rules.push({ id: id + "b", range: rng(top, bot), kind: "formula", v1: "=ISODD(ROW(" + first + ")-" + (top + 1) + ")", v2: "", look: { bg: c2 } });
+      }
+      return rules;
+    }
+    function alternatingPanel() {
+      if (!canEdit) { return; }
+      var b = cleanBlock();
+      panel.textContent = ""; panel.hidden = false; panel.appendChild(el("strong", "", "Alternating colors"));
+      var rng = input(S.addr(b.r1, b.c1) + ":" + S.addr(b.r2, b.c2)), head = el("input"), foot = el("input"), hc = colorIn("#1c7ed6"), c1 = colorIn("#ffffff"), c2 = colorIn("#e7f1fb"), fc = colorIn("#c5d9ee");
+      head.type = foot.type = "checkbox"; head.checked = true;
+      panel.appendChild(field("Range", rng)); panel.appendChild(checkRow("Header", head)); panel.appendChild(checkRow("Footer", foot));
+      var row2 = el("div", "sheet-panel-row"); [field("Header color", hc), field("Color 1", c1), field("Color 2", c2), field("Footer color", fc)].forEach(function (n) { row2.appendChild(n); }); panel.appendChild(row2);
+      var go = el("button", "ghost small primary", "Done"), off = el("button", "ghost small", "Remove alternating colors"); go.type = off.type = "button";
+      function drop() { (grid.cond || []).forEach(function (r) { if (/^alt-/.test(r.id)) { send({ t: "cf", id: r.id }); } }); }
+      go.addEventListener("click", function () {
+        var rs = S.rangesOf(rng.value.trim().toUpperCase());
+        if (!rs.length) { state.status = "Write the range like A1:D20."; draw(); return; }
+        drop(); altRules(rs[0], head.checked, foot.checked, hc.value, c1.value, c2.value, fc.value).forEach(function (r) { send({ t: "cf", cond: r }); }); panel.hidden = true; scroller.focus();
+      });
+      off.addEventListener("click", function () { drop(); panel.hidden = true; scroller.focus(); });
+      panel.appendChild(go); panel.appendChild(off);
+    }
+    // Data > Randomize range: the rows of the selection come back in a random order, each row keeping its cells together.
+    function randomizeRange() {
+      var s = norm(state.sel);
+      if (s.r1 === s.r2) { say2("Select two or more rows to randomize."); return; }
+      var rows = [], order = [], i, j, c, out = [];
+      for (i = s.r1; i <= s.r2; i++) { order.push(i); }
+      for (i = order.length - 1; i > 0; i--) { j = Math.floor(Math.random() * (i + 1)); var t = order[i]; order[i] = order[j]; order[j] = t; }
+      order.forEach(function (from, k) {
+        for (c = s.c1; c <= s.c2; c++) {
+          var src = cellOf(S.addr(from, c)), item = { c: S.addr(s.r1 + k, c), v: src.v || "" };
+          if (from !== s.r1 + k) { if (src.f) { item.f = src.f; } else if (cellOf(item.c).f) { item.f = {}; } out.push(item); }
+        }
+      });
+      setCells(out);
+    }
+    // ---- File > Settings, Calculate, Direction, Named functions, Column stats and Theme (Google's help 58515, 65166 and the Data and Format menus) ----
+    var settingsOf = function () { return doc.settings || {}; };
+    function setSettings(patch) { var n = clone(settingsOf()), k; for (k in patch) { if (patch[k] === "" || patch[k] === false || patch[k] === null) { delete n[k]; } else { n[k] = patch[k]; } } send({ t: "settings", tab: "", settings: n }); }
+    var THEMES = [
+      { name: "Simple", font: "", colors: ["#1c7ed6", "#d9480f", "#2f9e44", "#ae3ec9", "#e67700", "#0b7285", "#c2255c", "#5c940d"] },
+      { name: "Ocean", font: "Georgia, serif", colors: ["#0b7285", "#1098ad", "#3bc9db", "#1864ab", "#4263eb", "#364fc7", "#15aabf", "#66d9e8"] },
+      { name: "Sunrise", font: "Verdana, sans-serif", colors: ["#e8590c", "#f76707", "#fd7e14", "#f59f00", "#e03131", "#c2255c", "#ffa94d", "#ffd43b"] },
+      { name: "Forest", font: "Trebuchet MS, sans-serif", colors: ["#2b8a3e", "#40c057", "#5c940d", "#82c91e", "#087f5b", "#0ca678", "#66a80f", "#a9e34b"] },
+      { name: "Night", font: "Courier New, monospace", colors: ["#7048e8", "#ae3ec9", "#d6336c", "#4263eb", "#1c7ed6", "#9775fa", "#da77f2", "#74c0fc"] }
+    ];
+    function themeColors() { var t = settingsOf().theme; return t && t.colors && t.colors.length ? t.colors : CHART_COLORS; }
+    var calcBtn = el("button", "ghost small primary sheet-calc", "Calculate"); calcBtn.type = "button"; calcBtn.title = "Recalculate the sheet (manual calculation is on)"; calcBtn.hidden = true;
+    calcBtn.addEventListener("click", function () { S.calcNow(); ev = null; draw(); state.status = "Recalculated."; });
+    function applyDoc() {
+      S.setManual(doc, settingsOf().calc === "manual"); S.setLocale(settingsOf().locale || "en-US", !!settingsOf().enfn);
+      calcBtn.hidden = settingsOf().calc !== "manual";
+      scroller.classList.toggle("sheet-rtl", grid.dir === "rtl");
+      var th = settingsOf().theme; scroller.style.fontFamily = (th && th.font) || "";
+      if (dirBtn) { dirBtn.hidden = cdirBtn.hidden = !dirControls(); HC.setOn(dirBtn, grid.dir === "rtl"); }
+    }
+    var dirBtn = null, cdirBtn = null;
+    function openSettings() {
+      var cur = settingsOf(), zones = [];
+      try { zones = Intl.supportedValuesOf("timeZone"); } catch (_) { zones = ["UTC", "America/New_York", "America/Chicago", "America/Denver", "America/Los_Angeles", "Europe/London", "Europe/Berlin", "Asia/Tokyo", "Australia/Sydney"]; }
+      panel.textContent = ""; panel.hidden = false; panel.appendChild(el("strong", "", "Settings"));
+      var loc = el("select"), zone = el("select"), calc = el("select"), rtlc = el("input"), enfn = el("input");
+      [["en-US", "United States"], ["en-GB", "United Kingdom"], ["en-CA", "Canada (English)"], ["en-AU", "Australia"], ["de-DE", "Germany"], ["fr-FR", "France"], ["fr-CA", "Canada (French)"], ["es-ES", "Spain"], ["es-MX", "Mexico"], ["es-419", "Latin America (Spanish)"], ["it-IT", "Italy"], ["pt-BR", "Brazil"], ["pt-PT", "Portugal"], ["nl-NL", "Netherlands"], ["sv-SE", "Sweden"], ["da-DK", "Denmark"], ["nb-NO", "Norway"], ["fi-FI", "Finland"], ["cs-CZ", "Czechia"], ["sk-SK", "Slovakia"], ["hu-HU", "Hungary"], ["pl-PL", "Poland"], ["ru-RU", "Russia"], ["tr-TR", "Turkey"], ["id-ID", "Indonesia"], ["ja-JP", "Japan"], ["zh-CN", "China"], ["ko-KR", "Korea"], ["he-IL", "Israel"], ["ar-SA", "Saudi Arabia"]].forEach(function (l) { var o = el("option", "", l[1]); o.value = l[0]; loc.appendChild(o); });
+      loc.value = cur.locale || "en-US";
+      var zo = el("option", "", "UTC"); zo.value = ""; zone.appendChild(zo); zones.forEach(function (z) { if (z !== "UTC") { var o = el("option", "", z); o.value = z; zone.appendChild(o); } }); zone.value = cur.zone || "";
+      [["auto", "Automatic: changes apply as soon as you make them"], ["manual", "Manual: recalculate only when you press Calculate"]].forEach(function (m) { var o = el("option", "", m[1]); o.value = m[0]; calc.appendChild(o); }); calc.value = cur.calc || "auto";
+      rtlc.type = "checkbox"; rtlc.checked = !!cur.rtlc; enfn.type = "checkbox"; enfn.checked = !!cur.enfn;
+      panel.appendChild(field("Locale (number, date and currency format)", loc)); panel.appendChild(field("Time zone", zone)); panel.appendChild(field("Calculation", calc)); panel.appendChild(checkRow("Always use English function names", enfn)); panel.appendChild(checkRow("Always show right-to-left controls", rtlc));
+      var ok = el("button", "ghost small primary", "Save settings"); ok.type = "button";
+      ok.addEventListener("click", function () { setSettings({ locale: loc.value === "en-US" ? "" : loc.value, zone: zone.value, calc: calc.value === "auto" ? "" : calc.value, rtlc: rtlc.checked, enfn: enfn.checked }); panel.hidden = true; scroller.focus(); });
+      panel.appendChild(ok);
+    }
+    // Direction flips the sheet's columns; Cell direction sets which way the text of the selected cells runs
+    function toggleSheetDir() { send({ t: "dir", dir: grid.dir === "rtl" ? "" : "rtl" }); }
+    function cellDir(d) { formatSel({ dir: d }); }
+    function hasRtlText() { for (var k in grid.cells) { if (/[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF]/.test(grid.cells[k].v || "")) { return true; } } return false; }
+    function dirControls() { return !!settingsOf().rtlc || grid.dir === "rtl" || hasRtlText(); }
+    // ---- Data > Named functions ----
+    function openFuncs(edit) {
+      panel.textContent = ""; panel.hidden = false; panel.appendChild(el("strong", "", "Named functions"));
+      (doc.funcs || []).forEach(function (f) {
+        var line = el("div", "small sheet-rule", f.name + "(" + (f.args || []).join(", ") + ") = " + f.body + "  "), ed = el("button", "ghost small", "Edit"), rm = el("button", "ghost small", "Remove"); ed.type = rm.type = "button";
+        ed.addEventListener("click", function () { openFuncs(f); }); rm.addEventListener("click", function () { send({ t: "func", tab: "", id: f.id }); panel.hidden = true; });
+        line.appendChild(ed); if (canEdit) { line.appendChild(rm); } panel.appendChild(line);
+      });
+      if (!canEdit) { return; }
+      var nm = input(edit ? edit.name : "", "Name, like MARKUP"), ds = input(edit ? edit.desc || "" : "", "What it does"), ar = input(edit ? (edit.args || []).join(", ") : "", "Arguments, like price, pct"), bd = input(edit ? edit.body : "", "Formula, like price*(1+pct)");
+      panel.appendChild(field("Function name", nm)); panel.appendChild(field("Description", ds)); panel.appendChild(field("Argument names", ar)); panel.appendChild(field("Function definition", bd));
+      var ok = el("button", "ghost small primary", edit ? "Save changes" : "Add function"); ok.type = "button";
+      ok.addEventListener("click", function () {
+        var args = ar.value.split(",").map(function (x) { return x.trim(); }).filter(Boolean), id = edit ? edit.id : ruleId(), body = bd.value.trim().replace(/^=/, "");
+        if (!S.validName(nm.value) || !body) { say2("Give the function a name of letters, digits and underscores, and a formula."); return; }
+        var f = { id: id, name: nm.value.trim(), args: args, body: body }; if (ds.value.trim()) { f.desc = ds.value.trim(); }
+        send({ t: "func", tab: "", id: id, func: f }); panel.hidden = true; scroller.focus();
+      });
+      panel.appendChild(ok);
+    }
+    // ---- Data > Column stats: what is in each column of the selection, at a glance ----
+    function columnStats() {
+      var s = norm(state.sel); panel.textContent = ""; panel.hidden = false; panel.appendChild(el("strong", "", "Column stats"));
+      var box = el("div", "sheet-stats"); panel.appendChild(box); var e2 = evaluator();
+      for (var c = s.c1; c <= Math.min(s.c2, s.c1 + 11); c++) {
+        var r0 = s.r1, head = "", vals = [], blanks = 0, r;
+        var first = cellOf(S.addr(r0, c)); if (first.v && S.fromTyped && S.fromTyped(first.v).k === "s" && s.r2 > s.r1) { head = String(first.v); r0++; }
+        var counts = {}, nums = [];
+        for (r = r0; r <= Math.min(s.r2, r0 + 49999); r++) {
+          var a = S.addr(r, c), cv = cellOf(a); if (!cv.v) { blanks++; continue; }
+          var v = e2.cell(a), shown = S.display(v, cv.f); vals.push(v); counts[shown] = (counts[shown] || 0) + 1; if (v.k === "n") { nums.push(v.n); }
+        }
+        var card = el("div", "sheet-stat"), distinct = Object.keys(counts).length;
+        card.appendChild(el("strong", "small", (head || "Column " + S.colName(c))));
+        var rows = [["Filled", vals.length], ["Empty", blanks], ["Distinct", distinct]];
+        if (nums.length) {
+          nums.sort(function (x, y) { return x - y; });
+          var sum = nums.reduce(function (x, y) { return x + y; }, 0), mid = nums.length % 2 ? nums[(nums.length - 1) / 2] : (nums[nums.length / 2 - 1] + nums[nums.length / 2]) / 2;
+          rows = rows.concat([["Min", nums[0]], ["Max", nums[nums.length - 1]], ["Sum", sum], ["Average", Math.round(sum / nums.length * 1e6) / 1e6], ["Median", mid]]);
+        }
+        rows.forEach(function (x) { card.appendChild(el("div", "small", x[0] + ": " + x[1])); });
+        var top = Object.keys(counts).sort(function (x, y) { return counts[y] - counts[x] || (x < y ? -1 : 1); }).slice(0, 6), mx = top.length ? counts[top[0]] : 1;
+        top.forEach(function (k) { var bar = el("div", "sheet-stat-bar small"), fill = el("span", "sheet-stat-fill"); fill.style.width = Math.max(4, Math.round(counts[k] / mx * 100)) + "%"; bar.appendChild(fill); bar.appendChild(el("span", "sheet-stat-lab", (k === "" ? "(blank)" : k) + "  " + counts[k])); card.appendChild(bar); });
+        box.appendChild(card);
+      }
+    }
+    // ---- Format > Theme ----
+    function openTheme() {
+      panel.textContent = ""; panel.hidden = false; panel.appendChild(el("strong", "", "Theme"));
+      var cur = settingsOf().theme || {}, host = el("div", "sheet-themes"); panel.appendChild(host);
+      THEMES.forEach(function (t) {
+        var b = el("button", "ghost small sheet-theme" + (cur.name === t.name || (!cur.name && t.name === "Simple") ? " on" : ""), t.name); b.type = "button"; b.style.fontFamily = t.font || "inherit";
+        var sw = el("span", "sheet-theme-sw"); t.colors.slice(0, 5).forEach(function (c) { var d = el("i"); d.style.background = c; sw.appendChild(d); }); b.appendChild(sw);
+        b.addEventListener("click", function () { setSettings({ theme: t.name === "Simple" ? null : { name: t.name, font: t.font, colors: t.colors } }); panel.hidden = true; scroller.focus(); });
+        host.appendChild(b);
+      });
+    }
+    // ---- slicers: a column of a block of data, filtering every chart and pivot table made from it (internal/sheets/slicers.go; Google's help 9245556) ----
+    var slicerBar = el("div", "sheet-slicers");
+    function slicerData(sl) {
+      var b = S.slicerBlock(sl), e = evaluator(), counts = {}, want = [], r;
+      if (!b) { return null; }
+      for (r = b.r1 + 1; r <= b.r2; r++) { want.push(S.addr(r, sl.crit.c)); }
+      e.warm(want);
+      want.forEach(function (a) { var cell = grid.cells[a], v = e.cell(a), t = v.k === "" ? "" : S.formatted(v, cell && cell.f).t; counts[t] = (counts[t] || 0) + 1; });
+      var vals = Object.keys(counts).sort(function (x, y) { if (x === "") { return 1; } if (y === "") { return -1; } return x.localeCompare(y, undefined, { numeric: true }); });
+      return { b: b, counts: counts, vals: vals, head: S.text(e.cell(S.addr(b.r1, sl.crit.c))) };
+    }
+    function slicerEdit(sl, patch) {
+      var n = clone(sl), k; for (k in patch) { n[k] = patch[k]; }
+      if (!canEdit) {
+        // a reader's filter stays in their own view; resetting puts back the sheet's default
+        var base = null; (S.allTabs ? S.allTabs(baseDoc || doc) : [baseDoc || doc]).forEach(function (t) { (t.slicers || []).forEach(function (x) { if (x.id === sl.id) { base = x; } }); });
+        var nc = patch.crit || n.crit, bc = base ? (base.def || { c: base.crit.c }) : null;
+        if (!patch.crit || (bc && JSON.stringify(nc) === JSON.stringify(bc))) { delete viewCrit[sl.id]; } else { viewCrit[sl.id] = nc; }
+        saveViewCrit(); ev = null; show(baseDoc || doc); state.status = "Only you see this filter."; draw(); return;
+      }
+      send({ t: "slicer", id: sl.id, slicer: n });
+    }
+    function slicerSummary(sl, d) {
+      var off = (sl.crit.hide || []).length;
+      if (sl.crit.kind) { return (COND_KINDS.filter(function (k) { return k[0] === sl.crit.kind; })[0] || ["", sl.crit.kind])[1] + (sl.crit.v1 ? " " + sl.crit.v1 : ""); }
+      return off ? (d.vals.length - off) + " of " + d.vals.length + " selected" : "All";
+    }
+    function drawSlicers() {
+      slicerBar.textContent = "";
+      var list = grid.slicers || [];
+      if (!list.length) { return; }
+      list.forEach(function (sl) {
+        var d = slicerData(sl); if (!d) { return; }
+        var card = el("div", "sheet-slicer card"); card.dataset.id = sl.id; card.setAttribute("role", "group"); card.setAttribute("aria-label", "Slicer " + (sl.title || d.head));
+        card.appendChild(el("strong", "sheet-slicer-title", sl.title || d.head));
+        card.appendChild(el("div", "small muted sheet-slicer-sum", slicerSummary(sl, d)));
+        var row = el("div", "sheet-slicer-act"), fb = el("button", "ghost small", "Filter"), eb = el("button", "ghost small", "Edit"), rb = el("button", "ghost small", "Remove");
+        [fb, eb, rb].forEach(function (b) { b.type = "button"; });
+        fb.addEventListener("click", function () { slicerFilter(sl); });
+        row.appendChild(fb);
+        if (canEdit) { eb.addEventListener("click", function () { slicerSetup(sl); }); rb.addEventListener("click", function () { send({ t: "slicer", id: sl.id }); }); row.appendChild(eb); row.appendChild(rb); }
+        card.appendChild(row); slicerBar.appendChild(card);
+      });
+      charts.appendChild(slicerBar);
+    }
+    // the filter panel of a slicer: tick the values to keep or give a condition; anyone who can see the sheet can use a slicer
+    function slicerFilter(sl) {
+      var d = slicerData(sl); if (!d) { return; }
+      panel.textContent = ""; panel.hidden = false; panel.appendChild(el("strong", "", "Slicer: " + (sl.title || d.head)));
+      var off = {}; (sl.crit.hide || []).forEach(function (h) { off[h] = true; });
+      var kind = choose(CRIT_KINDS, sl.crit.kind || ""), v1 = input(sl.crit.v1 || "", "value or formula"), v2 = input(sl.crit.v2 || "", "and");
+      panel.appendChild(field("Filter by condition", kind)); panel.appendChild(v1); panel.appendChild(v2);
+      function syncK() { var one = ["", "empty", "nempty"].indexOf(kind.value) >= 0; v1.hidden = one; v2.hidden = kind.value !== "between" && kind.value !== "nbetween"; }
+      kind.addEventListener("change", syncK); syncK();
+      var all = el("button", "ghost small", "Select all"), none = el("button", "ghost small", "Clear"), links = el("div", "small"); all.type = none.type = "button"; links.appendChild(all); links.appendChild(none); panel.appendChild(links);
+      var listEl = el("div", "sheet-flist"), boxes = []; panel.appendChild(listEl);
+      d.vals.slice(0, 500).forEach(function (t) { var rw = el("label", "sheet-fitem"), cb = el("input"); cb.type = "checkbox"; cb.checked = !off[t]; rw.appendChild(cb); rw.appendChild(document.createTextNode(" " + (t === "" ? "(Blanks)" : t) + " ")); rw.appendChild(el("span", "muted small", "(" + d.counts[t] + ")")); listEl.appendChild(rw); boxes.push({ t: t, cb: cb }); });
+      all.addEventListener("click", function () { boxes.forEach(function (b) { b.cb.checked = true; }); }); none.addEventListener("click", function () { boxes.forEach(function (b) { b.cb.checked = false; }); });
+      var ok = el("button", "ghost small primary", "Apply"), rs = el("button", "ghost small", "Reset to default"), df = el("button", "ghost small", "Set current filters as default");
+      [ok, rs, df].forEach(function (b) { b.type = "button"; if (b === df && !canEdit) { return; } panel.appendChild(b); });
+      if (!canEdit) { panel.appendChild(el("p", "small muted", "You can read this sheet, so this filter is yours alone. Other people keep seeing the sheet's own.")); }
+      function current() {
+        var nc = { c: sl.crit.c }, hide = [], listed = {};
+        boxes.forEach(function (b) { listed[b.t] = true; if (!b.cb.checked) { hide.push(b.t); } });
+        (sl.crit.hide || []).forEach(function (h) { if (!listed[h] && d.counts[h] === undefined) { hide.push(h); } });
+        if (hide.length) { nc.hide = hide; }
+        if (kind.value) { nc.kind = kind.value; nc.v1 = v1.value; if (!v2.hidden) { nc.v2 = v2.value; } }
+        return nc;
+      }
+      ok.addEventListener("click", function () { slicerEdit(sl, { crit: current() }); panel.hidden = true; scroller.focus(); });
+      df.addEventListener("click", function () { slicerEdit(sl, { crit: current(), def: current() }); panel.hidden = true; scroller.focus(); });
+      rs.addEventListener("click", function () { slicerEdit(sl, { crit: sl.def ? clone(sl.def) : { c: sl.crit.c } }); panel.hidden = true; scroller.focus(); });
+    }
+    // Data > Add a slicer, and a slicer's own settings: its data range, the column, the title, and which charts and pivot tables it drives
+    function slicerSetup(sl) {
+      var isNew = !sl, b = cleanBlock();
+      if (isNew) { sl = { id: ruleId(), title: "", range: S.addr(b.r1, b.c1) + ":" + S.addr(b.r2, b.c2), crit: { c: Math.min(Math.max(state.sel.c, b.c1), b.c2) } }; }
+      panel.textContent = ""; panel.hidden = false; panel.appendChild(el("strong", "", isNew ? "Add a slicer" : "Slicer settings"));
+      var rng = input(sl.range), ti = input(sl.title || "", "Title"), colSel = el("select", "small");
+      function fillCols() {
+        colSel.textContent = ""; var bl = S.rangesOf(rng.value.trim().toUpperCase())[0]; if (!bl) { return; }
+        for (var c = bl.c1; c <= bl.c2; c++) { var h = S.text(evaluator().cell(S.addr(bl.r1, c))), o = el("option", "", S.colName(c) + (h ? ": " + h : "")); o.value = String(c); colSel.appendChild(o); }
+        colSel.value = String(sl.crit.c); if (colSel.selectedIndex < 0) { colSel.selectedIndex = 0; }
+      }
+      rng.addEventListener("change", fillCols); fillCols();
+      panel.appendChild(field("Data range", rng)); panel.appendChild(field("Column", colSel)); panel.appendChild(field("Title", ti));
+      var targets = [], tbox = el("div", "sheet-fset"), applied = {}; (sl.apply || []).forEach(function (a) { applied[a] = true; });
+      (grid.charts || []).forEach(function (ch) { targets.push([ch.id, "Chart: " + (ch.title || ch.range)]); }); (grid.pivots || []).forEach(function (p) { targets.push([p.id, "Pivot table: " + p.src]); });
+      var every = el("input"); every.type = "checkbox"; every.checked = !(sl.apply || []).length; tbox.appendChild(checkRow("Every chart and pivot table on this data", every));
+      var tcs = targets.map(function (t) { var cb = el("input"); cb.type = "checkbox"; cb.checked = !!applied[t[0]]; tbox.appendChild(checkRow(t[1], cb)); return { id: t[0], cb: cb }; });
+      panel.appendChild(el("div", "small muted", "Apply to")); panel.appendChild(tbox);
+      var ok = el("button", "ghost small primary", isNew ? "Add slicer" : "Save"); ok.type = "button";
+      ok.addEventListener("click", function () {
+        var bl = S.rangesOf(rng.value.trim().toUpperCase())[0], col = parseInt(colSel.value, 10);
+        if (!bl || bl.r2 <= bl.r1 || isNaN(col)) { state.status = "Give a block of data with a header row and a column in it."; draw(); return; }
+        var n = clone(sl); n.range = S.addr(bl.r1, bl.c1) + ":" + S.addr(bl.r2, bl.c2); n.title = ti.value.trim(); if (col !== n.crit.c) { n.crit = { c: col }; delete n.def; }
+        var ap = every.checked ? [] : tcs.filter(function (t) { return t.cb.checked; }).map(function (t) { return t.id; }); if (ap.length) { n.apply = ap; } else { delete n.apply; }
+        if (!n.title) { delete n.title; }
+        send({ t: "slicer", id: n.id, slicer: n }); panel.hidden = true; scroller.focus();
+      });
+      panel.appendChild(ok);
+    }
+    // ---- Tools > Conditional notifications: mail people when a value in a range changes (internal/sheets/notifyrules.go; Google's help 14099459) ----
+    function notifyPanel(edit) {
+      panel.textContent = ""; panel.hidden = false; panel.appendChild(el("strong", "", "Conditional notifications"));
+      (grid.notify || []).forEach(function (r) {
+        var line = el("div", "small sheet-rule", r.name + "  watches " + r.range + (r.conds && r.conds.length ? " when " + r.conds.map(function (c) { return (COND_KINDS.filter(function (k) { return k[0] === c.kind; })[0] || ["", c.kind])[1] + (c.v1 ? " " + c.v1 : ""); }).join(" and ") : "") + "  to " + ((r.to || []).concat(r.torange ? ["the addresses in " + r.torange] : [])).join(", ") + "  "), eb = el("button", "ghost small", "Edit"), rb = el("button", "ghost small", "Remove"); eb.type = rb.type = "button";
+        eb.addEventListener("click", function () { notifyPanel(r); }); rb.addEventListener("click", function () { send({ t: "notify", id: r.id }); panel.hidden = true; });
+        if (canEdit) { line.appendChild(eb); line.appendChild(rb); } panel.appendChild(line);
+      });
+      var hist = el("button", "ghost small", "View trigger history"); hist.type = "button"; hist.addEventListener("click", notifyHistory); panel.appendChild(hist);
+      if (!canEdit) { return; }
+      var nm = input(edit ? edit.name : "", "Rule name"), tr = input(edit ? edit.range : selRange(), "Column or range to watch, like C2:C99");
+      var cond = choose([["", "No extra condition"]].concat(CRIT_KINDS.filter(function (k) { return k[0]; })), edit && edit.conds && edit.conds[0] ? edit.conds[0].kind : ""), cr = input(edit && edit.conds && edit.conds[0] ? edit.conds[0].range : "", "Cell range the condition reads, like C2:C99"), cv = input(edit && edit.conds && edit.conds[0] ? edit.conds[0].v1 || "" : "", "value"), cv2 = input(edit && edit.conds && edit.conds[0] ? edit.conds[0].v2 || "" : "", "and");
+      var to = input(edit ? (edit.to || []).join(", ") : "", "Email addresses, separated by commas"), tor = input(edit ? edit.torange || "" : "", "Or a range of cells holding addresses");
+      panel.appendChild(field("Rule name", nm)); panel.appendChild(field("Notify when a value changes in", tr)); panel.appendChild(field("Only if", cond)); panel.appendChild(cr); panel.appendChild(cv); panel.appendChild(cv2);
+      panel.appendChild(field("Send to", to)); panel.appendChild(tor);
+      function syncC() { var on = !!cond.value, one = ["empty", "nempty"].indexOf(cond.value) >= 0; cr.hidden = !on; cv.hidden = !on || one; cv2.hidden = cond.value !== "between" && cond.value !== "nbetween"; }
+      cond.addEventListener("change", syncC); syncC();
+      var ok = el("button", "ghost small primary", edit ? "Save rule" : "Add rule"); ok.type = "button";
+      ok.addEventListener("click", function () {
+        var id = edit ? edit.id : ruleId(), r = { id: id, name: nm.value.trim(), range: tr.value.trim().toUpperCase() };
+        var addrs = to.value.split(/[,;\s]+/).filter(Boolean); if (addrs.length) { r.to = addrs; } if (tor.value.trim()) { r.torange = tor.value.trim().toUpperCase(); }
+        if (cond.value) { var c = { range: cr.value.trim().toUpperCase(), kind: cond.value }; if (!cv.hidden && cv.value !== "") { c.v1 = cv.value; } if (!cv2.hidden && cv2.value !== "") { c.v2 = cv2.value; } r.conds = [c]; }
+        if (!r.name) { say2("Name the rule."); return; }
+        if (!notifyOk2(r)) { say2("Check the rule: it needs a range to watch, valid email addresses or a range of them, and condition ranges as tall as the watched range."); return; }
+        send({ t: "notify", id: id, notify: r }); panel.hidden = true; scroller.focus();
+      });
+      panel.appendChild(ok);
+    }
+    function notifyOk2(r) { try { S.apply(doc, { t: "notify", id: r.id, notify: r, tab: active }); return true; } catch (_) { return false; } }
+    function notifyHistory() {
+      panel.textContent = ""; panel.hidden = false; panel.appendChild(el("strong", "", "Trigger history, last 30 days"));
+      var rule = input("", "Filter by rule name"), st = choose([["", "Any status"], ["successful", "Successful"], ["failed", "Failed"], ["partial", "Partial"]], ""), host = el("div", "sheet-nhist");
+      var row = el("div", "sheet-panel-row"); row.appendChild(rule); row.appendChild(st); panel.appendChild(row); panel.appendChild(host);
+      function load() {
+        host.textContent = "";
+        fetch("/sheets/" + docId + "/notifications/history?rule=" + encodeURIComponent(rule.value) + "&status=" + encodeURIComponent(st.value), { credentials: "same-origin" }).then(function (r) { return r.json(); }).then(function (d) {
+          if (!(d.runs || []).length) { host.appendChild(el("div", "small muted", "No notifications in the last 30 days.")); return; }
+          d.runs.forEach(function (x) { host.appendChild(el("div", "small sheet-rule", new Date(x.at).toLocaleString() + "  " + x.rule + "  " + x.status + "  cells " + x.cells + "  to " + (x.recipients || []).join(", ") + (x.detail ? "  (" + x.detail + ")" : ""))); });
+        }).catch(function () { host.appendChild(el("div", "small muted", "The history could not be read.")); });
+      }
+      rule.addEventListener("input", load); st.addEventListener("change", load); load();
+    }
+    // ---- timeline views: cards drawn from the rows of a block of data (internal/sheets/timelines.go; Google's help 12935277 and 12934572) ----
+    var tlHost = el("div", "sheet-timelines");
+    var TL_PPD = { days: 44, weeks: 16, months: 4.2, quarters: 1.4, years: 0.36, multiyear: 0.08 }, DAY_MS = 86400000, MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    function serialDate(n) { return new Date(Math.round((n - 25569) * DAY_MS)); }
+    function dayOf(n) { return serialDate(n).getUTCDay(); }
+    function tlDateAt(a) { var v = evaluator().cell(a); if (v.k === "n") { return Math.floor(v.n); } if (v.k === "s") { var d = S.dateSerial(v.s.trim()); return d === null ? null : Math.floor(d); } return null; }
+    function tlDays(a) {
+      var v = evaluator().cell(a); if (v.k === "n") { return v.n; }
+      if (v.k === "s") { var m = /^(\d+):(\d{1,2}):(\d{1,2})$/.exec(v.s.trim()); if (m) { return (+m[1] * 3600 + +m[2] * 60 + +m[3]) / 86400; } var f = parseFloat(v.s); return isNaN(f) ? null : f; }
+      return null;
+    }
+    function addWorkdays(start, n) { var d = start, left = Math.max(0, Math.ceil(n) - 1); while (left > 0) { d++; if (dayOf(d) !== 0 && dayOf(d) !== 6) { left--; } } return d; }
+    function tlCards(tl) {
+      var b = S.rangesOf(tl.range)[0], out = [], r, ci = function (l) { return l ? S.colIndex(l) : -1; }, cT = ci(tl.title), cS = ci(tl.start), cE = ci(tl.end), cD = ci(tl.dur), cC = ci(tl.color), cX = ci(tl.detail), cG = ci(tl.group);
+      if (!b) { return out; }
+      for (r = b.r1 + 1; r <= b.r2; r++) {
+        var st = tlDateAt(S.addr(r, cS)); if (st === null) { continue; }
+        var en = st;
+        if (cE >= 0) { var e2 = tlDateAt(S.addr(r, cE)); en = e2 === null || e2 < st ? st : e2; }
+        else if (cD >= 0) { var dd = tlDays(S.addr(r, cD)); if (dd !== null && dd > 0) { en = tl.nowe ? addWorkdays(st, dd) : st + Math.ceil(dd) - 1; } }
+        var ca = cC >= 0 ? S.addr(r, cC) : "", cf = ca ? (grid.cells[ca] && grid.cells[ca].f) || {} : {};
+        out.push({ r: r, title: S.text(evaluator().cell(S.addr(r, cT))), start: st, end: en, detail: cX >= 0 ? S.text(evaluator().cell(S.addr(r, cX))) : "", group: cG >= 0 ? S.text(evaluator().cell(S.addr(r, cG))) : "", cval: cC >= 0 ? S.text(evaluator().cell(ca)) : "", fill: cf.bg || "", ca: ca });
+      }
+      return out;
+    }
+    function tickLabel(iv, d) {
+      var y = d.getUTCFullYear(), m = d.getUTCMonth();
+      if (iv === "days") { return ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][d.getUTCDay()] + " " + d.getUTCDate(); }
+      if (iv === "weeks") { return MONTHS[m] + " " + d.getUTCDate(); }
+      if (iv === "months") { return MONTHS[m] + " " + y; }
+      if (iv === "quarters") { return "Q" + (Math.floor(m / 3) + 1) + " " + y; }
+      if (iv === "years") { return String(y); }
+      return y + "-" + (y + 4);
+    }
+    function tlTicks(iv, lo, hi) {
+      var out = [], d = serialDate(lo), y = d.getUTCFullYear(), m = d.getUTCMonth(), t;
+      function ser(yy, mm, dd) { return Math.floor(Date.UTC(yy, mm, dd) / DAY_MS) + 25569; }
+      if (iv === "days") { for (t = lo; t <= hi; t++) { out.push(t); } }
+      else if (iv === "weeks") { t = lo - ((dayOf(lo) + 6) % 7); for (; t <= hi; t += 7) { out.push(t); } }
+      else if (iv === "months") { for (t = ser(y, m, 1); t <= hi; m++, t = ser(y, m, 1)) { out.push(t); } }
+      else if (iv === "quarters") { m = Math.floor(m / 3) * 3; for (t = ser(y, m, 1); t <= hi; m += 3, t = ser(y, m, 1)) { out.push(t); } }
+      else if (iv === "years") { for (t = ser(y, 0, 1); t <= hi; y++, t = ser(y, 0, 1)) { out.push(t); } }
+      else { y = Math.floor(y / 5) * 5; for (t = ser(y, 0, 1); t <= hi; y += 5, t = ser(y, 0, 1)) { out.push(t); } }
+      return out;
+    }
+    function drawTimelines() {
+      tlHost.textContent = "";
+      var list = grid.timelines || [];
+      if (!list.length) { return; }
+      list.forEach(function (tl) {
+        var box = el("figure", "sheet-timeline card"); box.dataset.id = tl.id;
+        var cap = el("figcaption", "small sheet-tl-bar"), iv = tl.iv || "weeks", mode = tl.mode || "comfortable", zoom = tl.zoom || 100;
+        cap.appendChild(el("strong", "", tl.name + " "));
+        function edit(patch) { var n = clone(tl), k; for (k in patch) { if (patch[k] === "" || patch[k] === false || patch[k] === 0) { delete n[k]; } else { n[k] = patch[k]; } } send({ t: "tview", id: tl.id, tview: n }); }
+        var ivSel = choose([["days", "Days"], ["weeks", "Weeks"], ["months", "Months"], ["quarters", "Quarters"], ["years", "Years"], ["multiyear", "Multiyear"]], iv), mdSel = choose([["comfortable", "Comfortable"], ["condensed", "Condensed"], ["collapsed", "Show cards in collapsed view"]], mode), zmSel = choose([25, 50, 75, 100, 150, 200, 300, 400].map(function (z) { return [String(z), z + "%"]; }), String(zoom));
+        ivSel.setAttribute("aria-label", "Timeline interval"); mdSel.setAttribute("aria-label", "View mode"); zmSel.setAttribute("aria-label", "Zoom");
+        ivSel.addEventListener("change", function () { edit({ iv: ivSel.value }); }); mdSel.addEventListener("change", function () { edit({ mode: mdSel.value }); }); zmSel.addEventListener("change", function () { edit({ zoom: +zmSel.value === 100 ? 0 : +zmSel.value }); });
+        [ivSel, mdSel, zmSel].forEach(function (n) { n.disabled = !canEdit; cap.appendChild(n); cap.appendChild(document.createTextNode(" ")); });
+        var today = el("button", "ghost small", "Today"), clip = el("button", "ghost small", tl.clip ? "Text overflow" : "Text clip"), st = el("button", "ghost small", "Settings"), rm = el("button", "ghost small", "Remove");
+        [today, clip, st, rm].forEach(function (b) { b.type = "button"; });
+        cap.appendChild(today); if (canEdit) { cap.appendChild(clip); cap.appendChild(st); cap.appendChild(rm); }
+        var tdl = "/sheets/" + docId + "/timelines/" + tl.id;
+        [["Download picture", "svg", "Download this timeline as a picture"], ["Download PDF", "pdf", "Download this timeline as a PDF"]].forEach(function (d) { var a = el("a", "button ghost small", d[0]); a.href = tdl + "/export/" + d[1]; a.setAttribute("download", ""); a.title = d[2]; cap.appendChild(a); });
+        var pr = el("button", "ghost small", "Print"), pb = el("button", "ghost small", "Publish"); pr.type = pb.type = "button"; pr.title = "Print this timeline"; pb.title = "Share a read only link to this timeline";
+        pr.addEventListener("click", function () { var f = document.createElement("iframe"); f.style.cssText = "position:fixed;width:0;height:0;border:0;right:0;bottom:0"; f.src = tdl + "/export/html"; document.body.appendChild(f); setTimeout(function () { f.remove(); }, 60000); });
+        pb.addEventListener("click", function () { timelinePublish(tl, tdl); });
+        cap.appendChild(pr); cap.appendChild(pb);
+        clip.addEventListener("click", function () { edit({ clip: !tl.clip }); }); st.addEventListener("click", function () { timelineSetup(tl); }); rm.addEventListener("click", function () { send({ t: "tview", id: tl.id }); });
+        box.appendChild(cap);
+        var cards = tlCards(tl), scroll = el("div", "sheet-tl-scroll"), ppd = TL_PPD[iv] * zoom / 100;
+        if (!cards.length) { scroll.appendChild(el("div", "small muted sheet-tl-empty", "No card has a start date yet. Put dates in the start column.")); box.appendChild(scroll); tlHost.appendChild(box); return; }
+        var lo = Math.min.apply(null, cards.map(function (c) { return c.start; })), hi = Math.max.apply(null, cards.map(function (c) { return c.end; })), nowD = Math.floor(Date.now() / DAY_MS) + 25569;
+        lo = Math.min(lo, nowD) - 3; hi = Math.max(hi, nowD) + 7;
+        var width = Math.max(300, Math.round((hi - lo + 1) * ppd)), inner = el("div", "sheet-tl-inner"); inner.style.width = width + "px";
+        var axis = el("div", "sheet-tl-axis");
+        tlTicks(iv, lo, hi).forEach(function (t) { var tk = el("span", "sheet-tl-tick", tickLabel(iv, serialDate(t))); tk.style.left = Math.round((t - lo) * ppd) + "px"; axis.appendChild(tk); });
+        inner.appendChild(axis);
+        var lh = mode === "condensed" ? 24 : 34, lanes = {}, laneN = 0, pal = {}, palN = 0, colors = themeColors();
+        cards.forEach(function (c) {
+          var key = mode === "collapsed" ? (tl.group ? c.group : "") : (tl.group ? "g:" + c.group : "r:" + c.r);
+          if (lanes[key] === undefined) { lanes[key] = laneN++; }
+          c.lane = lanes[key];
+          if (!c.fill) { var ck = tl.color ? c.cval : ""; if (pal[ck] === undefined) { pal[ck] = colors[palN++ % colors.length]; } c.fill = pal[ck]; }
+        });
+        inner.style.height = (30 + laneN * lh) + "px";
+        var tdx = el("div", "sheet-tl-today"); tdx.style.left = Math.round((nowD - lo + .5) * ppd) + "px"; tdx.title = "Today"; inner.appendChild(tdx);
+        cards.forEach(function (c) {
+          var cd = el("button", "sheet-tl-card" + (tl.clip ? " clip" : ""), c.title || "(untitled)"); cd.type = "button";
+          cd.style.left = Math.round((c.start - lo) * ppd) + "px"; cd.style.width = Math.max(10, Math.round((c.end - c.start + 1) * ppd)) + "px"; cd.style.top = (30 + c.lane * lh) + "px"; cd.style.height = (lh - 4) + "px"; cd.style.background = c.fill;
+          cd.title = c.title + " (" + serialDate(c.start).toISOString().slice(0, 10) + " to " + serialDate(c.end).toISOString().slice(0, 10) + ")";
+          cd.addEventListener("click", function () { if (cd.dataset.dragged) { delete cd.dataset.dragged; return; } timelineCard(tl, c); });
+          if (canEdit) { cardDrag(cd, tl, c, ppd); }
+          inner.appendChild(cd);
+        });
+        scroll.appendChild(inner); box.appendChild(scroll); tlHost.appendChild(box);
+        today.addEventListener("click", function () { scroll.scrollLeft = Math.max(0, (nowD - lo) * ppd - scroll.clientWidth / 2); });
+        scroll.scrollLeft = Math.max(0, (nowD - lo) * ppd - scroll.clientWidth / 2);
+      });
+      charts.appendChild(tlHost);
+    }
+    // dragging a card along the axis moves its dates by whole days, and the dates are written back into the rows
+    function dateText(cell, serialN) {
+      var raw = String(cell.v || "").trim(), d = serialDate(serialN), y = d.getUTCFullYear(), m = d.getUTCMonth() + 1, dd = d.getUTCDate(), p2 = function (n) { return (n < 10 ? "0" : "") + n; };
+      if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) { return y + "-" + p2(m) + "-" + p2(dd); }
+      if (/^\d{1,2}\/\d{1,2}\/\d{4}$/.test(raw)) { return m + "/" + dd + "/" + y; }
+      return String(serialN);
+    }
+    function cardDrag(cd, tl, c, ppd) {
+      cd.addEventListener("pointerdown", function (e) {
+        if (e.button !== 0) { return; }
+        var x0 = e.clientX, moved = 0;
+        function mv(ev) { var dx = ev.clientX - x0; moved = Math.round(dx / ppd); if (Math.abs(dx) > 4) { cd.dataset.dragged = "1"; } cd.style.transform = "translateX(" + Math.round(moved * ppd) + "px)"; }
+        function up() {
+          document.removeEventListener("pointermove", mv); document.removeEventListener("pointerup", up);
+          cd.style.transform = "";
+          if (!moved) { return; }
+          var cells = [], sa = S.addr(c.r, S.colIndex(tl.start)), ea = tl.end ? S.addr(c.r, S.colIndex(tl.end)) : "";
+          var sc = cellOf(sa), ec = ea ? cellOf(ea) : null;
+          if (/^=/.test(sc.v || "") || (ec && /^=/.test(ec.v || ""))) { state.status = "This card's dates come from formulas, so it cannot be dragged."; draw(); return; }
+          cells.push({ c: sa, v: dateText(sc, c.start + moved) });
+          if (ec) { cells.push({ c: ea, v: dateText(ec, c.end + moved) }); }
+          setCells(cells);
+        }
+        document.addEventListener("pointermove", mv); document.addEventListener("pointerup", up);
+      });
+    }
+    function timelinePublish(tl, tdl) {
+      panel.textContent = ""; panel.hidden = false; panel.appendChild(el("strong", "", "Publish " + tl.name));
+      var body = el("div"); panel.appendChild(body);
+      var close = el("button", "ghost small", "Close"); close.type = "button"; close.addEventListener("click", function () { panel.hidden = true; scroller.focus(); });
+      function call(act, post) { return fetch(tdl + "/" + act, { method: post ? "POST" : "GET", credentials: "same-origin", headers: { Accept: "application/json" } }).then(function (r) { return r.json().then(function (j) { if (!r.ok) { throw new Error(j.error || "failed"); } return j; }); }); }
+      function show(j) {
+        body.textContent = "";
+        if (!j.published) {
+          body.appendChild(el("p", "small", "Anyone with the link can read this timeline, with no sign in. They cannot change anything. You can stop at any time and the link stops working."));
+          var go = el("button", "primary small", "Publish"); go.type = "button"; go.disabled = !j.canManage;
+          go.addEventListener("click", function () { call("publish", true).then(show).catch(function (x) { body.appendChild(el("p", "small", x.message)); }); }); body.appendChild(go);
+          if (!j.canManage) { body.appendChild(el("p", "small", "Only someone who can edit the sheet publishes it.")); }
+          return;
+        }
+        var url = window.location.origin + j.path;
+        body.appendChild(el("p", "small", "This timeline is published. Anyone with this link can read it."));
+        var link = el("input"); link.readOnly = true; link.value = url; link.setAttribute("aria-label", "Public link"); link.style.width = "100%"; body.appendChild(link);
+        var cp = el("button", "ghost small", "Copy link"); cp.type = "button"; cp.addEventListener("click", function () { link.select(); if (navigator.clipboard) { navigator.clipboard.writeText(url).catch(function () {}); } cp.textContent = "Copied"; }); body.appendChild(cp);
+        var open = el("a", "button small", "Open"); open.href = url; open.target = "_blank"; open.rel = "noopener"; body.appendChild(open);
+        var code = el("textarea"); code.readOnly = true; code.rows = 3; code.style.width = "100%"; code.setAttribute("aria-label", "Embed code"); code.value = '<iframe src="' + url + '" width="960" height="420" frameborder="0"></iframe>'; body.appendChild(code);
+        if (j.canManage) { var stop = el("button", "ghost small", "Stop publishing"); stop.type = "button"; stop.addEventListener("click", function () { call("unpublish", true).then(show).catch(function () {}); }); body.appendChild(stop); }
+      }
+      call("publish", false).then(show).catch(function (x) { body.textContent = x.message; });
+      panel.appendChild(close);
+    }
+    // a card's details: its row, with the source row to edit and a color that is written back to the sheet
+    function timelineCard(tl, c) {
+      panel.textContent = ""; panel.hidden = false; panel.appendChild(el("strong", "", c.title || "(untitled)"));
+      panel.appendChild(el("div", "small", "Start " + serialDate(c.start).toISOString().slice(0, 10) + "   End " + serialDate(c.end).toISOString().slice(0, 10)));
+      if (c.detail) { panel.appendChild(el("div", "small", c.detail)); }
+      if (c.group) { panel.appendChild(el("div", "small muted", "Group: " + c.group)); }
+      var ed = el("button", "ghost small", "Edit data"); ed.type = "button";
+      ed.addEventListener("click", function () { state.sel = { r: c.r, c: S.colIndex(tl.start), r2: c.r, c2: S.colIndex(tl.start) }; scroller.scrollTop = Math.max(0, topOf(c.r) - 60); state.scrollTop = scroller.scrollTop; panel.hidden = true; draw(); scroller.focus(); });
+      panel.appendChild(ed);
+      if (canEdit && c.ca) {
+        var look = (grid.cond && grid.cond.length && evaluator().pre) ? evaluator().pre.look(c.ca) : null;
+        if (look && look.bg) { panel.appendChild(el("div", "small muted", "A conditional format sets this card's color, so it cannot be changed here.")); }
+        else {
+          var ci = colorIn(/^#[0-9a-f]{6}$/i.test(c.fill) ? c.fill : "#1c7ed6"); panel.appendChild(field("Card color", ci));
+          ci.addEventListener("change", function () { var old = (cellOf(c.ca).f) || {}, f = {}, q; for (q in old) { f[q] = old[q]; } f.bg = ci.value; setCells([{ c: c.ca, f: f }]); });
+        }
+      }
+    }
+    function timelineSetup(tl) {
+      var isNew = !tl, b = cleanBlock();
+      if (isNew) {
+        tl = { id: ruleId(), name: "Timeline", range: S.addr(b.r1, b.c1) + ":" + S.addr(b.r2, b.c2) };
+        var heads = [], c, dateCols = [], textCol = -1;
+        for (c = b.c1; c <= b.c2; c++) { heads.push(c); var first = tlDateAt(S.addr(b.r1 + 1, c)); if (first !== null) { dateCols.push(c); } else if (textCol < 0) { textCol = c; } }
+        tl.title = S.colName(textCol >= 0 ? textCol : b.c1); if (dateCols.length) { tl.start = S.colName(dateCols[0]); if (dateCols.length > 1) { tl.end = S.colName(dateCols[1]); } }
+      }
+      panel.textContent = ""; panel.hidden = false; panel.appendChild(el("strong", "", isNew ? "Insert a timeline" : "Timeline settings"));
+      var rng = input(tl.range), nm = input(tl.name), sels = {}, nowe = el("input"); nowe.type = "checkbox"; nowe.checked = !tl.nowe;
+      function cols() { var bl = S.rangesOf(rng.value.trim().toUpperCase())[0], o = [["", "None"]]; if (!bl) { return o; } for (var c = bl.c1; c <= bl.c2; c++) { var h = S.text(evaluator().cell(S.addr(bl.r1, c))); o.push([S.colName(c), S.colName(c) + (h ? ": " + h : "")]); } return o; }
+      var wrap = el("div", "sheet-fset");
+      function build() {
+        wrap.textContent = ""; var o = cols();
+        [["title", "Card title"], ["start", "Start date"], ["end", "End date"], ["dur", "Duration (days or hh:mm:ss, used with no end date)"], ["color", "Card color"], ["detail", "Card detail"], ["group", "Card group"]].forEach(function (f) {
+          var sl = choose(o, tl[f[0]] || ""); sl.value = tl[f[0]] || ""; if (sl.selectedIndex < 0) { sl.selectedIndex = 0; } sels[f[0]] = sl; wrap.appendChild(field(f[1], sl));
+        });
+      }
+      rng.addEventListener("change", function () { Object.keys(sels).forEach(function (k) { tl[k] = sels[k].value; }); build(); });
+      build();
+      panel.appendChild(field("Data range", rng)); panel.appendChild(field("Name", nm)); panel.appendChild(wrap); panel.appendChild(checkRow("Include weekends when you use a duration", nowe));
+      var ok = el("button", "ghost small primary", isNew ? "OK" : "Save"); ok.type = "button";
+      ok.addEventListener("click", function () {
+        var bl = S.rangesOf(rng.value.trim().toUpperCase())[0], n = clone(tl), k;
+        if (!bl) { state.status = "Give the block of data, header row first."; draw(); return; }
+        n.range = S.addr(bl.r1, bl.c1) + ":" + S.addr(bl.r2, bl.c2); n.name = nm.value.trim() || "Timeline";
+        for (k in sels) { if (sels[k].value) { n[k] = sels[k].value; } else { delete n[k]; } }
+        if (!nowe.checked) { n.nowe = true; } else { delete n.nowe; }
+        if (!n.start || !n.title || (!n.end && !n.dur)) { state.status = "A timeline needs a card title, a start date, and an end date or a duration."; draw(); return; }
+        send({ t: "tview", id: n.id, tview: n }); panel.hidden = true; scroller.focus();
+      });
+      panel.appendChild(ok);
+    }
     function selectAll() { state.sel = { r: 0, c: 0, r2: rowsN() - 1, c2: colsN() - 1 }; draw(); }
 
     // ---- small commands the toolbar and menus share ----
@@ -2409,6 +3003,7 @@
         submenu(p, "Download", function (sp, q) { dl.forEach(function (d) { link(sp, d[0], d[1], q); }); }, pth);
         row(p, "Print (PDF)", "Ctrl+P", printPdf, true, pth);
         K(p, "Filter/Print setup", "Print setup", "", pth);
+        row(p, "Settings", "", openSettings, true, pth);
         sep(p);
         if (histHref) { link(p, "Version history", histHref, pth); }
         row(p, "Move to archive", "", function () { if (archive && window.confirm("Archive this sheet? It can be restored from the archive.")) { archive.requestSubmit(); } }, false, pth);
@@ -2451,6 +3046,7 @@
         row(p, "Sheet", "Shift+F11", addSheetTab, false, pth); sep(p);
         submenu(p, "Chart", function (sp, q) { K(sp, "Chart the selection/Bar", "Bar chart", "", q); K(sp, "Chart the selection/Line", "Line chart", "", q); K(sp, "Chart the selection/Pie", "Pie chart", "", q); selSub(sp, "More charts", "Chart the selection/More charts", q); }, pth);
         K(p, "Filter/Pivot table", "Pivot table", "", pth);
+        row(p, "Timeline", "", function () { timelineSetup(null); }, false, pth);
         submenu(p, "Function", function (sp, q) { ["SUM", "AVERAGE", "COUNT", "MAX", "MIN"].forEach(function (f) { row(sp, f, "", function () { insertFunction(f); }, false, q); }); row(sp, "More: type = in a cell", "", function () { beginEdit("=", true); }, false, q); }, pth);
         row(p, "Link", "Ctrl+K", insertLink, false, pth); row(p, "Picture in cell", "", insertImage, false, pth);
         submenu(p, "Smart chips", function (sp, q) { row(sp, "Person", "", function () { insertChip("person"); }, false, q); row(sp, "Date", "", function () { insertChip("date"); }, false, q); row(sp, "File", "", function () { insertChip("file"); }, false, q); K(sp, "Rules/Validation", "Dropdown", "", q); }, pth);
@@ -2470,16 +3066,26 @@
         submenu(p, "Table", function (sp, q) { row(sp, "Rename the table", "", renameTable, false, q); row(sp, "Banded rows on or off", "", bandTable, false, q); row(sp, "Remove the table", "", removeTable, false, q); }, pth); sep(p);
         selSub(p, "Borders", "Borders/Borders", pth); ctl(p, "Borders/Border style", "Border style"); ctl(p, "Borders/Border color", "Border color"); sep(p);
         K(p, "Rules/Format rules", "Conditional formatting", "", pth); sep(p);
+        row(p, "Alternating colors", "", alternatingPanel, false, pth);
+        row(p, "Theme", "", openTheme, false, pth);
+        submenu(p, "Right to left", function (sp, q) { row(sp, "Sheet direction: right to left", "", toggleSheetDir, false, q); row(sp, "Cell direction: right to left", "", function () { cellDir("rtl"); }, false, q); row(sp, "Cell direction: left to right", "", function () { cellDir("ltr"); }, false, q); }, pth);
         row(p, "Tab color", "", function () { tabColorPanel(active); }, false, pth);
         row(p, "Clear formatting", "Ctrl+\\", clearFormats, false, pth);
       }],
       ["Data", function (p, pth) {
-        selSub(p, "Sort range", "Data/Sort", pth); sep(p);
+        selSub(p, "Sort range", "Data/Sort", pth); row(p, "Randomize range", "", randomizeRange, false, pth); sep(p);
         K(p, "Filter/Filter", "Create a filter", "", pth); K(p, "Filter/Filter views", "Filter views", "", pth); sep(p);
         K(p, "Filter/Pivot table", "Pivot table", "", pth); K(p, "Filter/Named ranges", "Named ranges", "", pth); K(p, "Filter/Protect", "Protect sheets and ranges", "", pth); sep(p);
-        K(p, "Rules/Validation", "Data validation", "", pth);
+        K(p, "Rules/Validation", "Data validation", "", pth); sep(p);
+        submenu(p, "Data cleanup", function (sp, q) { row(sp, "Remove duplicates", "", removeDuplicatesPanel, false, q); row(sp, "Trim whitespace", "", trimWhitespace, false, q); }, pth);
+        row(p, "Split text to columns", "", splitTextPanel, false, pth);
+        sep(p);
+        row(p, "Add a slicer", "", function () { slicerSetup(null); }, false, pth);
+        row(p, "Column stats", "", columnStats, true, pth);
+        row(p, "Named functions", "", function () { openFuncs(null); }, true, pth);
       }],
       ["Tools", function (p, pth) {
+        row(p, "Conditional notifications", "", function () { notifyPanel(null); }, true, pth);
         K(p, "Filter/Comment", "Comment", "Ctrl+Alt+M", pth); K(p, "Filter/Note", "Note", "Shift+F2", pth); K(p, "Filter/Comments", "Show or hide the comments", "", pth);
         K(p, "Filter/History", "History of the selected cells", "", pth); sep(p);
         row(p, "Input tools", "Ctrl+Shift+K", function () { if (window.HearthInput) { window.HearthInput.openPanel(null); } }, true, pth);
@@ -2520,20 +3126,37 @@
     zoomSel.addEventListener("change", function () { setZoom(+zoomSel.value / 100); scroller.focus(); });
     // Ctrl+wheel and a pinch zoom the grid, not the browser's page, one menu level at a time, and the cell under the pointer stays under it
     var wheelAcc = 0;
+    var ZOOM_LEVELS = [50, 75, 90, 100, 125, 150, 200];
+    // zoomGridTo moves the grid to a menu level and keeps the cell under the pointer under it
+    function zoomGridTo(nx, clientX, clientY) {
+      var cur = Math.round(ZOOM * 100);
+      if (nx === cur) { return; }
+      var sr = scroller.getBoundingClientRect(), px = clientX - sr.left, py = clientY - sr.top, k = nx / cur;
+      setZoom(nx / 100); zoomSel.value = String(nx); paint();
+      scroller.scrollTop = Math.max(0, (scroller.scrollTop + py) * k - py); scroller.scrollLeft = Math.max(0, (scroller.scrollLeft + px) * k - px);
+      state.scrollTop = scroller.scrollTop; state.scrollLeft = scroller.scrollLeft; draw();
+    }
     scroller.addEventListener("wheel", function (e) {
       if (!e.ctrlKey && !e.metaKey) { return; }
       e.preventDefault();
       wheelAcc += e.deltaMode !== 0 ? e.deltaY * 50 : e.deltaY;
       if (Math.abs(wheelAcc) < 40) { return; }
       var dir = wheelAcc < 0 ? 1 : -1; wheelAcc = 0;
-      var levels = [50, 75, 90, 100, 125, 150, 200], cur = Math.round(ZOOM * 100), i = levels.indexOf(cur);
-      var nx = levels[Math.max(0, Math.min(levels.length - 1, i + dir))];
-      if (nx === cur) { return; }
-      var sr = scroller.getBoundingClientRect(), px = e.clientX - sr.left, py = e.clientY - sr.top, k = nx / cur;
-      setZoom(nx / 100); zoomSel.value = String(nx); paint();
-      scroller.scrollTop = Math.max(0, (scroller.scrollTop + py) * k - py); scroller.scrollLeft = Math.max(0, (scroller.scrollLeft + px) * k - px);
-      state.scrollTop = scroller.scrollTop; state.scrollLeft = scroller.scrollLeft; draw();
+      var cur = Math.round(ZOOM * 100), i = ZOOM_LEVELS.indexOf(cur);
+      zoomGridTo(ZOOM_LEVELS[Math.max(0, Math.min(ZOOM_LEVELS.length - 1, i + dir))], e.clientX, e.clientY);
     }, { passive: false });
+    // Safari reports a trackpad pinch as gesture events (scale runs from 1 at the start of the pinch) and sends no wheel events: the grid follows the pinch one menu level at a time
+    // The pinch is followed on the document once it starts on the grid, because the grid redraws its cells while it zooms and a pinch aimed at a cell that has been redrawn would otherwise stop
+    var gestureBase = 1, gestureOn = false;
+    scroller.addEventListener("gesturestart", function (e) { e.preventDefault(); gestureOn = true; gestureBase = ZOOM; }, { passive: false });
+    document.addEventListener("gesturechange", function (e) {
+      if (!gestureOn) { return; }
+      e.preventDefault();
+      var want = gestureBase * e.scale * 100, best = ZOOM_LEVELS[0];
+      ZOOM_LEVELS.forEach(function (l) { if (Math.abs(l - want) < Math.abs(best - want)) { best = l; } });
+      zoomGridTo(best, e.clientX, e.clientY);
+    }, { passive: false });
+    document.addEventListener("gestureend", function (e) { if (!gestureOn) { return; } gestureOn = false; e.preventDefault(); }, { passive: false });
     tbBtn("undo", "Undo (Ctrl+Z)", doUndo); tbBtn("redo", "Redo (Ctrl+Y)", doRedo); tbBtn("print", "Print (Ctrl+P)", printPdf, true);
     tbBtn("paint", "Paint format (copy the look of the selected cell, then click where it goes)", paintFormat);
     tsep(); ctxbar.appendChild(zoomSel); HC.adopt(zoomSel, { tip: "Zoom", width: "4.4rem" }); tsep();
@@ -2559,6 +3182,8 @@
     actDD("alignl", "Horizontal align", [["Left", function () { P("Align/Left"); }], ["Center", function () { P("Align/Center"); }], ["Right", function () { P("Align/Right"); }]]);
     selDD("valign", "Vertical align", pool["Align/Vertical alignment"]); selDD("wrap", "Text wrapping", pool["Align/Text wrapping"]); selDD("rotate", "Text rotation", pool["Align/Text rotation"]);
     tsep();
+    dirBtn = tbTxt("&#8646; RTL", "Direction: flip the sheet's columns right to left", toggleSheetDir); cdirBtn = tbTxt("&para; RTL", "Cell direction: run the selected text right to left or back", function () { cellDir((cellOf(S.addr(state.sel.r, state.sel.c)).f || {}).dir === "rtl" ? "ltr" : "rtl"); });
+    ctxbar.appendChild(calcBtn); tsep();
     tbBtn("link", "Insert link (Ctrl+K)", insertLink); tbBtn("comment", "Insert comment (Ctrl+Alt+M)", function () { P("Filter/Comment"); }, true);
     actDD("chart", "Insert chart", [["Bar chart", function () { P("Chart the selection/Bar"); }], ["Line chart", function () { P("Chart the selection/Line"); }], ["Pie chart", function () { P("Chart the selection/Pie"); }]].concat(Array.prototype.slice.call((pool["Chart the selection/More charts"] || { options: [] }).options, 1).map(function (o) { return [o.textContent, function () { PS("Chart the selection/More charts", o.value); }]; })));
     tbBtn("filter", "Create a filter", function () { P("Filter/Filter"); });
