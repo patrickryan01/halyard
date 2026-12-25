@@ -42,6 +42,9 @@ Microsoft took the Send/Receive button away. In the "New Outlook" it's gone. You
 
 **Halyard has The Mighty Sync Button.** It's big. It's right there. It's not in a menu. It's not behind a shortcut. It's not getting renamed in the next update, because I'm the one who writes the updates and I like the button.
 
+And here's the part that should scare you: if a button can be taken away by a Tuesday update, you never owned the button.
+You were renting a button. I have seen where that road ends, and it ends with a per-seat invoice for the button.
+
 One press. Every account. All at once. It shows you how far along it is, and when it's done it tells you **exactly** when your mail was last brought up to date.
 
 No spinning wheel of hope. No "is it stuck or is that guy just not emailing me back." You know. You KNOW. Knowing is the whole point. I have trust issues and so should your mail client.
@@ -70,6 +73,8 @@ I got tired of opening five apps to deal with one attachment, so I put the edito
 - Sheets works out every formula on your own machine, so a workbook opens and recalculates with the network cable yanked out and thrown across the room.
 - Export to PDF, Word, Excel, PowerPoint, OpenDocument, CSV and more from the File menu.
 - They're the same editors Hearth gives your team, so a file feels the same everywhere you open it.
+- Nothing about this needs a login screen, which means nothing about this can tell you your "session expired" while you're
+  typing paragraph three of the thing you were about to lose. In this house, paragraph three survives.
 
 ---
 
@@ -82,6 +87,8 @@ Somebody emails you a PDF. You have to sign it. In the year of our lord 2026, he
 3. Try to sign it. The button you need is a paid feature. Of course it is. It's a *signature*. You've been doing it with a pen for free since you were six.
 4. Give up, print it, sign it with a pen, scan it on the office copier that hasn't worked right since 2019, email it back as a sideways 40 MB scan named `SCAN_0001.pdf`.
 5. Die a little.
+6. For the overachievers: they reply "great, can you also initial pages 3, 7 and 11?" Pages 3, 7 and 11 are the ones you
+   just scanned. The copier is making a noise now. It is not a noise a copier should make. Check the copier. Check it for fire.
 
 Or there's the e-signature service, which bills you per *envelope*, like it's the Pony Express. And Adobe made cancelling its subscription so miserable that the US government sued them over it. I'm not making that up. That's a real lawsuit. About cancelling a PDF app. Fuck all of that.
 
@@ -99,6 +106,10 @@ Or there's the e-signature service, which bills you per *envelope*, like it's th
 - **Export anything to PDF.** Documents, Sheets and Slides all export to PDF from the File menu.
 
 Your signature. Your files. Your machine. Zero subscriptions. That's how signing a piece of paper should have worked the entire time, and the only reason it didn't is that somebody figured out they can charge you rent on a pen.
+
+I keep a pen on my desk. It cost forty cents. It works in a power outage, it has never once asked me to verify my identity
+with a selfie, and it has never emailed me that my signature is "expiring soon." Halyard is for the times the pen can't be
+there. It's the pen's understudy, and unlike the pen, it can redact.
 
 ---
 
@@ -122,6 +133,9 @@ Your signature. Your files. Your machine. Zero subscriptions. That's how signing
 Halyard doesn't phone home. No telemetry. No "anonymous usage statistics." No account with us. No license server. It talks to your mail servers, the public provider directory that finds your server settings when you type your address, and the release page when it checks for an update. That's the whole list. I can't see your mail. I don't **want** to see your mail. I get enough of my own, and half of it is vendors asking if I "had a chance to look at their last email." I did. I didn't respond. That was the response.
 
 The window runs your mail through the Go core *inside the same process*, so there isn't even a network port sitting open on your machine for something to poke at. Your mail stays put. That's the deal. Forever.
+
+A mail client that needs the cloud to read your mail is a valet who wants the keys to your house "for efficiency." No.
+Absolutely not, Gary. Park the car and give me the ticket.
 
 ---
 
@@ -182,3 +196,6 @@ See `LICENSE`.
 *Last updated: 3 AM, obviously. With a White Monster, an inbox at zero, and a deep, abiding contempt for "Upgrade to Premium."*
 
 *P.S. If you build a mail client and you read this whole thing: it's not personal. It's just that mine's better, and it still has a sync button. Come fight me. Bring a White Monster. I'll be the one in the hoodie, smashing The Mighty Sync Button for fun, because I can.*
+
+*P.P.S. Yes, the PDF tool is free. No, I will not be selling you the "Pro" one, because there isn't a Pro one, because I
+refuse to write a feature called "Pro" about signing a piece of paper. Adobe, I'll be in the lobby. I brought a chair.*
