@@ -100,12 +100,12 @@ try {
   await pg.waitForSelector('.ftable tr[data-id="d1"]');
   // a long press with a finger opens the same menu, as a sheet
   await pg.setViewportSize({ width: 390, height: 844 });
-  const box = await pg.locator('.ftable tr[data-id="d1"]').boundingBox();
-  await pg.evaluate(([x, y]) => {
-    const el = document.elementFromPoint(x, y);
-    const o = { bubbles: true, cancelable: true, pointerType: 'touch', clientX: x, clientY: y, isPrimary: true, pointerId: 7 };
-    el.dispatchEvent(new PointerEvent('pointerdown', o));
-  }, [box.x + 20, box.y + box.height / 2]);
+  // the list redraws once when the tool opens, so the row is found and pressed in one step: a handle taken a moment earlier can point at the row it replaced
+  await pg.evaluate(() => {
+    const row = document.querySelector('.ftable tr[data-id="d1"]'), r = row.getBoundingClientRect();
+    const x = r.x + 20, y = r.y + r.height / 2, el = document.elementFromPoint(x, y);
+    el.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, pointerType: 'touch', clientX: x, clientY: y, isPrimary: true, pointerId: 7 }));
+  });
   await pg.waitForSelector('.ctxm.sheet', { timeout: 3000 });
   ok(true, 'a long press opens the menu as a sheet on a phone');
   // the click that ends the press lands on the menu where the finger is: it is not a choice
