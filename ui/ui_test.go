@@ -70,3 +70,23 @@ func TestLanguageListMatchesCatalogs(t *testing.T) {
 		}
 	}
 }
+
+// The mail list's right-click menu is the shared one from the ui kit: the page loads its style and script, and its own file is served.
+func TestMailListLoadsTheSharedContextMenu(t *testing.T) {
+	idx, err := fs.ReadFile(assets, "web/index.html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{`ember-ui/ui.css`, `ctxmenu.js`} {
+		if !strings.Contains(string(idx), want) {
+			t.Errorf("index.html does not load %s", want)
+		}
+	}
+	js, err := fs.ReadFile(assets, "web/ctxmenu.js")
+	if err != nil || !strings.Contains(string(js), "EnContext.attach") {
+		t.Fatalf("ctxmenu.js is missing or does not attach the shared menu: %v", err)
+	}
+	if _, err := fs.ReadFile(assets, "web/ember-ui/ui-wc.js"); err != nil {
+		t.Fatalf("the vendored menu script is not embedded: %v", err)
+	}
+}
