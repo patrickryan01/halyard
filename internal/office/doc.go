@@ -55,6 +55,7 @@ type Doc struct {
 	Edited  time.Time
 	files   map[string]File
 	log     []Logged
+	svc     *scriptSvc // the scripts of this file, set when the window opens it
 }
 
 // Info is what the window shows about an open file.

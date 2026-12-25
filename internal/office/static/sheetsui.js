@@ -11,7 +11,7 @@
   function init(root) {
     if (!root || root.hearthSheet) { return; }
     root.hearthSheet = true;
-    var docId = root.dataset.sheet, canEdit = root.dataset.edit === "1";
+    var docId = root.dataset.sheet, canEdit = root.dataset.edit === "1", scripts = null;
     var state = { sel: { r: 0, c: 0, r2: 0, c2: 0 }, peers: [], me: "", editing: null, scrollTop: 0, scrollLeft: 0, dragging: false, ev: null, status: "", view: "", fill: null };
     var doc = S.emptyGrid(), grid = doc, active = ""; // the whole sheet, the tab on show, and its ID (empty for the first)
     var session;
@@ -197,7 +197,7 @@
     // IMPORT and AI formulas ask for something from outside the sheet; the server fetches it, and the cells fill in when it arrives
     var importsOut = {};
     function fetchImports() {
-      var want = S.wanted(doc).filter(function (q) { return !importsOut[q.k]; }).slice(0, 12);
+      var want = S.wanted(doc).filter(function (q) { return !importsOut[q.k]; }).slice(0, 40);
       if (!want.length) { return; }
       want.forEach(function (q) { importsOut[q.k] = true; });
       fetch("/sheets/" + docId + "/imports", { method: "POST", credentials: "same-origin", headers: { "Accept": "application/json", "Content-Type": "application/json" }, body: JSON.stringify({ reqs: want }) })
@@ -890,11 +890,12 @@
     }
 
     // ---- sending edits ----
-    function send(op) { if (!canEdit || !session) { return; } remember(op); if (active && !op.tab && !/tab$/.test(op.t)) { op.tab = active; } session.edit(op); }
+    function send(op) { if (!canEdit || !session) { return; } remember(op); if (active && !op.tab && !/tab$/.test(op.t)) { op.tab = active; } session.edit(op); if (scripts && op.t === "set") { scripts.edited(op); } }
     function setCells(list) { if (list.length) { send({ t: "set", cells: list }); } }
     function structure(op) {
       if (!canEdit || !session) { return; }
       remember(op);
+      if (scripts) { scripts.changed(op); }
       state.status = "Saving the change..."; draw();
       if (active && !op.tab) { op.tab = active; }
       session.editSync(op).then(function () { state.status = ""; draw(); });
@@ -2423,7 +2424,7 @@
       try { zones = Intl.supportedValuesOf("timeZone"); } catch (_) { zones = ["UTC", "America/New_York", "America/Chicago", "America/Denver", "America/Los_Angeles", "Europe/London", "Europe/Berlin", "Asia/Tokyo", "Australia/Sydney"]; }
       panel.textContent = ""; panel.hidden = false; panel.appendChild(el("strong", "", "Settings"));
       var loc = el("select"), zone = el("select"), calc = el("select"), rtlc = el("input"), enfn = el("input");
-      [["en-US", "United States"], ["en-GB", "United Kingdom"], ["en-CA", "Canada (English)"], ["en-AU", "Australia"], ["de-DE", "Germany"], ["fr-FR", "France"], ["fr-CA", "Canada (French)"], ["es-ES", "Spain"], ["es-MX", "Mexico"], ["es-419", "Latin America (Spanish)"], ["it-IT", "Italy"], ["pt-BR", "Brazil"], ["pt-PT", "Portugal"], ["nl-NL", "Netherlands"], ["sv-SE", "Sweden"], ["da-DK", "Denmark"], ["nb-NO", "Norway"], ["fi-FI", "Finland"], ["cs-CZ", "Czechia"], ["sk-SK", "Slovakia"], ["hu-HU", "Hungary"], ["pl-PL", "Poland"], ["ru-RU", "Russia"], ["tr-TR", "Turkey"], ["id-ID", "Indonesia"], ["ja-JP", "Japan"], ["zh-CN", "China"], ["ko-KR", "Korea"], ["he-IL", "Israel"], ["ar-SA", "Saudi Arabia"]].forEach(function (l) { var o = el("option", "", l[1]); o.value = l[0]; loc.appendChild(o); });
+      [["en-US", "United States"], ["en-GB", "United Kingdom"], ["en-CA", "Canada (English)"], ["en-AU", "Australia"], ["de-DE", "Germany"], ["fr-FR", "France"], ["fr-CA", "Canada (French)"], ["es-ES", "Spain"], ["es-MX", "Mexico"], ["es-419", "Latin America (Spanish)"], ["it-IT", "Italy"], ["pt-BR", "Brazil"], ["pt-PT", "Portugal"], ["nl-NL", "Netherlands"], ["sv-SE", "Sweden"], ["da-DK", "Denmark"], ["nb-NO", "Norway"], ["fi-FI", "Finland"], ["cs-CZ", "Czechia"], ["sk-SK", "Slovakia"], ["hu-HU", "Hungary"], ["pl-PL", "Poland"], ["ru-RU", "Russia"], ["tr-TR", "Turkey"], ["id-ID", "Indonesia"], ["ja-JP", "Japan"], ["zh-CN", "China"], ["ko-KR", "Korea"], ["he-IL", "Israel"], ["ar-SA", "Saudi Arabia"], ["et-EE", "Estonia"], ["ms-MY", "Malaysia"], ["sl-SI", "Slovenia"], ["uk-UA", "Ukraine"]].forEach(function (l) { var o = el("option", "", l[1]); o.value = l[0]; loc.appendChild(o); });
       loc.value = cur.locale || "en-US";
       var zo = el("option", "", "UTC"); zo.value = ""; zone.appendChild(zo); zones.forEach(function (z) { if (z !== "UTC") { var o = el("option", "", z); o.value = z; zone.appendChild(o); } }); zone.value = cur.zone || "";
       [["auto", "Automatic: changes apply as soon as you make them"], ["manual", "Manual: recalculate only when you press Calculate"]].forEach(function (m) { var o = el("option", "", m[1]); o.value = m[0]; calc.appendChild(o); }); calc.value = cur.calc || "auto";
@@ -3092,6 +3093,10 @@
         row(p, "Close the open panel", "Esc", function () { panel.hidden = true; scroller.focus(); }, true, pth);
       }],
       ["Extensions", function (p, pth) {
+        if (window.HearthScripts) {
+          scripts = window.HearthScripts.attach({ docId: docId, kind: "sheet", canEdit: canEdit, getTab: function () { var t = tabById(active); return S.tabName(t || doc); }, getSelection: selRange, onFunctions: function (names) { if (S.setCustoms(names)) { ev = null; draw(); } } });
+          scripts.buildMenu(kit, p, pth); kit.sep(p);
+        }
         row(p, "Ask Hearth's assistant (=AI formula)", "", function () { beginEdit('=AI("', true); }, false, pth);
         row(p, "Refresh imported data", "", function () { importsOut = {}; ev = null; draw(); }, true, pth);
       }],

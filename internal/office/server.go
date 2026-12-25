@@ -49,6 +49,7 @@ type Server struct {
 	Debug string
 
 	prefs   *prefs
+	scripts *scriptSvc
 	mu      sync.Mutex
 	docs    map[string]*Doc
 	tickets map[string]time.Time
@@ -60,6 +61,7 @@ type Server struct {
 // Start opens the listener. dir is the app's data folder, where the person's dictionary and building blocks are kept (empty keeps them for this run only). Close stops it.
 func Start(dir string) (*Server, error) {
 	s := &Server{docs: map[string]*Doc{}, tickets: map[string]time.Time{}, prefs: loadPrefs(dir)}
+	s.scripts = newScriptSvc(s, dir)
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		return nil, err
@@ -72,6 +74,7 @@ func Start(dir string) (*Server, error) {
 
 // Close stops the listener.
 func (s *Server) Close() error {
+	s.scripts.close()
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
 	return s.srv.Shutdown(ctx)
@@ -96,6 +99,7 @@ func (s *Server) Open(p string) (Info, error) {
 		return Info{}, err
 	}
 	s.mu.Lock()
+	d.svc = s.scripts
 	s.docs[d.ID] = d
 	s.mu.Unlock()
 	return d.Info(), nil
@@ -115,6 +119,7 @@ func (s *Server) New(kind, title string) (Info, error) {
 		return Info{}, errors.New("that kind of file cannot be made here")
 	}
 	s.mu.Lock()
+	d.svc = s.scripts
 	s.docs[d.ID] = d
 	s.mu.Unlock()
 	return d.Info(), nil
@@ -255,6 +260,8 @@ func (s *Server) writeBody(d *Doc, p, format string, becomes bool, body string) 
 	}
 	d.mu.Lock()
 	if becomes {
+		oldKey := keyFor(d.Path, d.ID)
+		defer func() { d.svcRekey(oldKey, p) }()
 		d.Path = p
 		if d.Rev == rev {
 			d.Dirty = false
@@ -372,6 +379,21 @@ func (s *Server) handler() http.Handler {
 	mux.HandleFunc("GET /sheets/{id}/export/{ext}", s.exportGet)
 	mux.HandleFunc("POST /sheets/{id}/imports", s.sheetImports)
 	mux.HandleFunc("GET /sheets/{id}/image", s.sheetImage)
+	mux.HandleFunc("GET /script-frame/{fid}", s.getScriptFrame)
+	mux.HandleFunc("GET /scripts/{id}", s.getScripts)
+	mux.HandleFunc("PUT /scripts/{id}", s.putScripts)
+	mux.HandleFunc("POST /scripts/{id}/run", s.postScriptRun)
+	mux.HandleFunc("POST /scripts/{id}/grants", s.postScriptGrants)
+	mux.HandleFunc("GET /scripts/{id}/runs", s.getScriptRuns)
+	mux.HandleFunc("GET /scripts/{id}/triggers", s.getScriptTriggers)
+	mux.HandleFunc("POST /scripts/{id}/triggers", s.postScriptTrigger)
+	mux.HandleFunc("DELETE /scripts/{id}/triggers/{tid}", s.deleteScriptTrigger)
+	mux.HandleFunc("POST /scripts/{id}/event", s.postScriptEvent)
+	mux.HandleFunc("GET /addons", s.getAddons)
+	mux.HandleFunc("POST /addons", s.postAddon)
+	mux.HandleFunc("DELETE /addons/{aid}", s.deleteAddon)
+	mux.HandleFunc("POST /addons/{aid}/install", s.postAddonInstall)
+	mux.HandleFunc("DELETE /addons/{aid}/install", s.deleteAddonInstall)
 	mux.HandleFunc("GET /sheets/{id}/history", emptyJSON(map[string]any{"entries": []any{}, "kept": 0}))
 	mux.HandleFunc("GET /sheets/{id}/notifications/history", emptyJSON(map[string]any{"runs": []any{}, "days": 30}))
 	mux.HandleFunc("GET /sheets/{id}/timelines/{tid}/export/{ext}", s.timelineExport)
