@@ -114,3 +114,65 @@ func TestVordSignInIsKeptInTheSecretStoreAndRefreshes(t *testing.T) {
 	}
 	_ = st
 }
+
+// A Vord sign-in that Hearth does not know yet fails with a plain message and leaves nothing behind: no Vord session in the secret store, and a
+// Hearth token the person already had keeps working. Before this, the failed sign-in kept the Vord session and threw the token away.
+func TestFailedVordSignInKeepsWhatWasThereAndStoresNothing(t *testing.T) {
+	var vord *httptest.Server
+	vord = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case strings.HasSuffix(r.URL.Path, "/auth"):
+			q := r.URL.Query()
+			http.Redirect(w, r, q.Get("redirect_uri")+"?code=c1&state="+url.QueryEscape(q.Get("state")), 302)
+		case strings.HasSuffix(r.URL.Path, "/token"):
+			w.Header().Set("Content-Type", "application/json")
+			io.WriteString(w, `{"access_token":"at1","refresh_token":"rt1","expires_in":300}`)
+		}
+	}))
+	defer vord.Close()
+	h := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/halyard/config":
+			fmt.Fprintf(w, `{"issuer":%q,"client_id":"halyard"}`, vord.URL+"/realms/embernet")
+		case "/api/v1/whoami":
+			if r.Header.Get("Authorization") == "Bearer old-token" {
+				io.WriteString(w, `{"principal_id":"p","name":"Pat","org_id":"o","staff":true}`)
+				return
+			}
+			http.Error(w, "unknown", 401)
+		}
+	}))
+	defer h.Close()
+	s, st := newServer(t)
+	_ = s.Eng.Sec.Put(hearthTokenKey, []byte("old-token"))
+	_ = st.SetSetting(hearthURLKey, h.URL)
+	started := func() (string, string) {
+		rr := httptest.NewRecorder()
+		s.Handler().ServeHTTP(rr, httptest.NewRequest("POST", "/api/hearth/vord/start", strings.NewReader(fmt.Sprintf(`{"url":%q}`, h.URL))))
+		var out map[string]string
+		_ = json.Unmarshal(rr.Body.Bytes(), &out)
+		return out["id"], out["url"]
+	}
+	id, authURL := started()
+	code := make(chan int, 1)
+	go func() {
+		rr := httptest.NewRecorder()
+		s.Handler().ServeHTTP(rr, httptest.NewRequest("GET", "/api/hearth/vord/wait?id="+url.QueryEscape(id), nil))
+		code <- rr.Code
+	}()
+	if res, err := (&http.Client{Timeout: 10 * time.Second}).Get(authURL); err != nil || res.StatusCode != 200 {
+		t.Fatalf("the browser leg: %v %v", res, err)
+	}
+	if c := <-code; c != 400 {
+		t.Fatalf("a Vord sign-in Hearth does not know answered %d, want 400", c)
+	}
+	if _, err := s.Eng.Sec.Get(hearthVordKey); err == nil {
+		t.Fatal("the failed Vord sign-in left its session in the secret store")
+	}
+	if b, err := s.Eng.Sec.Get(hearthTokenKey); err != nil || string(b) != "old-token" {
+		t.Fatalf("the Hearth token that was there is gone: %q %v", b, err)
+	}
+	if st.Setting(hearthVordCfgKey, "") != "" || st.Setting(hearthURLKey, "") != h.URL {
+		t.Fatal("the failed sign-in changed the settings")
+	}
+}
