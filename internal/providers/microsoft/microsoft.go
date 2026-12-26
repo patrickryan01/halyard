@@ -244,11 +244,26 @@ func (p *Provider) toMessage(ctx context.Context, g *gmsg) mailtypes.Message {
 	return m
 }
 
-// syncState keeps each folder's delta link.
+// syncState keeps each folder's delta link, and for a folder still loading its history the link of the next page.
 type syncState struct {
+	Ver   int               `json:"v,omitempty"`
 	Delta map[string]string `json:"d"`
+	Next  map[string]string `json:"n,omitempty"`
 }
 
+const (
+	stateVersion = 2
+	pageSize     = 50
+)
+
+func marshalState(st syncState) string {
+	b, _ := json.Marshal(st)
+	return string(b)
+}
+
+// Sync reads every folder. A folder with no delta link yet loads its whole history: the newest page first, then the
+// rest page by page, each page stored as it arrives and the place kept, so a big mailbox fills while it syncs and a
+// restart resumes. Nothing is cut off by age.
 func (p *Provider) Sync(ctx context.Context, state string) (plugin.SyncResult, error) {
 	var res plugin.SyncResult
 	fs, err := p.folders(ctx)
@@ -256,26 +271,53 @@ func (p *Provider) Sync(ctx context.Context, state string) (plugin.SyncResult, e
 		return res, err
 	}
 	res.Change.Folders = fs
-	st := syncState{Delta: map[string]string{}}
+	st := syncState{Delta: map[string]string{}, Next: map[string]string{}}
 	if state != "" {
 		_ = json.Unmarshal([]byte(state), &st)
 		if st.Delta == nil {
 			st.Delta = map[string]string{}
 		}
+		if st.Next == nil {
+			st.Next = map[string]string{}
+		}
+		if st.Ver < stateVersion {
+			// an older state tracked only the last year of each folder: load the whole history under the new scheme
+			st.Delta, st.Next = map[string]string{}, map[string]string{}
+		}
 	}
-	res.Full = state == ""
-	next := syncState{Delta: map[string]string{}}
+	st.Ver = stateVersion
+	firstEver := state == ""
+	ordered := plugin.OrderFolders(fs)
+	totals := p.folderCounts(ctx, ordered)
+	prog := plugin.Progress{FoldersTotal: len(ordered)}
+	for _, f := range ordered {
+		prog.MessagesTotal += totals[f.RemoteID]
+	}
+	streaming := firstEver
+	if firstEver {
+		if err := plugin.Emit(ctx, &res, plugin.Batch{Backfill: true, Change: mailtypes.Change{Folders: fs}, Full: true, Progress: prog}); err != nil {
+			return res, err
+		}
+	}
 	upserted := map[string]bool{}
 	var removedIDs []string
-	for _, f := range fs {
+	var last time.Time // when the state was last checkpointed; the first page of a pass always is
+	for _, f := range ordered {
+		prog.Folder = f.Name
 		link := st.Delta[f.RemoteID]
 		first := link == ""
+		resumed := false
 		if first {
-			// newest first would be nicer, but delta has no ordering; the
-			// receivedDateTime filter bounds the first pass to what is useful
-			since := time.Now().AddDate(0, 0, -365).UTC().Format("2006-01-02T15:04:05Z")
-			link = fmt.Sprintf("%s/me/mailFolders/%s/messages/delta?$select=%s&$filter=receivedDateTime ge %s", p.base, f.RemoteID, selectFields, since)
-			link = strings.ReplaceAll(link, " ", "%20")
+			streaming = true
+			if nl := st.Next[f.RemoteID]; nl != "" {
+				link, resumed = nl, true
+			} else {
+				link = p.deltaStart(f.RemoteID)
+				// the newest page first, so the folder is useful before its history has loaded
+				if err := p.newestPage(ctx, &res, f, &prog, totals[f.RemoteID]); err != nil {
+					return res, err
+				}
+			}
 		}
 		for link != "" {
 			var r struct {
@@ -283,36 +325,52 @@ func (p *Provider) Sync(ctx context.Context, state string) (plugin.SyncResult, e
 				NextLink  string `json:"@odata.nextLink"`
 				DeltaLink string `json:"@odata.deltaLink"`
 			}
-			err := p.api.Do(ctx, "GET", link, nil, hdr("odata.maxpagesize=50"), &r)
+			err := p.api.Do(ctx, "GET", link, nil, hdr(fmt.Sprintf("odata.maxpagesize=%d", pageSize)), &r)
 			if err != nil {
-				if httpx.IsStatus(err, 410) || (httpx.IsStatus(err, 400) && !first) {
-					// delta token expired: restart this folder
+				if httpx.IsStatus(err, 410) || (httpx.IsStatus(err, 400) && (!first || resumed)) {
+					// delta token expired: restart this folder, and refresh what it holds
 					delete(st.Delta, f.RemoteID)
-					link = ""
-					res.Full = true
-					since := time.Now().AddDate(0, 0, -365).UTC().Format("2006-01-02T15:04:05Z")
-					link = strings.ReplaceAll(fmt.Sprintf("%s/me/mailFolders/%s/messages/delta?$select=%s&$filter=receivedDateTime ge %s", p.base, f.RemoteID, selectFields, since), " ", "%20")
-					first = true
+					delete(st.Next, f.RemoteID)
+					link, first, resumed, streaming = p.deltaStart(f.RemoteID), true, false, true
 					continue
 				}
 				return res, fmt.Errorf("graph delta %s: %w", f.Name, err)
 			}
-			for i := range r.Value {
-				g := &r.Value[i]
+			var page mailtypes.Change
+			for k := range r.Value {
+				g := &r.Value[k]
 				if g.Removed != nil {
 					removedIDs = append(removedIDs, g.ID)
 					continue
 				}
-				res.Change.Upsert = append(res.Change.Upsert, p.toMessage(ctx, g))
+				page.Upsert = append(page.Upsert, p.toMessage(ctx, g))
 				upserted[g.ID] = true
 			}
+			p.fillAttachments(ctx, page.Upsert, r.Value)
 			if r.NextLink != "" {
 				link = r.NextLink
-				continue
+			} else {
+				st.Delta[f.RemoteID] = r.DeltaLink
+				delete(st.Next, f.RemoteID)
+				link = ""
 			}
-			next.Delta[f.RemoteID] = r.DeltaLink
-			link = ""
+			if link != "" {
+				st.Next[f.RemoteID] = link
+			}
+			if streaming {
+				prog.Messages += len(page.Upsert)
+				b := plugin.Batch{Backfill: true, Change: page, Progress: prog}
+				if link == "" || time.Since(last) >= 5*time.Second {
+					b.Checkpoint, last = marshalState(st), time.Now()
+				}
+				if err := plugin.Emit(ctx, &res, b); err != nil {
+					return res, err
+				}
+			} else {
+				res.Change.Upsert = append(res.Change.Upsert, page.Upsert...)
+			}
 		}
+		prog.FoldersDone++
 	}
 	// a message that moved shows as removed from one folder and added to
 	// another; only a message Graph no longer has at all is a deletion
@@ -331,10 +389,46 @@ func (p *Provider) Sync(ctx context.Context, state string) (plugin.SyncResult, e
 			return res, err
 		}
 	}
-	p.fillAttachments(ctx, res.Change.Upsert)
-	b, _ := json.Marshal(next)
-	res.State = string(b)
+	res.State = marshalState(st)
 	return res, nil
+}
+
+// deltaStart is the first link of a folder's change feed over its whole history.
+func (p *Provider) deltaStart(folder string) string {
+	return fmt.Sprintf("%s/me/mailFolders/%s/messages/delta?$select=%s", p.base, folder, selectFields)
+}
+
+// newestPage stores the newest messages of a folder before its change feed walks the rest.
+func (p *Provider) newestPage(ctx context.Context, res *plugin.SyncResult, f mailtypes.Folder, prog *plugin.Progress, total int) error {
+	var r struct {
+		Value []gmsg `json:"value"`
+	}
+	u := fmt.Sprintf("%s/me/mailFolders/%s/messages?$select=%s&$orderby=receivedDateTime%%20desc&$top=%d", p.base, f.RemoteID, selectFields, pageSize)
+	if err := p.api.Do(ctx, "GET", u, nil, hdr(), &r); err != nil {
+		return nil // the change feed below still loads it, only not newest first
+	}
+	var page mailtypes.Change
+	for k := range r.Value {
+		page.Upsert = append(page.Upsert, p.toMessage(ctx, &r.Value[k]))
+	}
+	p.fillAttachments(ctx, page.Upsert, r.Value)
+	pg := *prog
+	pg.Messages += len(page.Upsert)
+	return plugin.Emit(ctx, res, plugin.Batch{Backfill: true, Change: page, Progress: pg})
+}
+
+// folderCounts reads how many messages each folder holds, for the progress line. A folder that will not say counts as zero.
+func (p *Provider) folderCounts(ctx context.Context, fs []mailtypes.Folder) map[string]int {
+	out := map[string]int{}
+	for _, f := range fs {
+		var r struct {
+			Total int `json:"totalItemCount"`
+		}
+		if err := p.api.Do(ctx, "GET", p.base+"/me/mailFolders/"+f.RemoteID+"?$select=totalItemCount", nil, hdr(), &r); err == nil {
+			out[f.RemoteID] = r.Total
+		}
+	}
+	return out
 }
 
 // ---- actions ----
@@ -523,7 +617,13 @@ func (p *Provider) DeleteContact(ctx context.Context, id string) error {
 // fillAttachments lists attachments for messages that have them. The delta
 // feed does not report hasAttachments reliably, so the flag cannot be trusted
 // there: ask the message list, which does.
-func (p *Provider) fillAttachments(ctx context.Context, ms []mailtypes.Message) {
+func (p *Provider) fillAttachments(ctx context.Context, ms []mailtypes.Message, from []gmsg) {
+	// when the feed reports attachments for any message of the page it reports them for all, and each is already read
+	for k := range from {
+		if from[k].HasAttachments {
+			return
+		}
+	}
 	var idx []int
 	for i := range ms {
 		if len(ms[i].Attach) == 0 {
@@ -533,39 +633,24 @@ func (p *Provider) fillAttachments(ctx context.Context, ms []mailtypes.Message) 
 	if len(idx) == 0 {
 		return
 	}
-	has := map[string]bool{}
-	if len(idx) > 40 {
-		u := p.base + "/me/messages?$filter=hasAttachments%20eq%20true&$select=id&$top=100"
-		for pages := 0; u != "" && pages < 60; pages++ {
-			var r struct {
-				Value []struct {
-					ID string `json:"id"`
-				} `json:"value"`
-				Next string `json:"@odata.nextLink"`
-			}
-			if err := p.api.Do(ctx, "GET", u, nil, hdr(), &r); err != nil {
-				return
-			}
-			for _, v := range r.Value {
-				has[v.ID] = true
-			}
-			u = r.Next
-		}
-	} else {
-		for _, i := range idx {
+	// a change feed does not always say whether a message has attachments, so each one is asked, eight at a time
+	sem := make(chan struct{}, 8)
+	var wg sync.WaitGroup
+	for _, i := range idx {
+		wg.Add(1)
+		sem <- struct{}{}
+		go func(i int) {
+			defer wg.Done()
+			defer func() { <-sem }()
 			var r struct {
 				HasAttachments bool `json:"hasAttachments"`
 			}
 			if err := p.api.Do(ctx, "GET", p.base+"/me/messages/"+ms[i].RemoteID+"?$select=hasAttachments", nil, hdr(), &r); err == nil && r.HasAttachments {
-				has[ms[i].RemoteID] = true
+				ms[i].Attach = p.attachments(ctx, ms[i].RemoteID)
 			}
-		}
+		}(i)
 	}
-	for _, i := range idx {
-		if has[ms[i].RemoteID] {
-			ms[i].Attach = p.attachments(ctx, ms[i].RemoteID)
-		}
-	}
+	wg.Wait()
 }
 
 func (p *Provider) attachments(ctx context.Context, id string) []mailtypes.Attachment {

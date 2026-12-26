@@ -571,5 +571,19 @@
 "{n} unread messages",
 "{n} waiting to send",
 "{x} account",
-"Join the meeting"
+"Join the meeting",
+"Loading mail: {done} of {total}",
+"Loading mail: {done}",
+"Loading {email}, now {folder}: {done} of {total} messages, {fd} of {ft} folders",
+"Loading {email}, now {folder}: {done} messages, {fd} of {ft} folders",
+"Your mail is still loading. It appears here as it arrives.",
+"Default app",
+"Make Halyard the default app for documents, spreadsheets, presentations and PDFs",
+"Make Halyard the default now",
+"Halyard is the default for these files.",
+"Halyard is not the default for every one of these files yet.",
+"Windows asks you to confirm each file type on its Default apps page.",
+"Not now",
+"Halyard installs updates in the background and switches to the new version the next time you open it.",
+"Version {x} is out. Halyard installs it in the background and uses it the next time you open Halyard."
 ]

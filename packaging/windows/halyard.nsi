@@ -58,12 +58,28 @@ Function EnsureWebView2
   ${EndIf}
 FunctionEnd
 
-!macro AssocFile EXT
-  WriteRegStr HKLM "Software\${APP}\Capabilities\FileAssociations" ".${EXT}" "Halyard.File"
-  WriteRegStr HKLM "Software\Classes\.${EXT}\OpenWithProgids" "Halyard.File" ""
+; Each file ending points at a ProgID of its own kind, so Default apps names the type and Open with shows Halyard for every file Halyard opens.
+; Windows 10 and 11 never let an installer or a program take a default: the person confirms it on Settings > Apps > Default apps.
+!macro AssocFile EXT PROG
+  WriteRegStr HKLM "Software\${APP}\Capabilities\FileAssociations" ".${EXT}" "${PROG}"
+  WriteRegStr HKLM "Software\Classes\.${EXT}\OpenWithProgids" "${PROG}" ""
 !macroend
-!macro UnassocFile EXT
+!macro UnassocFile EXT PROG
+  DeleteRegValue HKLM "Software\Classes\.${EXT}\OpenWithProgids" "${PROG}"
   DeleteRegValue HKLM "Software\Classes\.${EXT}\OpenWithProgids" "Halyard.File"
+!macroend
+!macro ProgID PROG NAME
+  WriteRegStr HKLM "Software\Classes\${PROG}" "" "${NAME}"
+  WriteRegStr HKLM "Software\Classes\${PROG}\DefaultIcon" "" "$INSTDIR\halyard.ico"
+  WriteRegStr HKLM "Software\Classes\${PROG}\shell\open\command" "" '"$INSTDIR\halyard.exe" "%1"'
+!macroend
+
+; A running program keeps its file open, but Windows lets that file be renamed. The old file steps aside and the new one goes in, so an update can
+; install while Halyard is open, and the next launch is the new version.
+!macro StepAside FILE
+  IfFileExists "$INSTDIR\${FILE}" 0 +3
+    Delete "$INSTDIR\${FILE}.old"
+    Rename "$INSTDIR\${FILE}" "$INSTDIR\${FILE}.old"
 !macroend
 
 Section "Halyard"
@@ -71,6 +87,9 @@ Section "Halyard"
   SetShellVarContext all
   SetOutPath "$INSTDIR"
   Call EnsureWebView2
+  !insertmacro StepAside "halyard.exe"
+  !insertmacro StepAside "halyardd.exe"
+  !insertmacro StepAside "halyardctl.exe"
   File "${BINDIR}\halyard.exe"
   File "${BINDIR}\halyardd.exe"
   File "${BINDIR}\halyardctl.exe"
@@ -89,21 +108,31 @@ Section "Halyard"
   WriteRegStr HKLM "Software\Classes\Halyard.Url.mailto" "URL Protocol" ""
   WriteRegStr HKLM "Software\Classes\Halyard.Url.mailto\DefaultIcon" "" "$INSTDIR\halyard.ico"
   WriteRegStr HKLM "Software\Classes\Halyard.Url.mailto\shell\open\command" "" '"$INSTDIR\halyard.exe" "%1"'
-  ; open documents, spreadsheets and presentations from Explorer: Halyard is offered under Open with, and under Default apps
-  WriteRegStr HKLM "Software\Classes\Halyard.File" "" "Document"
-  WriteRegStr HKLM "Software\Classes\Halyard.File\DefaultIcon" "" "$INSTDIR\halyard.ico"
-  WriteRegStr HKLM "Software\Classes\Halyard.File\shell\open\command" "" '"$INSTDIR\halyard.exe" "%1"'
-  !insertmacro AssocFile "docx"
-  !insertmacro AssocFile "odt"
-  !insertmacro AssocFile "rtf"
-  !insertmacro AssocFile "md"
-  !insertmacro AssocFile "xlsx"
-  !insertmacro AssocFile "xls"
-  !insertmacro AssocFile "ods"
-  !insertmacro AssocFile "csv"
-  !insertmacro AssocFile "tsv"
-  !insertmacro AssocFile "pptx"
-  !insertmacro AssocFile "odp"
+  ; open documents, spreadsheets, presentations and PDFs from Explorer: Halyard is offered under Open with, and on Default apps
+  !insertmacro ProgID "Halyard.Document" "Halyard Document"
+  !insertmacro AssocFile "docx" "Halyard.Document"
+  !insertmacro AssocFile "odt" "Halyard.Document"
+  !insertmacro AssocFile "rtf" "Halyard.Document"
+  !insertmacro AssocFile "txt" "Halyard.Document"
+  !insertmacro AssocFile "md" "Halyard.Document"
+  !insertmacro ProgID "Halyard.Spreadsheet" "Halyard Spreadsheet"
+  !insertmacro AssocFile "xlsx" "Halyard.Spreadsheet"
+  !insertmacro AssocFile "xls" "Halyard.Spreadsheet"
+  !insertmacro AssocFile "xlsm" "Halyard.Spreadsheet"
+  !insertmacro AssocFile "ods" "Halyard.Spreadsheet"
+  !insertmacro AssocFile "csv" "Halyard.Spreadsheet"
+  !insertmacro AssocFile "tsv" "Halyard.Spreadsheet"
+  !insertmacro ProgID "Halyard.Presentation" "Halyard Presentation"
+  !insertmacro AssocFile "pptx" "Halyard.Presentation"
+  !insertmacro AssocFile "odp" "Halyard.Presentation"
+  !insertmacro ProgID "Halyard.PDF" "Halyard PDF"
+  !insertmacro AssocFile "pdf" "Halyard.PDF"
+  ; tell Explorer the associations changed (SHCNE_ASSOCCHANGED)
+  System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0, p 0, p 0)'
+  ; background updates: the system runs "halyardctl self-update" every six hours and a few minutes after start. It downloads the newest signed
+  ; release, checks it against the release hash and Fireball's code signing certificate, and installs it quietly.
+  ExecWait 'schtasks /Create /F /TN "Halyard Update" /RU SYSTEM /RL HIGHEST /SC HOURLY /MO 6 /ST 00:07 /TR "\"$INSTDIR\halyardctl.exe\" self-update"'
+  ExecWait 'schtasks /Create /F /TN "Halyard Update at start" /RU SYSTEM /RL HIGHEST /SC ONSTART /DELAY 0005:00 /TR "\"$INSTDIR\halyardctl.exe\" self-update"'
   ; Add or remove programs
   WriteRegStr HKLM "${REG}" "DisplayName" "${APP}"
   WriteRegStr HKLM "${REG}" "DisplayVersion" "${VERSION}"
@@ -121,26 +150,39 @@ Section "Uninstall"
   Delete "$INSTDIR\halyardd.exe"
   Delete "$INSTDIR\halyardctl.exe"
   Delete "$INSTDIR\halyard.ico"
+  Delete "$INSTDIR\halyard.exe.old"
+  Delete "$INSTDIR\halyardd.exe.old"
+  Delete "$INSTDIR\halyardctl.exe.old"
   Delete "$INSTDIR\uninstall.exe"
+  ExecWait 'schtasks /Delete /F /TN "Halyard Update"'
+  ExecWait 'schtasks /Delete /F /TN "Halyard Update at start"'
   RMDir "$INSTDIR"
   Delete "$SMPROGRAMS\${APP}\${APP}.lnk"
   RMDir "$SMPROGRAMS\${APP}"
   Delete "$DESKTOP\${APP}.lnk"
   DeleteRegKey HKLM "Software\Classes\Halyard.Url.mailto"
   DeleteRegKey HKLM "Software\Classes\Halyard.File"
-  !insertmacro UnassocFile "docx"
-  !insertmacro UnassocFile "odt"
-  !insertmacro UnassocFile "rtf"
-  !insertmacro UnassocFile "md"
-  !insertmacro UnassocFile "xlsx"
-  !insertmacro UnassocFile "xls"
-  !insertmacro UnassocFile "ods"
-  !insertmacro UnassocFile "csv"
-  !insertmacro UnassocFile "tsv"
-  !insertmacro UnassocFile "pptx"
-  !insertmacro UnassocFile "odp"
+  DeleteRegKey HKLM "Software\Classes\Halyard.Document"
+  !insertmacro UnassocFile "docx" "Halyard.Document"
+  !insertmacro UnassocFile "odt" "Halyard.Document"
+  !insertmacro UnassocFile "rtf" "Halyard.Document"
+  !insertmacro UnassocFile "txt" "Halyard.Document"
+  !insertmacro UnassocFile "md" "Halyard.Document"
+  DeleteRegKey HKLM "Software\Classes\Halyard.Spreadsheet"
+  !insertmacro UnassocFile "xlsx" "Halyard.Spreadsheet"
+  !insertmacro UnassocFile "xls" "Halyard.Spreadsheet"
+  !insertmacro UnassocFile "xlsm" "Halyard.Spreadsheet"
+  !insertmacro UnassocFile "ods" "Halyard.Spreadsheet"
+  !insertmacro UnassocFile "csv" "Halyard.Spreadsheet"
+  !insertmacro UnassocFile "tsv" "Halyard.Spreadsheet"
+  DeleteRegKey HKLM "Software\Classes\Halyard.Presentation"
+  !insertmacro UnassocFile "pptx" "Halyard.Presentation"
+  !insertmacro UnassocFile "odp" "Halyard.Presentation"
+  DeleteRegKey HKLM "Software\Classes\Halyard.PDF"
+  !insertmacro UnassocFile "pdf" "Halyard.PDF"
   DeleteRegValue HKLM "Software\RegisteredApplications" "${APP}"
   DeleteRegKey HKLM "Software\${APP}"
   DeleteRegKey HKLM "${REG}"
+  System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0, p 0, p 0)'
   ; the person's mail and settings in their profile are left alone
 SectionEnd

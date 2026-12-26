@@ -110,13 +110,14 @@ fun ThreadList(m: Model, onMenu: () -> Unit) {
                     placeholder = { Text(t("Search")) }, leadingIcon = { Icon(Icons.Filled.Search, null) },
                     keyboardOptions = KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Search),
                     keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { m.search(q) }))
-                if (m.syncText.isNotEmpty() && m.syncing) Text(m.syncText, Modifier.padding(horizontal = 16.dp, vertical = 2.dp), style = MaterialTheme.typography.labelSmall)
+                if (m.loadText.isNotEmpty()) Text(m.loadText, Modifier.padding(horizontal = 16.dp, vertical = 2.dp), style = MaterialTheme.typography.labelSmall)
+                else if (m.syncText.isNotEmpty() && m.syncing) Text(m.syncText, Modifier.padding(horizontal = 16.dp, vertical = 2.dp), style = MaterialTheme.typography.labelSmall)
             }
         },
         floatingActionButton = { ExtendedFloatingActionButton(onClick = { m.compose() }, icon = { Icon(Icons.Filled.Edit, null) }, text = { Text(t("Compose")) }) },
     ) { pad ->
         if (m.threads.isEmpty() && !m.loading) {
-            Box(Modifier.padding(pad).fillMaxSize(), contentAlignment = Alignment.Center) { Text(t("Nothing here"), color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            Box(Modifier.padding(pad).fillMaxSize(), contentAlignment = Alignment.Center) { Text(if (m.loadText.isNotEmpty()) t("Your mail is still loading. It appears here as it arrives.") else t("Nothing here"), color = MaterialTheme.colorScheme.onSurfaceVariant) }
         } else LazyColumn(Modifier.padding(pad).fillMaxSize()) {
             items(m.threads, key = { it.id }) { th ->
                 val a = m.accounts.firstOrNull { it.id == th.accountId }

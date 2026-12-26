@@ -23,10 +23,12 @@ import (
 	"github.com/wailsapp/wails/v2/pkg/options/windows"
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 
+	"github.com/patrickryan01/halyard/internal/api"
 	"github.com/patrickryan01/halyard/internal/app"
 	"github.com/patrickryan01/halyard/internal/brand"
 	"github.com/patrickryan01/halyard/internal/cli"
 	"github.com/patrickryan01/halyard/internal/engine"
+	"github.com/patrickryan01/halyard/internal/office"
 	"github.com/patrickryan01/halyard/internal/platform"
 	"github.com/patrickryan01/halyard/internal/tray"
 )
@@ -110,6 +112,11 @@ func main() {
 			return
 		}
 		for _, p := range fileArgs(args) {
+			// a PDF opens in the PDF tool, with every edit, signature and form it has; everything else opens in its editor
+			if office.Ext(p) == "pdf" {
+				runtime.EventsEmit(ctx, "openpdf", map[string]string{"id": api.RegisterPDF(p), "name": filepath.Base(p)})
+				continue
+			}
 			if v, err := oh.OpenPath(p); err == nil {
 				runtime.EventsEmit(ctx, "openfile", v)
 			} else {

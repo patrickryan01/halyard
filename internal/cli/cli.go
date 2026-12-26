@@ -56,7 +56,7 @@ var Commands = []Command{
 	{"contacts", "[query]", "search contacts"},
 	{"groups", "[list|save|delete] ...", "contact groups: save --name n --members a@b,c@d [--account id]; send to a group by using its name as the recipient"},
 	{"sieve", "<list|get|put|check|activate|delete> --account id ...", "server side filter scripts: put --name n --file script.sieve [--activate]"},
-	{"update", "", "check for a newer release (Windows); other builds are updated by the package manager"},
+	{"update", "", "check for a newer release; Windows and installer based Linux install it in the background, distro packages are updated by the package manager"},
 	{"sync", "[account id]", "check for new mail now"},
 	{"settings", "[key value]...", "show or change settings"},
 	{"mcp", "", "show how to connect an MCP client"},

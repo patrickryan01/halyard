@@ -79,6 +79,7 @@ fun Root(m: Model) {
             if (r == SnackbarResult.ActionPerformed) m.undoSend()
         }
     }
+    DefaultAppOffer(m)
     if (!m.ready) { Box(Modifier.fillMaxSize(), contentAlignment = androidx.compose.ui.Alignment.Center) { CircularProgressIndicator() }; return }
     when {
         m.addingAccount -> AddAccountScreen(m, firstRun = m.accounts.isEmpty())

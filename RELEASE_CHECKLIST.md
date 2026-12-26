@@ -38,9 +38,9 @@ Halyard is one desktop application, built three ways (Arch, EmberRTOS Desktop wh
 
 Install the package in a fresh VM for each platform and prove, with a screenshot of each:
 
-1. Arch: install the `.pkg.tar.zst`, launch `halyard` from the app menu, the first run screen appears, an IMAP account is added against the lab and mail loads.
+1. Arch: install the `.pkg.tar.zst`, `xdg-mime query default` reads `halyard.desktop` for every type in `internal/defaultapp` after Settings > Default app > Make Halyard the default now, launch `halyard` from the app menu, the first run screen appears, an IMAP account is added against the lab and mail loads.
 2. EmberRTOS Desktop (Tumbleweed): the same with the `.rpm`.
-3. Windows 11: run the installer, the app starts from the Start menu, the first run screen appears, an IMAP account is added and mail loads; `mailto:` is registered under Default apps; uninstall removes the program and leaves the person's mail alone.
+3. Windows 11: run the installer, the app starts from the Start menu, the first run screen appears, an IMAP account is added and mail loads; `mailto:` is registered under Default apps; Settings > Apps > Default apps lists Halyard with every file type in `internal/defaultapp` (`Settings > Default app > Make Halyard the default now` opens that page on Halyard); double clicking a `.pdf` after choosing Halyard opens the PDF tool; uninstall removes the program and leaves the person's mail alone.
 
 ## 5. Record what was not proven
 

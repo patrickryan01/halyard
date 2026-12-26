@@ -15,6 +15,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 	"time"
 
@@ -55,7 +56,12 @@ func New(a mailtypes.Account, s plugin.Secrets) (plugin.Provider, error) {
 		return nil, errors.New("jmap: server URL missing")
 	}
 	tr := &http.Transport{TLSClientConfig: &tls.Config{InsecureSkipVerify: a.Settings["insecure_skip_verify"] == "true", MinVersion: tls.VersionTLS12}}
-	return &Provider{acct: a, sec: s, base: strings.TrimRight(u, "/"), limit: 3000,
+	// limit is a cap the account sets itself (sync_limit); zero, the default, loads every message
+	limit, _ := strconv.Atoi(a.Settings["sync_limit"])
+	if limit < 0 {
+		limit = 0
+	}
+	return &Provider{acct: a, sec: s, base: strings.TrimRight(u, "/"), limit: limit,
 		hc: &http.Client{Transport: tr, Timeout: 60 * time.Second}}, nil
 }
 
@@ -367,6 +373,20 @@ func (p *Provider) getEmails(ctx context.Context, acct string, ids []string) ([]
 	return out, nil
 }
 
+// backfill is where a first sync stands: the last message stored of the newest-first list, and how many are stored.
+type backfill struct {
+	After string `json:"a,omitempty"`
+	N     int    `json:"n"`
+	Total int    `json:"t,omitempty"`
+	Reset bool   `json:"r,omitempty"`
+}
+
+// backfillPage is how many messages a page of the first sync loads and stores.
+const backfillPage = 100
+
+// Sync reads what changed since state. A first sync (or one the server can no longer calculate changes for) walks
+// every message newest first, a page at a time, each page stored as it arrives and the place kept so a restart
+// resumes. A cap applies only when the account sets sync_limit.
 func (p *Provider) Sync(ctx context.Context, state string) (plugin.SyncResult, error) {
 	var res plugin.SyncResult
 	acct, err := p.accountID(ctx)
@@ -378,8 +398,10 @@ func (p *Provider) Sync(ctx context.Context, state string) (plugin.SyncResult, e
 		return res, err
 	}
 	res.Change.Folders = fs
-	if state != "" {
-		r, err := p.do(ctx, mailUse, call{"Email/changes", map[string]any{"accountId": acct, "sinceState": state, "maxChanges": 500}, "c"})
+	var bf backfill
+	inner, pending := plugin.UnwrapBackfill(state, &bf)
+	if inner != "" {
+		r, err := p.do(ctx, mailUse, call{"Email/changes", map[string]any{"accountId": acct, "sinceState": inner, "maxChanges": 500}, "c"})
 		if err == nil {
 			var c struct {
 				NewState                    string `json:"newState"`
@@ -396,45 +418,95 @@ func (p *Provider) Sync(ctx context.Context, state string) (plugin.SyncResult, e
 			res.Change.Upsert = ms
 			res.Change.Delete = c.Destroyed
 			res.State = c.NewState
-			if c.HasMore {
-				// the engine calls Sync again at once because State moved on
+			if !pending {
+				// when there is more, the engine calls Sync again at once because State moved on
 				return res, nil
 			}
-			return res, nil
+			inner = c.NewState
+			ch := res.Change
+			res.Change, res.State = mailtypes.Change{Folders: fs}, ""
+			if err := plugin.Emit(ctx, &res, plugin.Batch{Backfill: true, Change: ch, Checkpoint: plugin.WrapBackfill(inner, bf), Progress: progress(fs, bf)}); err != nil {
+				return res, err
+			}
+		} else {
+			if !strings.Contains(err.Error(), "cannotCalculateChanges") {
+				return res, err
+			}
+			// state too old: load everything again, replacing what the cache holds with the first page
+			inner, bf = "", backfill{Reset: true}
 		}
-		if !strings.Contains(err.Error(), "cannotCalculateChanges") {
+	} else {
+		bf = backfill{Reset: true}
+	}
+	if inner == "" {
+		// the Email state to continue from, taken before the fetch
+		sr, err := p.do(ctx, mailUse, call{"Email/get", map[string]any{"accountId": acct, "ids": []string{}, "properties": []string{"id"}}, "s"})
+		if err != nil {
 			return res, err
 		}
-		// state too old: fall through to a full pass
+		var st struct {
+			State string `json:"state"`
+		}
+		_ = json.Unmarshal(sr["s"], &st)
+		inner = st.State
 	}
-	r, err := p.do(ctx, mailUse, call{"Email/query", map[string]any{"accountId": acct, "sort": []map[string]any{{"property": "receivedAt", "isAscending": false}}, "limit": p.limit}, "q"})
-	if err != nil {
+	if err := plugin.Emit(ctx, &res, plugin.Batch{Backfill: true, Change: mailtypes.Change{Folders: fs}, Checkpoint: plugin.WrapBackfill(inner, bf), Progress: progress(fs, bf)}); err != nil {
 		return res, err
 	}
-	var q struct {
-		IDs        []string `json:"ids"`
-		QueryState string   `json:"queryState"`
+	for {
+		q := map[string]any{"accountId": acct, "sort": []map[string]any{{"property": "receivedAt", "isAscending": false}}, "limit": backfillPage, "calculateTotal": true}
+		if bf.After != "" {
+			q["anchor"], q["anchorOffset"] = bf.After, 1
+		}
+		r, err := p.do(ctx, mailUse, call{"Email/query", q, "q"})
+		if err != nil {
+			if bf.After != "" && strings.Contains(err.Error(), "anchorNotFound") {
+				bf.After = "" // the message the place was kept at is gone: list again from the newest
+				continue
+			}
+			return res, err
+		}
+		var qr struct {
+			IDs   []string `json:"ids"`
+			Total int      `json:"total"`
+		}
+		if err := json.Unmarshal(r["q"], &qr); err != nil {
+			return res, err
+		}
+		bf.Total = qr.Total
+		ids := qr.IDs
+		if p.limit > 0 && bf.N+len(ids) >= p.limit {
+			ids = ids[:p.limit-bf.N]
+		}
+		ms, err := p.getEmails(ctx, acct, ids)
+		if err != nil {
+			return res, err
+		}
+		bf.N += len(ids)
+		done := len(qr.IDs) < backfillPage || len(ids) < len(qr.IDs) || (p.limit > 0 && bf.N >= p.limit)
+		if len(ids) > 0 {
+			bf.After = ids[len(ids)-1]
+		}
+		first := bf.Reset
+		bf.Reset = false
+		cp := plugin.WrapBackfill(inner, bf)
+		if done {
+			cp = inner
+		}
+		if err := plugin.Emit(ctx, &res, plugin.Batch{Backfill: true, Change: mailtypes.Change{Upsert: ms}, Full: first, Checkpoint: cp, Progress: progress(fs, bf)}); err != nil {
+			return res, err
+		}
+		if done {
+			break
+		}
 	}
-	if err := json.Unmarshal(r["q"], &q); err != nil {
-		return res, err
-	}
-	// the Email state to continue from, taken before the fetch
-	sr, err := p.do(ctx, mailUse, call{"Email/get", map[string]any{"accountId": acct, "ids": []string{}, "properties": []string{"id"}}, "s"})
-	if err != nil {
-		return res, err
-	}
-	var st struct {
-		State string `json:"state"`
-	}
-	_ = json.Unmarshal(sr["s"], &st)
-	ms, err := p.getEmails(ctx, acct, q.IDs)
-	if err != nil {
-		return res, err
-	}
-	res.Change.Upsert = ms
-	res.State = st.State
-	res.Full = true
+	res.State = inner
 	return res, nil
+}
+
+// progress reports a JMAP backfill: the mailboxes arrive with the first page and messages load across all of them.
+func progress(fs []mailtypes.Folder, bf backfill) plugin.Progress {
+	return plugin.Progress{Folder: "All mail", FoldersDone: len(fs), FoldersTotal: len(fs), Messages: bf.N, MessagesTotal: bf.Total}
 }
 
 func (p *Provider) Apply(ctx context.Context, a mailtypes.Action) error {
