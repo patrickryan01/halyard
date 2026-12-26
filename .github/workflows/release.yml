@@ -1,9 +1,21 @@
 name: release
 
-# A build is created only by a version tag. Plain pushes build and release nothing.
+# A release is created only by a version tag. Plain pushes build and release nothing. A pull request that touches this file or packaging, or a hand-started run, builds and tests every package
+# for the version typed in and stops before publish, so a change to this file is proved on the real runner without a tag.
 on:
   push:
     tags: ['v*']
+  pull_request:
+    paths: ['.github/workflows/release.yml', 'packaging/**']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version to build the packages as (nothing is published)'
+        required: true
+        default: '1.0.19'
+
+env:
+  HV: ${{ github.event_name == 'push' && github.ref_name || inputs.version || '1.0.19' }}
 
 jobs:
   test:
@@ -39,7 +51,7 @@ jobs:
           SIGN_CERT_PFX_BASE64: ${{ secrets.SIGN_CERT_PFX_BASE64 }}
           SIGN_CERT_PASSWORD: ${{ secrets.SIGN_CERT_PASSWORD }}
         run: |
-          V="${GITHUB_REF_NAME#v}"
+          V="${HV#v}"
           export HALYARD_VERSION="$V"
           LDF=$(sh packaging/common/build-flags.sh)
           mkdir -p bin-win
@@ -70,7 +82,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: makepkg
         run: |
-          V="${GITHUB_REF_NAME#v}"
+          V="${HV#v}"
           useradd -m builder
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
           mkdir -p /home/builder/b && git archive --format=tar.gz --prefix="halyard-$V/" -o "/home/builder/b/halyard-$V.tar.gz" HEAD
@@ -91,14 +103,14 @@ jobs:
       - run: |
           ok=0
           for i in 1 2 3 4 5; do
-            zypper -n refresh && zypper -n install --force-resolution --no-recommends rpm-build go gcc pkgconf-pkg-config "pkgconfig(gtk+-3.0)" "pkgconfig(webkit2gtk-4.1)" tar gzip git && ok=1 && break
+            zypper -n refresh && zypper -n dup --no-recommends && zypper -n install --force-resolution --no-recommends rpm-build go gcc pkgconf-pkg-config "pkgconfig(gtk+-3.0)" "pkgconfig(webkit2gtk-4.1)" tar gzip git && ok=1 && break
             sleep 60
           done
           [ "$ok" = 1 ]
       - uses: actions/checkout@v4
       - name: rpmbuild
         run: |
-          V="${GITHUB_REF_NAME#v}"
+          V="${HV#v}"
           mkdir -p /root/rpmbuild/SOURCES /root/rpmbuild/SPECS
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
           git archive --format=tar.gz --prefix="halyard-$V/" -o "/root/rpmbuild/SOURCES/halyard-$V.tar.gz" HEAD
@@ -121,7 +133,7 @@ jobs:
       - name: build the deb
         run: |
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
-          export HALYARD_VERSION="${GITHUB_REF_NAME#v}"
+          export HALYARD_VERSION="${HV#v}"
           sh packaging/deb/build-deb.sh "$GITHUB_WORKSPACE"
       - uses: actions/upload-artifact@v4
         with:
@@ -130,6 +142,7 @@ jobs:
           retention-days: 90
 
   publish:
+    if: github.event_name == 'push'
     needs: [windows, arch, rpm, deb]
     runs-on: ubuntu-latest
     permissions:
@@ -145,8 +158,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          V="${GITHUB_REF_NAME#v}"
+          V="${HV#v}"
           # the Linux installer, with this release's version written in, and one checksum file for every package it can fetch
           sed "s/@VERSION@/$V/" packaging/install.sh > dist/install.sh
           (cd dist && sha256sum halyard-"$V"-1-x86_64.pkg.tar.zst halyard-"$V"-0.x86_64.rpm halyard_"$V"_amd64.deb > SHA256SUMS)
-          gh release create "$GITHUB_REF_NAME" --title "Halyard $V" --notes-file "release-notes/$V.md" dist/*
+          gh release create "$HV" --title "Halyard $V" --notes-file "release-notes/$V.md" dist/*
