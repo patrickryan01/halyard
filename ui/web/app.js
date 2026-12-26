@@ -177,6 +177,8 @@ function render() {
   for (const [k, l, ic] of ROLES) {
     if (k.startsWith('role:') && !roles.has(k) && k !== 'role:inbox') continue;
     side += nav(k, l, ic, k === 'role:inbox' || k === 'role:drafts' ? folderCount(k, '') : 0);
+    // Chat sits right under the Inbox for everyone, connected or not: not connected, it opens the Sign in with Vord screen
+    if (k === 'role:inbox' && H.chat) side += '<button class="nav" id="chatnav" aria-label="Chat' + (H.chat.unread() ? ', ' + H.chat.unread() + ' unread' : '') + '">' + H.chat.icon + '<span>' + esc(t('Chat')) + '</span>' + (H.chat.unread() ? '<span class="n">' + H.chat.unread() + '</span>' : '') + '</button>';
   }
   for (const a of d.accounts) {
     const fs = d.folders.filter(f => f.accountId === a.id && f.role === 'custom');
@@ -523,6 +525,7 @@ function bindMain() {
   $('#compose').onclick = () => openComposer({ mode: 'new' });
   $('#fab').onclick = () => openComposer({ mode: 'new' });
   $$('[data-nav]').forEach(b => b.onclick = () => go(b.dataset.nav, b.dataset.acct));
+  const cn = $('#chatnav'); if (cn) cn.onclick = () => H.tools.show('chat');
   $$('[data-page]').forEach(b => b.onclick = () => gotoPage(S.page + (+b.dataset.page)));
   if (S.open) {
     $('#back').onclick = () => { S.open = null; render(); };
