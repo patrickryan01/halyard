@@ -2,6 +2,8 @@
 # Writes the Windows resources (the program icon and the version information with its FileDescription) into each command's folder as
 # rsrc_windows_amd64.syso, so go build links them into the .exe. Windows reads the name in Default apps and Open with from the
 # FileDescription, and the icon from the first icon in the program, so without these the list shows the file name "halyard" and a blank icon.
+# The icon group is numbered 3 on purpose: the window library (Wails) loads the window's icon by that number, and a group with a name
+# ("APP") is a different resource, so the title bar, Alt-Tab and the taskbar had no icon even though Explorer showed one on the file.
 #   sh packaging/windows/winres.sh VERSION      (run from the repository root, with network access for go-winres)
 set -eu
 V=${1:?version}
@@ -15,7 +17,7 @@ mk() { # dir exe description
   cp "$HERE/halyard.ico" "$w/icon.ico"
   cat > "$w/winres.json" <<J
 {
-  "RT_GROUP_ICON": { "APP": { "0000": "icon.ico" } },
+  "RT_GROUP_ICON": { "#3": { "0000": "icon.ico" } },
   "RT_VERSION": {
     "#1": {
       "0000": {

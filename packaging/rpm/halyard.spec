@@ -46,6 +46,11 @@ install -Dm644 packaging/common/halyard.desktop %{buildroot}%{_datadir}/applicat
 install -Dm644 packaging/common/halyard.svg %{buildroot}%{_datadir}/icons/hicolor/scalable/apps/halyard.svg
 install -Dm644 packaging/common/halyard-512.png %{buildroot}%{_datadir}/icons/hicolor/512x512/apps/halyard.png
 install -Dm644 packaging/common/halyard-256.png %{buildroot}%{_datadir}/icons/hicolor/256x256/apps/halyard.png
+install -Dm644 packaging/common/halyard-16.png %{buildroot}%{_datadir}/icons/hicolor/16x16/apps/halyard.png
+install -Dm644 packaging/common/halyard-32.png %{buildroot}%{_datadir}/icons/hicolor/32x32/apps/halyard.png
+install -Dm644 packaging/common/halyard-48.png %{buildroot}%{_datadir}/icons/hicolor/48x48/apps/halyard.png
+install -Dm644 packaging/common/halyard-64.png %{buildroot}%{_datadir}/icons/hicolor/64x64/apps/halyard.png
+install -Dm644 packaging/common/halyard-128.png %{buildroot}%{_datadir}/icons/hicolor/128x128/apps/halyard.png
 
 %files
 %license LICENSE

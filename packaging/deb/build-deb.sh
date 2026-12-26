@@ -6,7 +6,7 @@ V=${HALYARD_VERSION:?HALYARD_VERSION}; OUT=${1:?output directory}
 export CGO_ENABLED=1
 LDF=$(sh packaging/common/build-flags.sh)
 R=$(mktemp -d); trap 'rm -rf "$R"' EXIT
-mkdir -p "$R/usr/bin" "$R/usr/share/applications" "$R/usr/share/icons/hicolor/scalable/apps" "$R/usr/share/icons/hicolor/512x512/apps" "$R/usr/share/icons/hicolor/256x256/apps" "$R/usr/share/doc/halyard" "$R/DEBIAN"
+mkdir -p "$R/usr/bin" "$R/usr/share/applications" "$R/usr/share/icons/hicolor/scalable/apps" "$R/usr/share/icons/hicolor/512x512/apps" "$R/usr/share/icons/hicolor/256x256/apps" "$R/usr/share/icons/hicolor/16x16/apps" "$R/usr/share/icons/hicolor/32x32/apps" "$R/usr/share/icons/hicolor/48x48/apps" "$R/usr/share/icons/hicolor/64x64/apps" "$R/usr/share/icons/hicolor/128x128/apps" "$R/usr/share/doc/halyard" "$R/DEBIAN"
 go build -trimpath -tags "desktop,production,webkit2_41" -ldflags "$LDF" -o "$R/usr/bin/halyard" ./cmd/halyard
 CGO_ENABLED=0 go build -trimpath -ldflags "$LDF" -o "$R/usr/bin/halyardd" ./cmd/halyardd
 CGO_ENABLED=0 go build -trimpath -ldflags "$LDF" -o "$R/usr/bin/halyardctl" ./cmd/halyardctl
@@ -14,6 +14,11 @@ install -m644 packaging/common/halyard.desktop "$R/usr/share/applications/halyar
 install -m644 packaging/common/halyard.svg "$R/usr/share/icons/hicolor/scalable/apps/halyard.svg"
 install -m644 packaging/common/halyard-512.png "$R/usr/share/icons/hicolor/512x512/apps/halyard.png"
 install -m644 packaging/common/halyard-256.png "$R/usr/share/icons/hicolor/256x256/apps/halyard.png"
+install -m644 packaging/common/halyard-16.png "$R/usr/share/icons/hicolor/16x16/apps/halyard.png"
+install -m644 packaging/common/halyard-32.png "$R/usr/share/icons/hicolor/32x32/apps/halyard.png"
+install -m644 packaging/common/halyard-48.png "$R/usr/share/icons/hicolor/48x48/apps/halyard.png"
+install -m644 packaging/common/halyard-64.png "$R/usr/share/icons/hicolor/64x64/apps/halyard.png"
+install -m644 packaging/common/halyard-128.png "$R/usr/share/icons/hicolor/128x128/apps/halyard.png"
 install -m644 LICENSE "$R/usr/share/doc/halyard/copyright"
 SIZE=$(du -sk "$R/usr" | cut -f1)
 cat > "$R/DEBIAN/control" <<CTL

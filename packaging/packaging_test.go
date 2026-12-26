@@ -1,6 +1,7 @@
 package packaging
 
 import (
+	"github.com/patrickryan01/halyard/internal/brand"
 	"github.com/patrickryan01/halyard/internal/defaultapp"
 	"os"
 	"strings"
@@ -82,6 +83,41 @@ func TestBackgroundUpdatesAreInstalled(t *testing.T) {
 	for _, want := range []string{"/usr/share/halyard/installer", "halyard-update.timer", "ExecStart=/usr/bin/halyardctl self-update", "systemctl enable --now halyard-update.timer"} {
 		if !strings.Contains(s, want) {
 			t.Errorf("install.sh does not carry %q", want)
+		}
+	}
+}
+
+// The window's icon on Windows is loaded by the number 3 (the window library asks for that number), and the process, the Start menu
+// shortcut and the toasts all carry the one application id the program also sets on itself.
+func TestWindowsIconIsWiredEverywhere(t *testing.T) {
+	r := read(t, "windows/winres.sh")
+	if !strings.Contains(r, `"RT_GROUP_ICON": { "#3"`) {
+		t.Error(`winres.sh must number the icon group 3 ("#3"), the number Wails loads the window icon by; a named group is never found`)
+	}
+	n := read(t, "windows/halyard.nsi")
+	if !strings.Contains(n, `!define APPID "`+brand.ID+`"`) {
+		t.Errorf("the installer's application id must be %s", brand.ID)
+	}
+	for _, want := range []string{`set-appid.ps1`, `${APP}.lnk" -AppId "${APPID}"`, `$DESKTOP\${APP}.lnk" -AppId`, `ApplicationName" "${APP}"`, `ApplicationIcon" "$INSTDIR\halyard.exe,0"`} {
+		if !strings.Contains(n, want) {
+			t.Errorf("the Windows installer does not carry %q", want)
+		}
+	}
+}
+
+// A dock matches the window to the launcher entry by name: the entry's StartupWMClass is the program name the window reports, and every
+// package installs the icon at the sizes a dock and a window bar ask for.
+func TestLinuxLauncherMatchesTheWindow(t *testing.T) {
+	d := read(t, "common/halyard.desktop")
+	if !strings.Contains(d, "StartupWMClass="+brand.Slug+"\n") || !strings.Contains(d, "Icon="+brand.Slug+"\n") {
+		t.Errorf("the desktop entry needs Icon=%s and StartupWMClass=%s", brand.Slug, brand.Slug)
+	}
+	for _, f := range []string{"deb/build-deb.sh", "rpm/halyard.spec", "arch/PKGBUILD"} {
+		s := read(t, f)
+		for _, n := range []string{"16", "32", "48", "64", "128", "256", "512"} {
+			if !strings.Contains(s, "halyard-"+n+".png") {
+				t.Errorf("%s does not install the %sx%s icon", f, n, n)
+			}
 		}
 	}
 }

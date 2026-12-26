@@ -16,6 +16,10 @@ var iconPNG []byte
 //go:embed icon.ico
 var iconICO []byte
 
+// AppIcon is the program's own icon (the same art as the packaged hicolor icons), for the window itself: without it a window bar that
+// reads the window's icon instead of the launcher entry shows a blank one.
+func AppIcon() []byte { return iconPNG }
+
 // Actions are what the menu does.
 type Actions struct {
 	Open    func()
