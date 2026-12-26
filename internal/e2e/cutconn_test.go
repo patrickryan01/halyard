@@ -10,6 +10,8 @@ import (
 	"net"
 	"os"
 	"strconv"
+	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -89,6 +91,20 @@ func TestBigMailboxSurvivesCutConnections(t *testing.T) {
 	t.Cleanup(func() { plugin.RedialBase = time.Second })
 	cut := newCutter(t, net.JoinHostPort(host, port), 4, 400<<10)
 	e, st := newEngine(t)
+	// every error the person is shown while the connections are cut (the account's error banner is fed from these events)
+	evs, unsub := e.Subscribe()
+	defer unsub()
+	var shown []string
+	var shownMu sync.Mutex
+	go func() {
+		for ev := range evs {
+			if ev.Type == "error" {
+				shownMu.Lock()
+				shown = append(shown, ev.Text)
+				shownMu.Unlock()
+			}
+		}
+	}()
 	set := imapSettings(host)
 	_, pport, _ := net.SplitHostPort(cut.ln.Addr().String())
 	set["imap_host"], set["imap_port"] = "127.0.0.1", pport
@@ -115,6 +131,14 @@ func TestBigMailboxSurvivesCutConnections(t *testing.T) {
 	}
 	acct, _ := st.Account(a.ID)
 	t.Logf("RESULT: %d of %d messages in the cache; the proxy cut %d connections; last error %q", total(), n, cut.cuts.Load(), acct.LastError)
+	shownMu.Lock()
+	for _, s := range shown {
+		t.Logf("ERROR SHOWN: %s", s)
+		if strings.Contains(s, "closed") {
+			t.Errorf("the person was shown %q: a connection the program closed itself was still in use", s)
+		}
+	}
+	shownMu.Unlock()
 	if cut.cuts.Load() < 2 {
 		t.Fatalf("the proxy cut %d connections, the test did not exercise the redial", cut.cuts.Load())
 	}
