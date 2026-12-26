@@ -220,9 +220,9 @@ function listHtml() {
       '<span class="date">' + esc(fmtDate(t.date)) + '</span>' +
       '<span class="acts"><button class="icon" data-ra="archive" data-i="' + i + '" title="Archive" aria-label="Archive">' + IC.archive + '</button><button class="icon" data-ra="trash" data-i="' + i + '" title="Delete" aria-label="Delete">' + IC.trash + '</button><button class="icon" data-ra="' + (t.unread ? 'read' : 'unread') + '" data-i="' + i + '" title="Mark read or unread" aria-label="Mark read or unread">' + IC.read + '</button><button class="icon" data-ra="snooze" data-i="' + i + '" title="Snooze" aria-label="Snooze">' + IC.clock + '</button></span></div>';
   });
-  if (!rows) rows = '<div class="empty"><div><h2 style="font-weight:500">' + (S.q ? 'No messages match your search' : 'Nothing here') + '</h2><p>' + (S.q ? 'Try fewer words or another operator.' : 'This folder is empty.') + '</p></div></div>';
+  if (!rows) rows = '<div class="empty"><div><h2 style="font-weight:500">' + (S.q ? 'No messages match your search' : 'Nothing here') + '</h2><p>' + (S.q ? 'Try fewer words or another operator.' : loading().length ? 'Your mail is still loading. It appears here as it arrives.' : 'This folder is empty.') + '</p></div></div>';
   else if (S.more) rows += '<div style="padding:14px;text-align:center"><button class="btn" id="more">Load more</button></div>';
-  return '<div class="toolbar">' + toolbarHtml() + '</div><div class="list" id="list" tabindex="-1">' + rows + '</div>';
+  return '<div class="toolbar">' + toolbarHtml() + '</div><div id="loadbars">' + loadHtml() + '</div><div class="list" id="list" tabindex="-1">' + rows + '</div>';
 }
 function convoHtml() {
   const o = S.open;
@@ -412,6 +412,22 @@ function syncTime(iso) {
   const today = new Date().toDateString() === d.toDateString();
   return d.toLocaleString([], today ? { hour: 'numeric', minute: '2-digit' } : { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 }
+// The accounts that are loading their mail right now (a first sync or a backfill of a big mailbox), with how far each has got.
+function loading() {
+  return ((S.sync && S.sync.accounts) || []).filter(a => a.syncing && a.progress && (a.progress.messages > 0 || a.progress.foldersTotal > 0));
+}
+function loadLine(a) {
+  const g = a.progress, n = x => Number(x).toLocaleString();
+  const p = { email: a.email, folder: g.folder || '', fd: Math.min(g.foldersDone + 1, g.foldersTotal), ft: g.foldersTotal, done: n(g.messages), total: n(g.messagesTotal) };
+  return g.messagesTotal > g.messages ? t('Loading {email}, now {folder}: {done} of {total} messages, {fd} of {ft} folders', p) : t('Loading {email}, now {folder}: {done} messages, {fd} of {ft} folders', p);
+}
+// loadHtml is the bar above the list while mail is still coming in: one line and one meter for each account that is loading.
+function loadHtml() {
+  return loading().map(a => {
+    const g = a.progress, pct = g.messagesTotal > 0 ? Math.min(100, Math.round(100 * g.messages / g.messagesTotal)) : 0;
+    return '<div class="loadbar" role="status"><span>' + esc(loadLine(a)) + '</span><i><b style="width:' + pct + '%"></b></i></div>';
+  }).join('');
+}
 function paintSync() {
   const b = $('#syncbtn'), l = $('#synclbl'), s = S.sync;
   if (!b || !l) return;
@@ -419,10 +435,16 @@ function paintSync() {
   b.classList.toggle('spin', run);
   b.setAttribute('aria-busy', run ? 'true' : 'false');
   let text = '';
-  if (run) text = s.total > 0 ? t('Syncing {done} of {total}', { done: Math.min(s.done + 1, s.total), total: s.total }) : t('Syncing...');
+  const ld = loading();
+  if (ld.length) {
+    const g = ld.reduce((x, a) => ({ m: x.m + a.progress.messages, t: x.t + a.progress.messagesTotal }), { m: 0, t: 0 });
+    text = g.t > g.m ? t('Loading mail: {done} of {total}', { done: g.m.toLocaleString(), total: g.t.toLocaleString() }) : t('Loading mail: {done}', { done: g.m.toLocaleString() });
+  } else if (run) text = s.total > 0 ? t('Syncing {done} of {total}', { done: Math.min(s.done + 1, s.total), total: s.total }) : t('Syncing...');
   else if (s) text = syncTime(s.lastSync) ? t('Last synced {time}', { time: syncTime(s.lastSync) }) : t('Not synced yet');
   l.textContent = text;
-  l.title = s && s.accounts ? s.accounts.map(a => a.email + ': ' + (a.syncing ? t('Syncing...') : (syncTime(a.lastSync) || t('Not synced yet')))).join('\n') : '';
+  l.title = s && s.accounts ? s.accounts.map(a => (a.syncing && a.progress && ld.includes(a)) ? loadLine(a) : a.email + ': ' + (a.syncing ? t('Syncing...') : (syncTime(a.lastSync) || t('Not synced yet')))).join('\n') : '';
+  const lb = $('#loadbars');
+  if (lb) lb.innerHTML = loadHtml();
 }
 let syncTimer = null;
 async function pollSync() {

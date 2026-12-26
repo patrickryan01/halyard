@@ -85,7 +85,7 @@ func New(a mailtypes.Account, s plugin.Secrets) (plugin.Provider, error) {
 
 // NewWithSource is used by New and by tests with a token from elsewhere.
 func NewWithSource(a mailtypes.Account, ts oauth.TokenSource) *Provider {
-	p := &Provider{acct: a, api: httpx.New(ts.Token), base: "https://gmail.googleapis.com/gmail/v1/users/me", people: "https://people.googleapis.com/v1", limit: 1500}
+	p := &Provider{acct: a, api: httpx.New(ts.Token), base: "https://gmail.googleapis.com/gmail/v1/users/me", people: "https://people.googleapis.com/v1", limit: 0}
 	if b := a.Settings["api_base"]; b != "" {
 		p.base = b
 	}
@@ -318,6 +318,23 @@ func (p *Provider) fetchMany(ctx context.Context, ids []string) ([]mailtypes.Mes
 	return ms, nil
 }
 
+// backfill is where a first sync of a big mailbox stands: the next page of the newest-first message list, how many
+// messages are stored, and whether the cache still has to be cleared before the first page lands.
+type backfill struct {
+	Page  string `json:"p,omitempty"`
+	N     int    `json:"n"`
+	Total int    `json:"t,omitempty"`
+	Reset bool   `json:"r,omitempty"`
+}
+
+// backfillPage is how many messages one page of the first sync loads and stores. Small, so the newest mail shows
+// within a second or two and every page after it is stored as it lands.
+const backfillPage = 100
+
+// Sync reads what changed since state. A first sync (or one after Gmail forgot the history) walks the whole mailbox
+// newest first, a page at a time, storing each page as it arrives and keeping a place to resume from, so nothing waits
+// for the end and a restart carries on where it stopped. Every message comes in: a cap applies only when the account
+// sets sync_limit.
 func (p *Provider) Sync(ctx context.Context, state string) (plugin.SyncResult, error) {
 	var res plugin.SyncResult
 	fs, err := p.labels(ctx)
@@ -325,27 +342,52 @@ func (p *Provider) Sync(ctx context.Context, state string) (plugin.SyncResult, e
 		return res, err
 	}
 	res.Change.Folders = fs
-	if state != "" {
-		ok, err := p.incremental(ctx, state, &res)
+	var bf backfill
+	inner, pending := plugin.UnwrapBackfill(state, &bf)
+	if inner != "" {
+		ok, err := p.incremental(ctx, inner, &res)
 		if err != nil {
 			return res, err
 		}
-		if ok {
+		if ok && !pending {
 			return res, nil
 		}
-		res = plugin.SyncResult{Change: mailtypes.Change{Folders: fs}}
+		if ok {
+			// changes since the last checkpoint go in now, so the checkpoint can move past them
+			inner = res.State
+			ch := res.Change
+			res.Change = mailtypes.Change{Folders: fs}
+			res.State = ""
+			if err := plugin.Emit(ctx, &res, plugin.Batch{Backfill: true, Change: ch, Checkpoint: plugin.WrapBackfill(inner, bf), Progress: p.progress(fs, bf)}); err != nil {
+				return res, err
+			}
+		} else {
+			// Gmail no longer has that history: start over, replacing what the cache holds with the first page
+			res = plugin.SyncResult{Change: mailtypes.Change{Folders: fs}}
+			inner, bf = "", backfill{Reset: true}
+		}
+	} else {
+		bf = backfill{Reset: state == "" || !pending}
 	}
-	// full: remember the history ID before listing so nothing is missed between
+	// remember the history ID before listing so nothing is missed between
 	var prof struct {
-		HistoryID string `json:"historyId"`
+		HistoryID     string `json:"historyId"`
+		MessagesTotal int    `json:"messagesTotal"`
 	}
 	if err := p.api.Do(ctx, "GET", p.base+"/profile", nil, nil, &prof); err != nil {
 		return res, err
 	}
-	var ids []string
-	page := ""
-	for len(ids) < p.limit {
-		u := fmt.Sprintf("%s/messages?maxResults=500&includeSpamTrash=true", p.base)
+	if inner == "" {
+		inner = prof.HistoryID
+	}
+	bf.Total = prof.MessagesTotal
+	p.setHist(inner)
+	if err := plugin.Emit(ctx, &res, plugin.Batch{Backfill: true, Change: mailtypes.Change{Folders: fs}, Checkpoint: plugin.WrapBackfill(inner, bf), Progress: p.progress(fs, bf)}); err != nil {
+		return res, err
+	}
+	for {
+		page := bf.Page
+		u := fmt.Sprintf("%s/messages?maxResults=%d&includeSpamTrash=true", p.base, backfillPage)
 		if page != "" {
 			u += "&pageToken=" + url.QueryEscape(page)
 		}
@@ -354,28 +396,48 @@ func (p *Provider) Sync(ctx context.Context, state string) (plugin.SyncResult, e
 			NextPageToken string                `json:"nextPageToken"`
 		}
 		if err := p.api.Do(ctx, "GET", u, nil, nil, &l); err != nil {
+			if page != "" && httpx.IsStatus(err, 400) {
+				bf.Page = "" // the place is stale: list again from the newest, what is stored is simply stored again
+				continue
+			}
 			return res, err
 		}
+		ids := make([]string, 0, len(l.Messages))
 		for _, m := range l.Messages {
 			ids = append(ids, m.ID)
 		}
-		if l.NextPageToken == "" {
+		if p.limit > 0 && bf.N+len(ids) >= p.limit {
+			ids = ids[:p.limit-bf.N]
+			l.NextPageToken = ""
+		}
+		ms, err := p.fetchMany(ctx, ids)
+		if err != nil {
+			return res, err
+		}
+		bf.N += len(ids)
+		bf.Page = l.NextPageToken
+		done := l.NextPageToken == ""
+		first := bf.Reset
+		bf.Reset = false // the page below clears the cache, and a resume from its checkpoint must not clear it again
+		cp := plugin.WrapBackfill(inner, bf)
+		if done {
+			cp = inner
+		}
+		b := plugin.Batch{Backfill: true, Change: mailtypes.Change{Upsert: ms}, Full: first, Checkpoint: cp, Progress: p.progress(fs, bf)}
+		if err := plugin.Emit(ctx, &res, b); err != nil {
+			return res, err
+		}
+		if done {
 			break
 		}
-		page = l.NextPageToken
 	}
-	if len(ids) > p.limit {
-		ids = ids[:p.limit]
-	}
-	ms, err := p.fetchMany(ctx, ids)
-	if err != nil {
-		return res, err
-	}
-	res.Change.Upsert = ms
-	res.State = prof.HistoryID
-	res.Full = true
-	p.setHist(prof.HistoryID)
+	res.State = inner
 	return res, nil
+}
+
+// progress reports a Gmail backfill. Labels come in with the first page, and messages load across all of them at once.
+func (p *Provider) progress(fs []mailtypes.Folder, bf backfill) plugin.Progress {
+	return plugin.Progress{Folder: "All mail", FoldersDone: len(fs), FoldersTotal: len(fs), Messages: bf.N, MessagesTotal: bf.Total}
 }
 
 func (p *Provider) setHist(h string) {

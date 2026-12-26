@@ -232,6 +232,9 @@ type AccountSync struct {
 	Syncing  bool      `json:"syncing"`
 	LastSync time.Time `json:"lastSync"`
 	Error    string    `json:"error,omitempty"`
+	// Progress is set while the account loads its mail page by page: the folder in hand, folders done, and messages
+	// held out of what the server says it has. Nil when the account is only checking for changes.
+	Progress *plugin.Progress `json:"progress,omitempty"`
 }
 
 // SyncStatus is what the Sync now button shows: whether a sync is running, how many accounts the current Sync now has
@@ -256,6 +259,10 @@ func (e *Engine) SyncStatus() SyncStatus {
 		as := AccountSync{ID: a.ID, Email: a.Email, LastSync: a.LastSync, Error: a.LastError}
 		if r != nil {
 			as.Syncing = r.busy
+			if r.busy && r.prog != nil {
+				pg := *r.prog
+				as.Progress = &pg
+			}
 			if r.busy || r.inRound {
 				out.Running = true
 			}
@@ -286,6 +293,7 @@ func (r *runner) cycle() error {
 	err := r.once()
 	r.e.mu.Lock()
 	r.busy = false
+	r.prog = nil
 	if r.thisRound {
 		r.thisRound, r.inRound = false, false
 		r.e.roundDone++
@@ -492,6 +500,9 @@ type runner struct {
 	busy      bool
 	inRound   bool
 	thisRound bool
+	prog      *plugin.Progress // guarded by Engine.mu: set by Flush while a backfill runs, cleared when the cycle ends
+	wd        *time.Timer      // the no-progress watchdog of the sync in hand; every flushed page resets it
+	lastEv    time.Time
 }
 
 func (r *runner) stop() {
@@ -585,13 +596,45 @@ func (r *runner) provider() (plugin.Provider, error) {
 	return p, nil
 }
 
+// syncIdle is how long a sync may go without storing a single page before it is called stuck. A first sync of a huge
+// mailbox runs for hours, so the clock is for silence, not for the whole pass.
+const syncIdle = 20 * time.Minute
+
+// Flush stores one page of a running sync at once, so mail shows up as it arrives, and remembers where to resume.
+func (r *runner) Flush(b plugin.Batch) error {
+	if err := r.ctx.Err(); err != nil {
+		return err
+	}
+	if r.wd != nil {
+		r.wd.Reset(syncIdle)
+	}
+	if _, err := r.applyChange(plugin.SyncResult{Change: b.Change, State: b.Checkpoint, Full: b.Full}, true, false); err != nil {
+		return err
+	}
+	pg := b.Progress
+	r.e.mu.Lock()
+	r.prog = &pg
+	quiet := time.Since(r.lastEv) < 700*time.Millisecond
+	if !quiet {
+		r.lastEv = time.Now()
+	}
+	r.e.mu.Unlock()
+	if !quiet {
+		r.e.emit(Event{Type: "synced", AccountID: r.acct.ID})
+	}
+	return nil
+}
+
 func (r *runner) once() error {
 	p, err := r.provider()
 	if err != nil {
 		return err
 	}
-	ctx, cancel := context.WithTimeout(r.ctx, 20*time.Minute)
+	ctx, cancel := context.WithCancel(r.ctx)
 	defer cancel()
+	r.wd = time.AfterFunc(syncIdle, cancel)
+	defer r.wd.Stop()
+	ctx = plugin.WithSink(ctx, r)
 	// queued actions first, so the sync that follows reports their result
 	ops, err := r.e.St.PendingOps(r.acct.ID)
 	if err != nil {
@@ -616,7 +659,7 @@ func (r *runner) once() error {
 		if err := r.apply(res, state == ""); err != nil {
 			return err
 		}
-		more := res.State != "" && res.State != state && len(res.Change.Upsert)+len(res.Change.Delete) > 0 && r.acct.Kind == mailtypes.KindJMAP
+		more := res.State != "" && res.State != state && len(res.Change.Upsert)+len(res.Change.Delete) > 0 && r.acct.Kind == mailtypes.KindJMAP && !res.Backfilled
 		state = res.State
 		if !more {
 			break
@@ -631,24 +674,38 @@ func (r *runner) once() error {
 }
 
 func (r *runner) apply(res plugin.SyncResult, firstSync bool) error {
+	known, err := r.applyChange(res, false, !firstSync && !res.Full && !res.Backfilled)
+	if err != nil {
+		return err
+	}
+	if !firstSync && !res.Full && !res.Backfilled {
+		r.announce(res, known)
+	}
+	r.e.emit(Event{Type: "synced", AccountID: r.acct.ID})
+	return nil
+}
+
+// applyChange stores what a sync found. A partial one is a page of a pass still running: it keeps the account's sync
+// state unless the page carries a checkpoint.
+func (r *runner) applyChange(res plugin.SyncResult, partial, wantKnown bool) (map[string]bool, error) {
 	st := r.e.St
 	if len(res.Change.Folders) > 0 {
 		if err := st.ReplaceFolders(r.acct.ID, res.Change.Folders); err != nil {
-			return err
+			return nil, err
 		}
 	}
 	if res.Full {
 		if err := st.ClearMessages(r.acct.ID); err != nil {
-			return err
+			return nil, err
 		}
 	}
 	if len(res.Change.Delete) > 0 {
 		if err := st.DeleteMessages(r.acct.ID, res.Change.Delete); err != nil {
-			return err
+			return nil, err
 		}
 	}
 	var known map[string]bool
-	if !firstSync && !res.Full && len(res.Change.Upsert) > 0 {
+	if wantKnown && len(res.Change.Upsert) > 0 {
 		ids := make([]string, 0, len(res.Change.Upsert))
 		for _, m := range res.Change.Upsert {
 			ids = append(ids, m.RemoteID)
@@ -657,18 +714,26 @@ func (r *runner) apply(res plugin.SyncResult, firstSync bool) error {
 	}
 	if len(res.Change.Upsert) > 0 {
 		if err := st.UpsertMessages(res.Change.Upsert); err != nil {
-			return err
+			return nil, err
 		}
 	}
 	if len(res.Change.Flags) > 0 {
 		if err := st.ApplyFlags(r.acct.ID, res.Change.Flags); err != nil {
-			return err
+			return nil, err
 		}
 	}
-	if err := st.SetSyncState(r.acct.ID, res.State, ""); err != nil {
-		return err
+	if !partial || res.State != "" {
+		if err := st.SetSyncState(r.acct.ID, res.State, ""); err != nil {
+			return nil, err
+		}
 	}
-	if !firstSync && !res.Full {
+	return known, nil
+}
+
+// announce raises the new mail events and runs the rules for what arrived since the last sync.
+func (r *runner) announce(res plugin.SyncResult, known map[string]bool) {
+	st := r.e.St
+	{
 		// announce mail that is new to this computer, unread, in the inbox, and not from the person themself. The test is
 		// "never seen before", not "recent": a server's clock and this one's can disagree by hours.
 		inbox, _ := st.FolderByRole(r.acct.ID, mailtypes.RoleInbox)
@@ -718,8 +783,6 @@ func (r *runner) apply(res plugin.SyncResult, firstSync bool) error {
 			r.e.emit(Event{Type: "new", AccountID: r.acct.ID, From: name, Subject: m.Subject, ID: m.ThreadID})
 		}
 	}
-	r.e.emit(Event{Type: "synced", AccountID: r.acct.ID})
-	return nil
 }
 
 // retryDelays is how long a message that could not be sent for a temporary reason waits before each new try.

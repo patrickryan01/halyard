@@ -205,6 +205,7 @@
 "Italic": "斜体",
 "JMAP server": "JMAP サーバー",
 "JMAP server address": "JMAP サーバーのアドレス",
+"Join the meeting": "会議に参加",
 "Keep an icon in the notification area, and keep running when the window is closed": "通知領域にアイコンを残し、ウィンドウを閉じても実行を続ける",
 "Keep this key": "この鍵を保存",
 "Key saved.": "鍵を保存しました。",
@@ -222,6 +223,10 @@
 "List each message on its own": "メッセージを 1 通ずつ表示",
 "Load images": "画像を読み込む",
 "Load more": "さらに読み込む",
+"Loading mail: {done}": "メールを読み込み中: {done} 件",
+"Loading mail: {done} of {total}": "メールを読み込み中: {total} 件中 {done} 件",
+"Loading {email}, now {folder}: {done} messages, {fd} of {ft} folders": "{email} を読み込み中、現在 {folder}: メッセージ {done} 件、フォルダー {ft} 個中 {fd} 個",
+"Loading {email}, now {folder}: {done} of {total} messages, {fd} of {ft} folders": "{email} を読み込み中、現在 {folder}: メッセージ {total} 件中 {done} 件、フォルダー {ft} 個中 {fd} 個",
 "Loading...": "読み込み中...",
 "MCP server": "MCP サーバー",
 "Mail": "メール",
@@ -541,6 +546,7 @@
 "You mentioned an attachment but none is attached. Send anyway?": "添付ファイルについて触れていますが、添付されていません。それでも送信しますか？",
 "Your answer was sent to {x}.": "返答を {x} に送信しました。",
 "Your files stay in Hearth, organized by department and folder. Make a token in Hearth (Settings, API tokens), then paste it here with your Hearth address.": "ファイルは部署とフォルダーごとに整理され、Hearthに保管されたままです。Hearth(設定、APIトークン)でトークンを作成し、Hearthのアドレスと一緒にここに貼り付けてください。",
+"Your mail is still loading. It appears here as it arrives.": "メールを読み込み中です。届いたものからここに表示されます。",
 "Your name": "あなたの名前",
 "all": "すべて",
 "any": "いずれか",
@@ -570,6 +576,5 @@
 "{n} selected": "{n} 件選択中",
 "{n} unread messages": "未読メッセージ {n} 件",
 "{n} waiting to send": "{n}件が送信待ち",
-"{x} account": "{x} アカウント",
-"Join the meeting": "会議に参加"
+"{x} account": "{x} アカウント"
 }

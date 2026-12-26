@@ -198,23 +198,38 @@ func (p *Provider) Profile(ctx context.Context) (plugin.Profile, error) {
 }
 
 type syncState struct {
+	Ver  int             `json:"ver,omitempty"`
 	Seen map[string]bool `json:"seen"`
 }
+
+const (
+	stateVersion = 2
+	fetchChunk   = 25 // messages stored per page of a long download
+	backfillOver = 25 // more unseen messages than this and the download streams
+)
 
 var folders = []mailtypes.Folder{
 	{RemoteID: "INBOX", Name: "Inbox", Role: mailtypes.RoleInbox}, {RemoteID: "SENT", Name: "Sent", Role: mailtypes.RoleSent},
 	{RemoteID: "ARCHIVE", Name: "Archive", Role: mailtypes.RoleArchive}, {RemoteID: "TRASH", Name: "Trash", Role: mailtypes.RoleTrash},
 }
 
+// Sync downloads what is new, newest first. A long download stores each page as it arrives and keeps the list of what
+// it has, so it resumes after a restart. Every message comes in unless the account sets a sync_limit.
 func (p *Provider) Sync(ctx context.Context, state string) (plugin.SyncResult, error) {
 	res := plugin.SyncResult{}
+	leave := p.acct.Settings[SLeave] != "false"
 	st := syncState{Seen: map[string]bool{}}
 	if state != "" {
 		_ = json.Unmarshal([]byte(state), &st)
 		if st.Seen == nil {
 			st.Seen = map[string]bool{}
 		}
+		if st.Ver < stateVersion && leave {
+			// the old state marked everything past its cap as seen without fetching it; the server still holds it all
+			st.Seen = map[string]bool{}
+		}
 	}
+	st.Ver = stateVersion
 	res.Change.Folders = folders
 	c, err := p.dial(ctx)
 	if err != nil {
@@ -240,18 +255,35 @@ func (p *Provider) Sync(ctx context.Context, state string) (plugin.SyncResult, e
 			fresh = append(fresh, item{n, f[1]})
 		}
 	}
-	limit := 500
-	if v, err := strconv.Atoi(p.acct.Settings["sync_limit"]); err == nil && v > 0 {
-		limit = v
+	for i, j := 0, len(fresh)-1; i < j; i, j = i+1, j-1 { // newest (highest number) first
+		fresh[i], fresh[j] = fresh[j], fresh[i]
 	}
-	if len(fresh) > limit { // the newest ones; the rest are marked seen so they are not fetched later
-		for _, it := range fresh[:len(fresh)-limit] {
-			st.Seen[it.uid] = true
+	if v, err := strconv.Atoi(p.acct.Settings["sync_limit"]); err == nil && v > 0 && len(fresh) > v {
+		fresh = fresh[:v] // a cap the account set itself: the newest N
+	}
+	prog := plugin.Progress{Folder: "Inbox", FoldersTotal: 1, Messages: len(st.Seen), MessagesTotal: len(st.Seen) + len(fresh)}
+	stream := state == "" || len(fresh) > backfillOver
+	if stream {
+		if err := plugin.Emit(ctx, &res, plugin.Batch{Backfill: true, Change: mailtypes.Change{Folders: folders}, Full: state == "", Progress: prog}); err != nil {
+			return res, err
 		}
-		fresh = fresh[len(fresh)-limit:]
 	}
-	leave := p.acct.Settings[SLeave] != "false"
-	for _, it := range fresh {
+	var page []mailtypes.Message
+	last := time.Now()
+	flush := func(force bool) error {
+		if !stream {
+			res.Change.Upsert = append(res.Change.Upsert, page...)
+			page = nil
+			return nil
+		}
+		b := plugin.Batch{Backfill: true, Change: mailtypes.Change{Upsert: page}, Progress: prog}
+		if force || time.Since(last) >= 5*time.Second {
+			b.Checkpoint, last = marshal(st), time.Now()
+		}
+		page = nil
+		return plugin.Emit(ctx, &res, b)
+	}
+	for k, it := range fresh {
 		if err := ctx.Err(); err != nil {
 			return res, err
 		}
@@ -267,15 +299,26 @@ func (p *Provider) Sync(ctx context.Context, state string) (plugin.SyncResult, e
 		if m.Date.IsZero() {
 			m.Date = time.Now()
 		}
-		res.Change.Upsert = append(res.Change.Upsert, m)
+		page = append(page, m)
 		st.Seen[it.uid] = true
+		prog.Messages++
 		if !leave {
 			_ = c.cmdOK("DELE " + strconv.Itoa(it.n))
 		}
+		if len(page) >= fetchChunk || k == len(fresh)-1 {
+			if err := flush(k == len(fresh)-1); err != nil {
+				return res, err
+			}
+		}
 	}
-	b, _ := json.Marshal(st)
-	res.State = string(b)
+	prog.FoldersDone = 1
+	res.State = marshal(st)
 	return res, nil
+}
+
+func marshal(st syncState) string {
+	b, _ := json.Marshal(st)
+	return string(b)
 }
 
 // Apply does nothing on the server: a POP3 mailbox keeps no flags or folders, so those live in the cache.

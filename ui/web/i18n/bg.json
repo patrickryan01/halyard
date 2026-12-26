@@ -205,6 +205,7 @@
 "Italic": "Курсив",
 "JMAP server": "JMAP сървър",
 "JMAP server address": "Адрес на JMAP сървъра",
+"Join the meeting": "Присъединяване към срещата",
 "Keep an icon in the notification area, and keep running when the window is closed": "Дръж иконка в областта за известия и продължавай да работиш при затваряне на прозореца",
 "Keep this key": "Запази този ключ",
 "Key saved.": "Ключът е запазен.",
@@ -222,6 +223,10 @@
 "List each message on its own": "Показвай всяко съобщение отделно",
 "Load images": "Зареждане на изображенията",
 "Load more": "Зареди още",
+"Loading mail: {done}": "Зареждане на пощата: {done}",
+"Loading mail: {done} of {total}": "Зареждане на пощата: {done} от {total}",
+"Loading {email}, now {folder}: {done} messages, {fd} of {ft} folders": "Зарежда се {email}, сега {folder}: {done} съобщения, {fd} от {ft} папки",
+"Loading {email}, now {folder}: {done} of {total} messages, {fd} of {ft} folders": "Зарежда се {email}, сега {folder}: {done} от {total} съобщения, {fd} от {ft} папки",
 "Loading...": "Зарежда се...",
 "MCP server": "MCP сървър",
 "Mail": "Поща",
@@ -541,6 +546,7 @@
 "You mentioned an attachment but none is attached. Send anyway?": "Споменахте прикачен файл, но няма прикачен. Да се изпрати ли въпреки това?",
 "Your answer was sent to {x}.": "Отговорът ви беше изпратен до {x}.",
 "Your files stay in Hearth, organized by department and folder. Make a token in Hearth (Settings, API tokens), then paste it here with your Hearth address.": "Файловете ви остават в Hearth, подредени по отдел и папка. Създайте токен в Hearth (Настройки, API токени) и го поставете тук заедно с адреса на Hearth.",
+"Your mail is still loading. It appears here as it arrives.": "Пощата ви все още се зарежда. Появява се тук, докато пристига.",
 "Your name": "Вашето име",
 "all": "всички",
 "any": "поне едно",
@@ -570,6 +576,5 @@
 "{n} selected": "Избрани: {n}",
 "{n} unread messages": "{n} непрочетени съобщения",
 "{n} waiting to send": "{n} чакат за изпращане",
-"{x} account": "Профил {x}",
-"Join the meeting": "Присъединяване към срещата"
+"{x} account": "Профил {x}"
 }

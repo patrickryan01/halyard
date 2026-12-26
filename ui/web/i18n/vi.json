@@ -205,6 +205,7 @@
 "Italic": "In nghiêng",
 "JMAP server": "Máy chủ JMAP",
 "JMAP server address": "Địa chỉ máy chủ JMAP",
+"Join the meeting": "Tham gia cuộc họp",
 "Keep an icon in the notification area, and keep running when the window is closed": "Giữ biểu tượng trong khu vực thông báo và tiếp tục chạy khi đóng cửa sổ",
 "Keep this key": "Giữ khóa này",
 "Key saved.": "Đã lưu khóa.",
@@ -222,6 +223,10 @@
 "List each message on its own": "Liệt kê từng thư riêng",
 "Load images": "Tải hình ảnh",
 "Load more": "Tải thêm",
+"Loading mail: {done}": "Đang tải thư: {done}",
+"Loading mail: {done} of {total}": "Đang tải thư: {done} trên {total}",
+"Loading {email}, now {folder}: {done} messages, {fd} of {ft} folders": "Đang tải {email}, hiện là {folder}: {done} thư, {fd} trên {ft} thư mục",
+"Loading {email}, now {folder}: {done} of {total} messages, {fd} of {ft} folders": "Đang tải {email}, hiện là {folder}: {done} trên {total} thư, {fd} trên {ft} thư mục",
 "Loading...": "Đang tải...",
 "MCP server": "Máy chủ MCP",
 "Mail": "Thư",
@@ -541,6 +546,7 @@
 "You mentioned an attachment but none is attached. Send anyway?": "Bạn có nhắc đến tệp đính kèm nhưng chưa đính kèm gì. Vẫn gửi?",
 "Your answer was sent to {x}.": "Câu trả lời của bạn đã được gửi tới {x}.",
 "Your files stay in Hearth, organized by department and folder. Make a token in Hearth (Settings, API tokens), then paste it here with your Hearth address.": "Tệp của bạn vẫn nằm trong Hearth, được sắp xếp theo phòng ban và thư mục. Hãy tạo mã thông báo trong Hearth (Cài đặt, mã thông báo API) rồi dán vào đây cùng địa chỉ Hearth.",
+"Your mail is still loading. It appears here as it arrives.": "Thư của bạn vẫn đang được tải. Thư hiện ở đây ngay khi đến.",
 "Your name": "Tên của bạn",
 "all": "tất cả",
 "any": "ít nhất một",
@@ -570,6 +576,5 @@
 "{n} selected": "Đã chọn {n}",
 "{n} unread messages": "{n} thư chưa đọc",
 "{n} waiting to send": "{n} đang chờ gửi",
-"{x} account": "Tài khoản {x}",
-"Join the meeting": "Tham gia cuộc họp"
+"{x} account": "Tài khoản {x}"
 }

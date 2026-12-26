@@ -205,6 +205,7 @@
 "Italic": "斜体",
 "JMAP server": "JMAP 服务器",
 "JMAP server address": "JMAP 服务器地址",
+"Join the meeting": "加入会议",
 "Keep an icon in the notification area, and keep running when the window is closed": "在通知区域保留图标，关闭窗口后继续运行",
 "Keep this key": "保留此密钥",
 "Key saved.": "密钥已保存。",
@@ -222,6 +223,10 @@
 "List each message on its own": "每封邮件单独列出",
 "Load images": "加载图片",
 "Load more": "加载更多",
+"Loading mail: {done}": "正在加载邮件：{done}",
+"Loading mail: {done} of {total}": "正在加载邮件：{done} / {total}",
+"Loading {email}, now {folder}: {done} messages, {fd} of {ft} folders": "正在加载 {email}，当前 {folder}：{done} 封，{ft} 个文件夹中的 {fd} 个",
+"Loading {email}, now {folder}: {done} of {total} messages, {fd} of {ft} folders": "正在加载 {email}，当前 {folder}：{total} 封中的 {done} 封，{ft} 个文件夹中的 {fd} 个",
 "Loading...": "正在加载...",
 "MCP server": "MCP 服务器",
 "Mail": "邮件",
@@ -541,6 +546,7 @@
 "You mentioned an attachment but none is attached. Send anyway?": "您提到了附件，但没有附加任何文件。仍要发送吗？",
 "Your answer was sent to {x}.": "您的答复已发送给 {x}。",
 "Your files stay in Hearth, organized by department and folder. Make a token in Hearth (Settings, API tokens), then paste it here with your Hearth address.": "你的文件按部门和文件夹整理，保留在 Hearth 中。在 Hearth 中创建令牌（设置，API 令牌），然后连同 Hearth 地址一起粘贴到这里。",
+"Your mail is still loading. It appears here as it arrives.": "您的邮件仍在加载。邮件一到就会显示在这里。",
 "Your name": "您的姓名",
 "all": "全部",
 "any": "任一",
@@ -570,6 +576,5 @@
 "{n} selected": "已选 {n} 项",
 "{n} unread messages": "{n} 封未读邮件",
 "{n} waiting to send": "{n} 项等待发送",
-"{x} account": "{x} 账户",
-"Join the meeting": "加入会议"
+"{x} account": "{x} 账户"
 }
