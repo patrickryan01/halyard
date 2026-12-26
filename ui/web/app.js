@@ -91,6 +91,7 @@ function typing(e) { const t = e.target; return t && (t.tagName === 'INPUT' || t
 // ---------- data ----------
 async function refreshState() {
   S.data = await api('state');
+  if (!S.sideLoaded) { S.sideLoaded = true; const v = S.data.settings.sideOpen; if (v === 'true' || v === 'false') S.side = v === 'true'; }
   S.data.accounts = S.data.accounts || []; S.data.folders = S.data.folders || []; S.data.outbox = S.data.outbox || [];
   applyTheme();
 }
@@ -439,8 +440,12 @@ async function syncNow() {
   pollSync();
 }
 
+// The folder panel opens and closes at every width, and the choice is kept across restarts.
+function toggleSide() { S.side = !S.side; render(); api('settings', { sideOpen: String(S.side) }).catch(() => {}); }
+window.toggleSide = toggleSide;
+
 function bindMain() {
-  $('#menu').onclick = () => { S.side = !S.side; render(); };
+  $('#menu').onclick = toggleSide;
   $('#settings').onclick = settingsDialog;
   $('#syncbtn').onclick = syncNow;
   paintSync();

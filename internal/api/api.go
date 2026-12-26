@@ -218,6 +218,7 @@ func (s *Server) state(w http.ResponseWriter, r *http.Request) {
 			"notifySound":         st.Setting("notifySound", "false"),
 			"composeFormat":       st.Setting("composeFormat", "html"),
 			"archiveAfterReply":   st.Setting("archiveAfterReply", "false"),
+			"sideOpen":            st.Setting("sideOpen", ""),
 		},
 		"oauth": map[string]bool{
 			"google":    google.OAuthConfig(nil).ClientID != "" || st.Setting("oauth_google_client_id", "") != "",
