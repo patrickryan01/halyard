@@ -7,6 +7,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"fmt"
+	"log"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -67,6 +68,15 @@ func StartWith(dir, token string, front http.Handler, mcpOn bool) (*App, error) 
 	}
 	sec := &secret.Store{Dir: filepath.Join(dir, "secrets"), NoKeyring: os.Getenv("HALYARD_NO_KEYRING") != ""}
 	eng := engine.New(st, sec)
+	// the log says where each saved sign-in is found at start, so a sign-in that goes missing shows up with its cause, never its value
+	if accts, err := st.Accounts(); err == nil {
+		for _, a := range accts {
+			log.Printf("saved sign-in for %s (%s): %s", a.Email, a.Kind, sec.Where(a.ID))
+		}
+		if st.Setting("hearth_url", "") != "" {
+			log.Printf("saved Hearth token: %s", sec.Where("hearth:token"))
+		}
+	}
 	ctx, cancel := context.WithCancel(context.Background())
 	if err := eng.Start(ctx); err != nil {
 		cancel()

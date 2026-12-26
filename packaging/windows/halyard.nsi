@@ -147,9 +147,10 @@ Section "Halyard"
   System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0, p 0, p 0)'
   ; Versions before 1.0.15 let the window keep its profile in %APPDATA%\halyard.exe\EBWebView. A copy of that folder left owned by another
   ; account makes every normal start fail with "We couldn't create the data directory". Setup runs as an administrator (or as SYSTEM for a
-  ; background update), so it can take the old folder of every profile back and remove it; the program now keeps its profile in
-  ; %LOCALAPPDATA%\Halyard\WebView2 and removes the old folder itself when it can.
-  nsExec::Exec 'powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command "Get-ChildItem -LiteralPath (Join-Path $$env:SystemDrive \"Users\") -Directory -ErrorAction SilentlyContinue | ForEach-Object { $$d = Join-Path $$_.FullName \"AppData\Roaming\halyard.exe\"; if (Test-Path -LiteralPath $$d) { takeown /F $$d /R /D Y | Out-Null; icacls $$d /reset /T /C | Out-Null; Remove-Item -LiteralPath $$d -Recurse -Force -ErrorAction SilentlyContinue } }"'
+  ; background update), so it takes the old folder of every profile back and resets its permissions to the profile's own, which lets
+  ; the person's own Halyard read it. The program then carries the window's settings and offline store into %LOCALAPPDATA%\Halyard\WebView2
+  ; and removes the old folder; setup does not copy or delete it, so nothing it makes is owned by the wrong account.
+  nsExec::Exec 'powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command "Get-ChildItem -LiteralPath (Join-Path $$env:SystemDrive \"Users\") -Directory -ErrorAction SilentlyContinue | ForEach-Object { $$d = Join-Path $$_.FullName \"AppData\Roaming\halyard.exe\"; if (Test-Path -LiteralPath $$d) { takeown /F $$d /R /D Y | Out-Null; icacls $$d /reset /T /C | Out-Null } }"'
   Pop $0
   ; background updates: the system runs "halyardctl self-update" every six hours and a few minutes after start. It downloads the newest signed
   ; release, checks it against the release hash and Fireball's code signing certificate, and installs it quietly.

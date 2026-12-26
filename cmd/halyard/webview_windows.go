@@ -4,6 +4,7 @@ package main
 
 import (
 	"fmt"
+	"io/fs"
 	"log"
 	"os"
 	"path/filepath"
@@ -31,8 +32,6 @@ func webviewDir() (string, error) {
 	if windows.GetCurrentProcessToken().IsElevated() {
 		name = "WebView2-admin"
 	}
-	// the legacy folder is only a cache: take it out of the way so a bad one left by an older version cannot be picked up again
-	removeLegacyWebview()
 	dir := filepath.Join(base, "Halyard", name)
 	for try := 0; try < 4; try++ {
 		d := dir
@@ -49,24 +48,85 @@ func webviewDir() (string, error) {
 			continue
 		}
 		_ = os.Remove(probe)
+		if try == 0 && name == "WebView2" {
+			migrateLegacyWebview(d)
+		}
 		return d, nil
 	}
 	return "", fmt.Errorf("no writable folder for the window under %s", base)
 }
 
-// removeLegacyWebview deletes %APPDATA%\halyard.exe, where versions before 1.0.15 let WebView2 keep its profile.
-func removeLegacyWebview() {
+// legacyKeep is what a person built up in the old profile and would miss: the window's own settings (Local Storage), the offline editing
+// store (IndexedDB) and cookies. Sign-ins are not in it: mail tokens, passwords and the Hearth token live in the Windows Credential
+// Manager through the core, never in the window's profile.
+var legacyKeep = []string{`Default\Local Storage`, `Default\IndexedDB`, `Default\Network\Cookies`, `Default\Network\Cookies-journal`}
+
+// migrateLegacyWebview carries legacyKeep from %APPDATA%\halyard.exe\EBWebView (where versions before 1.0.15 let WebView2 keep its
+// profile) into the new profile folder, once, before the window opens, then removes the old folder. Whatever cannot be copied is
+// skipped and logged; the old folder is removed only when everything that exists was copied.
+func migrateLegacyWebview(dir string) {
 	app := os.Getenv("APPDATA")
 	if app == "" {
 		return
 	}
 	old := filepath.Join(app, "halyard.exe")
+	src := filepath.Join(old, "EBWebView")
 	if _, err := os.Stat(old); err != nil {
 		return
+	}
+	copied, failed := 0, 0
+	if _, err := os.Stat(filepath.Join(dir, "Default")); err != nil { // a profile that already exists keeps what it has
+		for _, rel := range legacyKeep {
+			from, to := filepath.Join(src, rel), filepath.Join(dir, rel)
+			if _, err := os.Stat(from); err != nil {
+				continue
+			}
+			if err := copyTree(from, to); err != nil {
+				log.Printf("could not carry %s over from the old window profile: %v", rel, err)
+				failed++
+				continue
+			}
+			copied++
+		}
+	}
+	if failed > 0 {
+		return // keep the old folder: something was not carried over
 	}
 	if err := os.RemoveAll(old); err != nil {
 		log.Printf("could not remove the old window profile %s: %v", old, err)
 	} else {
-		log.Printf("removed the old window profile %s", old)
+		log.Printf("moved the old window profile %s into %s (%d parts carried over)", old, dir, copied)
 	}
+}
+
+func copyTree(from, to string) error {
+	st, err := os.Stat(from)
+	if err != nil {
+		return err
+	}
+	if !st.IsDir() {
+		if err := os.MkdirAll(filepath.Dir(to), 0o700); err != nil {
+			return err
+		}
+		b, err := os.ReadFile(from)
+		if err != nil {
+			return err
+		}
+		return os.WriteFile(to, b, 0o600)
+	}
+	return filepath.WalkDir(from, func(p string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		rel, _ := filepath.Rel(from, p)
+		dst := filepath.Join(to, rel)
+		if d.IsDir() {
+			return os.MkdirAll(dst, 0o700)
+		}
+		b, err := os.ReadFile(p)
+		if err != nil {
+			return err
+		}
+		return os.WriteFile(dst, b, 0o600)
+	})
 }
