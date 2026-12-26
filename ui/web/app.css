@@ -27,6 +27,7 @@ a{color:var(--accent)}
 .loadbar b{display:block;height:100%;background:var(--accent,var(--text));transition:width .4s}
 .main{flex:1;display:flex;min-height:0}
 .side{width:248px;flex:none;padding:6px 8px 14px;overflow:auto}
+.side.closed{display:none}
 .compose-btn{display:flex;align-items:center;gap:12px;background:var(--accent-soft);color:var(--text);font-weight:600;border-radius:16px;padding:14px 22px;margin:4px 0 14px;box-shadow:0 1px 3px rgba(0,0,0,.12)}
 .compose-btn:hover{box-shadow:var(--shadow);background:var(--accent-soft)}
 .nav{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:6px 14px;border-radius:0 18px 18px 0;margin-left:-8px;padding-left:22px;height:32px}
@@ -138,7 +139,7 @@ a{color:var(--accent)}
 .welcome p{color:var(--muted)}
 .spin{display:inline-block;width:16px;height:16px;border:2px solid var(--line);border-top-color:var(--accent);border-radius:50%;animation:sp .8s linear infinite;vertical-align:-3px}
 @keyframes sp{to{transform:rotate(360deg)}}
-@media (max-width:820px){.side{position:fixed;z-index:20;background:var(--bg);height:100%;left:0;top:0;padding-top:60px;box-shadow:var(--shadow)}.side.closed{display:none}.row .from{width:110px}.top .brand span{display:none}.brand{min-width:0}}
+@media (max-width:820px){.side{position:fixed;z-index:20;background:var(--bg);height:calc(100% - 56px);left:64px;top:56px;padding-top:6px;box-shadow:var(--shadow)}.row .from{width:110px}.top .brand span{display:none}.brand{min-width:0}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 
 .fab{display:none;position:fixed;right:18px;bottom:18px;width:56px;height:56px;border-radius:18px;background:var(--accent);color:var(--accent-fg);box-shadow:var(--shadow);place-items:center;z-index:25;padding:0}
@@ -177,7 +178,7 @@ body.hasrail #app{margin-left:64px;height:100%}
 .tabhosts{flex:1;min-height:0;position:relative;display:flex}
 .tabhosts .tabhost{flex:1;min-width:0}
 .tabhosts .tabhost[hidden]{display:none}
-@media (max-width:560px){.toolside{width:150px}.railbtn span{display:none}.rail{width:48px}.railbtn{width:44px}body.hasrail #app{margin-left:48px}.toolview{left:48px}}
+@media (max-width:560px){.side{left:48px}.toolside{width:150px}.railbtn span{display:none}.rail{width:48px}.railbtn{width:44px}body.hasrail #app{margin-left:48px}.toolview{left:48px}}
 
 .typesig{position:absolute;left:12px;bottom:12px;z-index:5;box-shadow:var(--shadow)}
 .sghands{display:grid;gap:8px;margin:14px 0}

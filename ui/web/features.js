@@ -52,7 +52,7 @@ cmd('goSpam', 'Go to Spam', '', () => go('role:spam'));
 cmd('goTrash', 'Go to Trash', '', () => go('role:trash'));
 cmd('sync', 'Check for new mail', 'Ctrl+Shift+R', () => api('sync', {}).then(() => toast('Checking for mail...')));
 cmd('settings', 'Open settings', 'Ctrl+,', () => settingsDialog());
-cmd('sidebar', 'Show or hide the folder list', '', () => { S.side = !S.side; render(); });
+cmd('sidebar', 'Show or hide the folder list', '', () => window.toggleSide());
 cmd('print', 'Print the message', 'Ctrl+P', () => H.printOpen(), 'open');
 cmd('source', 'View the message source', '', () => H.viewSource(), 'open');
 cmd('saveEml', 'Save the message as a file (.eml)', '', () => H.saveEml(), 'open');
