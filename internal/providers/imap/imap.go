@@ -263,7 +263,8 @@ type mboxState struct {
 }
 
 type syncState struct {
-	M map[string]*mboxState `json:"m"`
+	Ver int                   `json:"ver,omitempty"`
+	M   map[string]*mboxState `json:"m"`
 }
 
 const (
@@ -287,13 +288,32 @@ func bits(fl []imap.Flag) uint8 {
 	return b
 }
 
+// syncLimit is a cap the account sets itself (sync_limit): the newest N messages of each folder. Zero, the default,
+// means every message comes in.
 func (p *Provider) syncLimit() int {
 	if n, err := strconv.Atoi(p.acct.Settings[SSyncLimit]); err == nil && n > 0 {
 		return n
 	}
-	return 5000
+	return 0
 }
 
+// stateVersion 2 keeps in a folder's F only the messages already fetched. Version 1 kept every UID the server had,
+// including ones past the old 5000 cap that were never fetched.
+const stateVersion = 2
+
+// firstChunk is how many messages the first FETCH of a folder pulls, so the newest mail shows at once; laterChunk is the
+// size of every page after it, big enough to keep the connection busy.
+const (
+	firstChunk = 30
+	laterChunk = 120
+)
+
+// checkpointEvery bounds how often the whole state is written while a folder loads.
+const checkpointEvery = 5 * time.Second
+
+// Sync reads every folder. What it finds is stored a page at a time while it runs (newest first, Inbox first) and the
+// state is checkpointed as it goes, so a first sync of a huge mailbox shows mail within a second and a restart carries
+// on where it stopped.
 func (p *Provider) Sync(ctx context.Context, state string) (plugin.SyncResult, error) {
 	var res plugin.SyncResult
 	st := syncState{M: map[string]*mboxState{}}
@@ -302,50 +322,126 @@ func (p *Provider) Sync(ctx context.Context, state string) (plugin.SyncResult, e
 		if st.M == nil {
 			st.M = map[string]*mboxState{}
 		}
+		if st.Ver < stateVersion {
+			// the old state listed every UID the server had, fetched or not: trust only the newest 5000 of each folder, and
+			// let the rest load as the backfill they always should have been
+			for _, ms := range st.M {
+				ms.F = newestOnly(ms.F, 5000)
+			}
+		}
 	}
-	res.Full = state == ""
-	err := p.withConn(func(c *imapclient.Client) error {
-		_, folders, err := p.listFolders(c)
-		if err != nil {
-			return err
-		}
-		res.Change.Folders = folders
-		live := map[string]bool{}
-		for _, f := range folders {
-			live[f.RemoteID] = true
-			if err := ctx.Err(); err != nil {
-				return err
-			}
-			if err := p.syncMailbox(ctx, c, f.RemoteID, st.M, &res.Change); err != nil {
-				return fmt.Errorf("mailbox %s: %w", f.RemoteID, err)
-			}
-		}
-		for name := range st.M {
-			if !live[name] {
-				delete(st.M, name)
-			}
-		}
-		return nil
-	})
+	st.Ver = stateVersion
+	// the sync holds its own connection, so reading a huge mailbox never blocks an attachment download or a send
+	c, err := p.dial(nil)
 	if err != nil {
 		return res, err
 	}
-	b, _ := json.Marshal(st)
-	res.State = string(b)
+	defer func() { _ = c.Logout().Wait(); c.Close() }()
+	_, folders, err := p.listFolders(c)
+	if err != nil {
+		return res, err
+	}
+	folders = plugin.OrderFolders(folders)
+	prog := plugin.Progress{FoldersTotal: len(folders)}
+	for _, f := range folders {
+		if ms := st.M[f.RemoteID]; ms != nil {
+			prog.Messages += len(ms.F)
+		}
+		if d, err := c.Status(f.RemoteID, &imap.StatusOptions{NumMessages: true}).Wait(); err == nil && d.NumMessages != nil {
+			prog.MessagesTotal += int(*d.NumMessages)
+		}
+	}
+	w := &walker{p: p, ctx: ctx, c: c, st: &st, res: &res, prog: prog}
+	w.streaming = state == ""
+	if err := plugin.Emit(ctx, &res, plugin.Batch{Change: mailtypes.Change{Folders: folders}, Full: state == "", Progress: prog, Backfill: w.streaming}); err != nil {
+		return res, err
+	}
+	live := map[string]bool{}
+	for _, f := range folders {
+		live[f.RemoteID] = true
+		if err := ctx.Err(); err != nil {
+			return res, err
+		}
+		w.prog.Folder = f.Name
+		if err := w.mailbox(f.RemoteID); err != nil {
+			return res, fmt.Errorf("mailbox %s: %w", f.RemoteID, err)
+		}
+		w.prog.FoldersDone++
+	}
+	for name := range st.M {
+		if !live[name] {
+			delete(st.M, name)
+		}
+	}
+	res.State = marshalState(&st)
 	return res, nil
 }
 
-func (p *Provider) syncMailbox(ctx context.Context, c *imapclient.Client, name string, all map[string]*mboxState, ch *mailtypes.Change) error {
+func marshalState(st *syncState) string {
+	b, _ := json.Marshal(st)
+	return string(b)
+}
+
+// newestOnly keeps the n highest UIDs of a folder's known set.
+func newestOnly(f map[string]uint8, n int) map[string]uint8 {
+	if len(f) <= n {
+		return f
+	}
+	us := make([]uint64, 0, len(f))
+	for u := range f {
+		v, _ := strconv.ParseUint(u, 10, 32)
+		us = append(us, v)
+	}
+	sort.Slice(us, func(i, j int) bool { return us[i] > us[j] })
+	out := make(map[string]uint8, n)
+	for _, v := range us[:n] {
+		k := strconv.FormatUint(v, 10)
+		out[k] = f[k]
+	}
+	return out
+}
+
+// walker carries one sync across the folders.
+type walker struct {
+	p    *Provider
+	ctx  context.Context
+	c    *imapclient.Client
+	st   *syncState
+	res  *plugin.SyncResult
+	prog plugin.Progress
+	last time.Time // when the state was last checkpointed
+	// streaming turns on at the first folder that has more to load than a handful of new messages, and stays on for the rest
+	// of the pass, so a checkpoint never gets ahead of what the cache holds
+	streaming bool
+}
+
+// backfillAbove is how many unstored messages make a folder a backfill rather than a few new arrivals.
+const backfillAbove = 60
+
+// emit stores a page now. The state rides along at most every checkpointEvery, or when force says a folder just ended.
+func (w *walker) emit(ch mailtypes.Change, force bool) error {
+	b := plugin.Batch{Change: ch, Progress: w.prog, Backfill: w.streaming}
+	if w.streaming && (force || time.Since(w.last) >= checkpointEvery) {
+		b.Checkpoint = marshalState(w.st)
+		w.last = time.Now()
+	}
+	return plugin.Emit(w.ctx, w.res, b)
+}
+
+func (w *walker) mailbox(name string) error {
+	c, all := w.c, w.st.M
 	sd, err := c.Select(name, &imap.SelectOptions{ReadOnly: true}).Wait()
 	if err != nil {
 		return err
 	}
+	var ch mailtypes.Change
 	ms := all[name]
 	if ms != nil && ms.V != sd.UIDValidity {
 		// the server renumbered the mailbox: everything we know is void
 		for u := range ms.F {
 			ch.Delete = append(ch.Delete, name+"|"+strconv.FormatUint(uint64(ms.V), 10)+"|"+u)
 		}
+		w.prog.Messages -= len(ms.F)
 		ms = nil
 	}
 	if ms == nil {
@@ -356,8 +452,9 @@ func (p *Provider) syncMailbox(ctx context.Context, c *imapclient.Client, name s
 		for u := range ms.F {
 			ch.Delete = append(ch.Delete, rid(name, ms.V, parseU(u)))
 		}
+		w.prog.Messages -= len(ms.F)
 		ms.F, ms.N = map[string]uint8{}, uint32(sd.UIDNext)
-		return nil
+		return w.emit(ch, true)
 	}
 	// UID and FLAGS of everything: finds expunges and flag changes.
 	var all1 imap.UIDSet
@@ -378,22 +475,37 @@ func (p *Provider) syncMailbox(ctx context.Context, c *imapclient.Client, name s
 		switch {
 		case !ok:
 			ch.Delete = append(ch.Delete, rid(name, ms.V, parseU(u)))
+			delete(ms.F, u)
+			w.prog.Messages--
 		case sb != fb:
 			ch.Flags = append(ch.Flags, mailtypes.FlagUpdate{RemoteID: rid(name, ms.V, parseU(u)), Read: sb&bitSeen != 0, Starred: sb&bitFlag != 0})
+			ms.F[u] = sb
 		}
 	}
-	// new messages: the newest syncLimit of those never seen
+	// what is not stored yet, newest first. A cap the account set itself limits it to the newest N of the folder.
+	cand := uids
+	if lim := w.p.syncLimit(); lim > 0 && len(cand) > lim {
+		cand = cand[:lim]
+	}
 	var fresh []imap.UID
-	for _, u := range uids {
+	for _, u := range cand {
 		if _, known := ms.F[strconv.FormatUint(uint64(u), 10)]; !known {
 			fresh = append(fresh, u)
 		}
 	}
-	if len(fresh) > p.syncLimit() {
-		fresh = fresh[:p.syncLimit()]
+	if len(fresh) > backfillAbove {
+		w.streaming = true
 	}
-	for i := 0; i < len(fresh); i += 40 {
-		end := i + 40
+	if len(ch.Delete)+len(ch.Flags) > 0 {
+		if err := w.emit(ch, false); err != nil {
+			return err
+		}
+	}
+	for i, chunk := 0, firstChunk; i < len(fresh); i, chunk = i+chunk, laterChunk {
+		if err := w.ctx.Err(); err != nil {
+			return err
+		}
+		end := i + chunk
 		if end > len(fresh) {
 			end = len(fresh)
 		}
@@ -406,27 +518,30 @@ func (p *Provider) syncMailbox(ctx context.Context, c *imapclient.Client, name s
 		if err != nil {
 			return err
 		}
+		var page mailtypes.Change
 		for _, it := range items {
 			raw := it.FindBodySection(&imap.FetchItemBodySection{Peek: true})
 			if raw == nil {
 				raw = it.FindBodySection(&imap.FetchItemBodySection{})
 			}
-			m, err := toMessage(p.acct.ID, name, ms.V, it, raw)
+			m, err := toMessage(w.p.acct.ID, name, ms.V, it, raw)
 			if err != nil {
 				continue
 			}
-			ch.Upsert = append(ch.Upsert, m)
+			page.Upsert = append(page.Upsert, m)
+		}
+		// a message that would not parse is recorded too, so it is not fetched again on every sync
+		for _, u := range fresh[i:end] {
+			k := strconv.FormatUint(uint64(u), 10)
+			ms.F[k] = server[k]
+		}
+		w.prog.Messages += end - i
+		if err := w.emit(page, false); err != nil {
+			return err
 		}
 	}
-	// the state records everything the server has, including messages beyond
-	// the sync limit, so they are not refetched and then reported as new
-	next := map[string]uint8{}
-	for u, b := range server {
-		next[u] = b
-	}
-	ms.F = next
 	ms.N = uint32(sd.UIDNext)
-	return nil
+	return w.emit(mailtypes.Change{}, true)
 }
 
 func parseU(s string) imap.UID { n, _ := strconv.ParseUint(s, 10, 32); return imap.UID(n) }
