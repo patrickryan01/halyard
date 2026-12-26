@@ -762,7 +762,7 @@ func (s *Server) settings(w http.ResponseWriter, r *http.Request) {
 		"oauth_google_client_id": true, "oauth_google_client_secret": true, "oauth_google_ports": true,
 		"oauth_microsoft_client_id": true, "oauth_microsoft_tenant": true, "oauth_microsoft_ports": true,
 		"language": true, "shortcuts": true, "receipts": true, "tray": true, "startMinimized": true, "conversations": true, "defaultProtect": true,
-		"signAll": true, "encryptWhenPossible": true, "spellcheck": true, "notifySound": true, "composeFormat": true, "archiveAfterReply": true}
+		"signAll": true, "encryptWhenPossible": true, "spellcheck": true, "notifySound": true, "composeFormat": true, "archiveAfterReply": true, "sideOpen": true}
 	for k, v := range in {
 		if !allowed[k] {
 			continue
