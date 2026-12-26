@@ -144,6 +144,27 @@ func (s *Server) vordRoutes(h func(string, func(http.ResponseWriter, *http.Reque
 			fail(w, 400, err)
 			return
 		}
+		// what was there before is kept until Hearth has answered, so a sign-in Hearth does not know yet leaves nothing behind and never
+		// takes a working token or an earlier Vord sign-in with it
+		prevTok, _ := s.Eng.Sec.Get(hearthTokenKey)
+		prevVord, _ := s.Eng.Sec.Get(hearthVordKey)
+		prevCfg := s.Eng.St.Setting(hearthVordCfgKey, "")
+		prevURL := s.Eng.St.Setting(hearthURLKey, "")
+		restore := func() {
+			if len(prevTok) > 0 {
+				_ = s.Eng.Sec.Put(hearthTokenKey, prevTok)
+			}
+			if len(prevVord) > 0 {
+				_ = s.Eng.Sec.Put(hearthVordKey, prevVord)
+			} else {
+				s.Eng.Sec.Delete(hearthVordKey)
+			}
+			_ = s.Eng.St.SetSetting(hearthVordCfgKey, prevCfg)
+			_ = s.Eng.St.SetSetting(hearthURLKey, prevURL)
+			s.mu.Lock()
+			s.vord = nil
+			s.mu.Unlock()
+		}
 		b, _ := json.Marshal(tok)
 		if err := s.Eng.Sec.Put(hearthVordKey, b); err != nil {
 			fail(w, 500, err)
@@ -158,11 +179,13 @@ func (s *Server) vordRoutes(h func(string, func(http.ResponseWriter, *http.Reque
 		s.mu.Unlock()
 		c, err := s.hearth()
 		if err != nil {
+			restore()
 			fail(w, 400, err)
 			return
 		}
 		who, err := c.Whoami(r.Context())
 		if err != nil {
+			restore()
 			fail(w, 400, errors.New("Hearth does not know this Vord sign-in yet: sign in to Hearth in a browser once with Vord, then try again"))
 			return
 		}
