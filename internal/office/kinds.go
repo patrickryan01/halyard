@@ -427,6 +427,7 @@ func (s *Server) submitOther(w http.ResponseWriter, r *http.Request, d *Doc) {
 	d.Rev++
 	d.Version++
 	d.Dirty = !reflect.DeepEqual(parseBody(d.Body), d.saved)
+	s.armAutosave(d)
 	d.Edited = time.Now()
 	d.log = append(d.log, Logged{Rev: d.Rev, By: "local", Op: op})
 	if len(d.log) > 2000 {

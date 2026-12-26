@@ -140,6 +140,11 @@ func main() {
 			}
 			return false
 		},
+		OnShutdown: func(context.Context) {
+			if oh != nil {
+				oh.Shutdown()
+			}
+		},
 		HideWindowOnClose: trayOn,
 		StartHidden:       trayOn && a.Store.Setting("startMinimized", "false") == "true",
 		Width:             1280,

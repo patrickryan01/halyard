@@ -102,15 +102,15 @@ func (h *officeHost) Save(id string) (any, bool, error) {
 	return i, false, nil
 }
 
-// anyDirty reports whether a file has changes that are not on disk.
-func (h *officeHost) anyDirty() bool {
-	for _, i := range h.srv.List() {
-		if i.Dirty {
-			return true
-		}
-	}
-	return false
-}
+// anyDirty saves every changed file that has a place on disk and reports whether anything is still unsaved (a new file with no place, or a
+// file that could not be written). The server's own state decides, never a tab's flag.
+func (h *officeHost) anyDirty() bool { return len(h.srv.SaveOpenFiles()) > 0 }
+
+// Unsaved saves what has a place on disk and lists what is still unsaved, for the window to ask about.
+func (h *officeHost) Unsaved() any { return h.srv.SaveOpenFiles() }
+
+// Shutdown is the last chance, whatever closed the program (the tray, a signal, an update): changed files with a place are written.
+func (h *officeHost) Shutdown() { h.srv.SaveOpenFiles() }
 
 // Quit ends the program for good: the window has already asked what to do about unsaved files.
 func (h *officeHost) Quit() {

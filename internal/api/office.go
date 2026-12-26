@@ -26,6 +26,8 @@ type OfficeHost interface {
 	DropIfBlank(id string) bool
 	// Save writes one open file to its place on disk, asking where first when it has none. cancelled is true when the person closed that window.
 	Save(id string) (info any, cancelled bool, err error)
+	// Unsaved writes every changed file that has a place on disk and lists the files still unsaved (new ones with no place, failed writes).
+	Unsaved() any
 	// Quit ends the program after the person chose what to do about unsaved files.
 	Quit()
 }
@@ -119,6 +121,13 @@ func (s *Server) officeRoutes(h func(string, func(http.ResponseWriter, *http.Req
 			return nil, err
 		}
 		return map[string]any{"info": info, "cancelled": cancelled}, nil
+	}))
+	h("POST /api/office/unsaved", call(s, func(ctx context.Context, in struct{}) (any, error) {
+		o, err := host()
+		if err != nil {
+			return []any{}, nil
+		}
+		return o.Unsaved(), nil
 	}))
 	h("POST /api/office/quit", call(s, func(ctx context.Context, in struct{}) (any, error) {
 		o, err := host()
