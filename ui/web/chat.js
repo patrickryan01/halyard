@@ -7,6 +7,7 @@ H.chat = (function () {
   const ICON = '<svg viewBox="0 0 24 24"><path d="M20 2H4a2 2 0 0 0-2 2v18l4-4h14a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2zM6 9h12v2H6V9zm8 5H6v-2h8v2zm4-6H6V6h12v2z"/></svg>';
   let unread = 0, root = null, timer = null, st = { connected: false };
   const state = {
+    icon: ICON,
     unread: () => unread,
     connected: () => !!st.connected,
     name: () => (st.connected && st.name) || '',
@@ -23,6 +24,8 @@ H.chat = (function () {
       (msg ? '<p class="ferr" role="alert">' + esc(msg) + '</p>' : '') +
       '<label class="l" for="churl">Hearth address</label><input id="churl" type="url" placeholder="https://hearth.example.com" autocomplete="off"><div class="btns"><button class="btn primary" id="chvord">Sign in with Vord</button></div>' +
       '<details><summary>Use a Hearth token instead</summary><p class="hint">Your channels and direct messages are Hearth\'s own chat, the same ones you see in Hearth, EmberOps and Thoth. Make a token in Hearth (Settings, API tokens), then paste it here with your Hearth address.</p><label class="l" for="chtok">Token</label><input id="chtok" type="password" autocomplete="off"><div class="btns"><button class="btn" id="chgo">Connect Hearth</button></div></details></div>';
+    // a Fireball account gets Fireball's Hearth filled in, so signing in is one click
+    if (!$('#churl', host).value && ((typeof S !== 'undefined' && S.data && S.data.accounts) || []).some(a => /@fireballz[.]ai$/i.test(a.email || ''))) $('#churl', host).value = 'https://hearth.fireballz.ai';
     $('#chvord', host).onclick = async () => {
       const b = $('#chvord', host); b.disabled = true;
       try {
