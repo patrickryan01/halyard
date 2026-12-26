@@ -19,7 +19,7 @@ H.tools.add({
 
     function connectForm(msg) {
       tree.innerHTML = ''; who.textContent = ''; pathEl.textContent = 'Files'; $('.fdisc', root).hidden = true;
-      body.innerHTML = '<div class="fconn"><h2 style="font-weight:500">Connect Hearth</h2><p class="hint">Your files stay in Hearth, organized by department and folder. Make a token in Hearth (Settings, API tokens), then paste it here with your Hearth address.</p>' +
+      body.innerHTML = '<div class="fconn"><h2 style="font-weight:500">Connect Hearth</h2><p class="hint">Your files stay in Hearth, organized by department and folder. In Hearth, open your account page and choose Connect Halyard (Account, API tokens), then paste the token here with your Hearth address.</p>' +
         (msg ? '<p class="ferr" role="alert">' + esc(msg) + '</p>' : '') +
         '<label class="l" for="hurl">Hearth address</label><input id="hurl" type="url" placeholder="https://hearth.example.com" autocomplete="off"><label class="l" for="htok">Token</label><input id="htok" type="password" autocomplete="off"><div class="btns"><button class="btn primary" id="hgo">Connect</button></div></div>';
       $('#hgo', body).onclick = async () => {

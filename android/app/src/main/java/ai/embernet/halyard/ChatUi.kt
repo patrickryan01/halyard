@@ -20,6 +20,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import org.json.JSONObject
 
 /**
  * Chat: Hearth's one chat, the same channels and direct messages (#Announcements too) that Hearth, EmberOps and Thoth show. It is Hearth's
@@ -39,7 +41,8 @@ fun ChatScreen(m: Model) {
     val chooser = rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()) { uris ->
         pick?.onReceiveValue(uris.toTypedArray()); pick = null
     }
-    LaunchedEffect(Unit) {
+    var recheck by remember { mutableStateOf(0) }
+    LaunchedEffect(recheck) {
         try {
             val r = Api.getObj("/api/hearth/chat", "frame" to 1, timeoutMs = 20_000)
             if (!r.optBoolean("connected")) state = "signedout"
@@ -52,12 +55,32 @@ fun ChatScreen(m: Model) {
     BackHandler(enabled = canBack) { web?.goBack() }
     when (state) {
         "loading" -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-        "signedout" -> Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(t("Connect Hearth first"), style = MaterialTheme.typography.titleLarge)
-            Spacer(Modifier.height(8.dp))
-            Text(t("Your channels and direct messages are Hearth's own chat, the same ones you see in Hearth, EmberOps and Thoth. Make a token in Hearth (Settings, API tokens), then paste it here with your Hearth address."))
-            Spacer(Modifier.height(16.dp))
-            Button({ m.sub = Sub.Files }) { Text(t("Connect Hearth")) }
+        "signedout" -> {
+            // a Fireball account has Fireball's Hearth address filled in, so signing in with Vord is one tap
+            var url by remember { mutableStateOf(if (m.accounts.any { it.email.endsWith("@fireballz.ai", ignoreCase = true) }) "https://hearth.fireballz.ai" else "") }
+            var busy by remember { mutableStateOf(false) }
+            var error by remember { mutableStateOf("") }
+            val scope = rememberCoroutineScope()
+            Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(t("Connect Hearth first"), style = MaterialTheme.typography.titleLarge)
+                Text(t("Your channels and direct messages are Hearth's own chat, the same ones you see in Hearth, EmberOps and Thoth. Type your Hearth address and sign in with your Fireball account."))
+                OutlinedTextField(url, { url = it }, Modifier.fillMaxWidth(), label = { Text(t("Hearth address")) }, singleLine = true, placeholder = { Text("https://hearth.example.com") })
+                if (error.isNotEmpty()) Text(error, color = MaterialTheme.colorScheme.error)
+                Button({
+                    scope.launch {
+                        busy = true; error = ""
+                        try {
+                            val r = Api.post("/api/hearth/vord/start", JSONObject().put("url", url.trim()))
+                            if (r.optString("opened") != "yes") ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(r.optString("url"))).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                            m.say(t("Finish signing in in your browser, then come back here."))
+                            Api.getObj("/api/hearth/vord/wait", "id" to r.optString("id"), timeoutMs = 600_000)
+                            m.hearthStatus(); state = "loading"; recheck++
+                        } catch (e: Exception) { error = e.message ?: "error" }
+                        busy = false
+                    }
+                }, Modifier.fillMaxWidth(), enabled = url.isNotBlank() && !busy) { Text(t("Sign in with Vord")) }
+                TextButton({ m.sub = Sub.Files }) { Text(t("Use a Hearth token instead")) }
+            }
         }
         "offline" -> Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) { Text(t("Hearth is not reachable. Chat is back the moment Hearth is.")) }
         else -> AndroidView(modifier = Modifier.fillMaxSize().statusBarsPadding(), factory = { c ->
