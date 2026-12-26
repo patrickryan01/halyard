@@ -35,11 +35,8 @@ H.generalDialog = function () {
       try {
         const u = await api('update/check');
         if (u.managed) out.textContent = t(u.statement);
-        else if (!u.newer) out.textContent = t('You have the newest version ({x}).', { x: u.current });
-        else {
-          out.innerHTML = esc(t('Version {x} is out. The installer was checked against the release hash.', { x: u.latest })) + ' <button class="btn" id="g_inst">Install it</button>';
-          $('#g_inst', out).onclick = async () => { try { await api('update/install', {}); out.textContent = t('The installer was started.'); } catch (e) { errTo(e); } };
-        }
+        else if (!u.newer) out.textContent = t('You have the newest version ({x}).', { x: u.current }) + ' ' + t(u.statement);
+        else out.textContent = t('Version {x} is out. Halyard installs it in the background and uses it the next time you open Halyard.', { x: u.latest });
       } catch (e) { out.textContent = e.message; }
     };
     $('#g_conv', el).checked = s.conversations !== 'false'; $('#g_spell', el).checked = s.spellcheck !== 'false'; $('#g_arch', el).checked = s.archiveAfterReply === 'true';

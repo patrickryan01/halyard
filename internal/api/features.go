@@ -350,7 +350,7 @@ func (s *Server) updates(h func(string, func(http.ResponseWriter, *http.Request)
 		if err != nil {
 			return nil, err
 		}
-		if info.Managed || !info.Newer {
+		if info.Managed || info.Auto || !info.Newer { // a build that updates itself installs in the background, with no click
 			return info, nil
 		}
 		p, err := update.Download(ctx, info, os.TempDir())

@@ -576,5 +576,14 @@
 "{n} selected": "Избрани: {n}",
 "{n} unread messages": "{n} непрочетени съобщения",
 "{n} waiting to send": "{n} чакат за изпращане",
-"{x} account": "Профил {x}"
+"{x} account": "Профил {x}",
+"Default app": "Приложение по подразбиране",
+"Make Halyard the default app for documents, spreadsheets, presentations and PDFs": "Направете Halyard приложение по подразбиране за документи, електронни таблици, презентации и PDF",
+"Make Halyard the default now": "Направи Halyard приложение по подразбиране сега",
+"Halyard is the default for these files.": "Halyard е приложението по подразбиране за тези файлове.",
+"Halyard is not the default for every one of these files yet.": "Halyard още не е приложение по подразбиране за всички тези файлове.",
+"Windows asks you to confirm each file type on its Default apps page.": "Windows ви моли да потвърдите всеки тип файл на страницата Приложения по подразбиране.",
+"Not now": "Не сега",
+"Halyard installs updates in the background and switches to the new version the next time you open it.": "Halyard инсталира актуализациите във фонов режим и преминава към новата версия при следващото отваряне.",
+"Version {x} is out. Halyard installs it in the background and uses it the next time you open Halyard.": "Версия {x} е налична. Halyard я инсталира във фонов режим и я използва при следващото отваряне на Halyard."
 }

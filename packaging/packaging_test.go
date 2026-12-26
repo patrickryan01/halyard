@@ -1,6 +1,7 @@
 package packaging
 
 import (
+	"github.com/patrickryan01/halyard/internal/defaultapp"
 	"os"
 	"strings"
 	"testing"
@@ -48,9 +49,39 @@ func TestPackagesOfferTheFilesItOpens(t *testing.T) {
 		}
 	}
 	n := read(t, "windows/halyard.nsi")
-	for _, want := range []string{`AssocFile "docx"`, `AssocFile "xlsx"`, `AssocFile "pptx"`, `Halyard.File\shell\open\command`, `UnassocFile "xlsx"`, `DeleteRegKey HKLM "Software\Classes\Halyard.File"`} {
+	for _, want := range []string{`AssocFile "docx"`, `AssocFile "xlsx"`, `AssocFile "pptx"`, `ProgID "Halyard.PDF"`, `AssocFile "pdf" "Halyard.PDF"`, `Halyard.Document`, `UnassocFile "xlsx" "Halyard.Spreadsheet"`, `DeleteRegKey HKLM "Software\Classes\Halyard.Spreadsheet"`} {
 		if !strings.Contains(n, want) {
 			t.Errorf("the Windows installer does not register %q", want)
+		}
+	}
+}
+
+// Every file ending Halyard opens is offered by both installers, and each one Halyard claims as a default is a MIME type on the Linux entry.
+func TestEveryOpenedTypeIsRegistered(t *testing.T) {
+	d := read(t, "common/halyard.desktop")
+	n := read(t, "windows/halyard.nsi")
+	for _, ty := range defaultapp.Types {
+		if !strings.Contains(d, ty.Mime+";") {
+			t.Errorf("the desktop entry does not offer %s (%s)", ty.Ext, ty.Mime)
+		}
+		if !strings.Contains(n, `AssocFile "`+ty.Ext+`" `) || !strings.Contains(n, `UnassocFile "`+ty.Ext+`" `) {
+			t.Errorf("the Windows installer does not register or remove .%s", ty.Ext)
+		}
+	}
+}
+
+// Updates install themselves: Windows through a scheduled task that runs as the system, Linux through a systemd timer that the installer script turns on.
+func TestBackgroundUpdatesAreInstalled(t *testing.T) {
+	n := read(t, "windows/halyard.nsi")
+	for _, want := range []string{`schtasks /Create /F /TN "Halyard Update"`, `/RU SYSTEM`, `halyardctl.exe\" self-update`, `schtasks /Delete /F /TN "Halyard Update"`, `StepAside "halyard.exe"`} {
+		if !strings.Contains(n, want) {
+			t.Errorf("the Windows installer does not carry %q", want)
+		}
+	}
+	s := read(t, "install.sh")
+	for _, want := range []string{"/usr/share/halyard/installer", "halyard-update.timer", "ExecStart=/usr/bin/halyardctl self-update", "systemctl enable --now halyard-update.timer"} {
+		if !strings.Contains(s, want) {
+			t.Errorf("install.sh does not carry %q", want)
 		}
 	}
 }

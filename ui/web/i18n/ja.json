@@ -576,5 +576,14 @@
 "{n} selected": "{n} 件選択中",
 "{n} unread messages": "未読メッセージ {n} 件",
 "{n} waiting to send": "{n}件が送信待ち",
-"{x} account": "{x} アカウント"
+"{x} account": "{x} アカウント",
+"Default app": "既定のアプリ",
+"Make Halyard the default app for documents, spreadsheets, presentations and PDFs": "Halyard を文書、スプレッドシート、プレゼンテーション、PDF の既定のアプリにする",
+"Make Halyard the default now": "今すぐ Halyard を既定のアプリにする",
+"Halyard is the default for these files.": "Halyard はこれらのファイルの既定のアプリです。",
+"Halyard is not the default for every one of these files yet.": "Halyard はまだこれらのファイルすべての既定のアプリではありません。",
+"Windows asks you to confirm each file type on its Default apps page.": "Windows の「既定のアプリ」ページで、ファイルの種類ごとに確認します。",
+"Not now": "今はしない",
+"Halyard installs updates in the background and switches to the new version the next time you open it.": "Halyard は更新をバックグラウンドでインストールし、次に開いたときに新しいバージョンに切り替わります。",
+"Version {x} is out. Halyard installs it in the background and uses it the next time you open Halyard.": "バージョン {x} が公開されました。Halyard がバックグラウンドでインストールし、次に Halyard を開いたときに使われます。"
 }

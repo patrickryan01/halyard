@@ -576,5 +576,14 @@
 "{n} selected": "{n} seleccionados",
 "{n} unread messages": "{n} mensajes sin leer",
 "{n} waiting to send": "{n} esperando para enviarse",
-"{x} account": "Cuenta de {x}"
+"{x} account": "Cuenta de {x}",
+"Default app": "App predeterminada",
+"Make Halyard the default app for documents, spreadsheets, presentations and PDFs": "Hacer de Halyard la app predeterminada para documentos, hojas de cálculo, presentaciones y PDF",
+"Make Halyard the default now": "Hacer de Halyard la app predeterminada ahora",
+"Halyard is the default for these files.": "Halyard es la app predeterminada para estos archivos.",
+"Halyard is not the default for every one of these files yet.": "Halyard todavía no es la app predeterminada para todos estos archivos.",
+"Windows asks you to confirm each file type on its Default apps page.": "Windows te pide confirmar cada tipo de archivo en su página de Aplicaciones predeterminadas.",
+"Not now": "Ahora no",
+"Halyard installs updates in the background and switches to the new version the next time you open it.": "Halyard instala las actualizaciones en segundo plano y cambia a la versión nueva la próxima vez que lo abras.",
+"Version {x} is out. Halyard installs it in the background and uses it the next time you open Halyard.": "La versión {x} ya está disponible. Halyard la instala en segundo plano y la usa la próxima vez que abras Halyard."
 }

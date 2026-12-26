@@ -55,6 +55,9 @@ fun SettingsScreen(m: Model) {
                 leadingContent = { Icon(Icons.Filled.BatteryChargingFull, null) },
                 modifier = Modifier.clickableRow { if (!exempt) ctx.startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + ctx.packageName)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) })
             HorizontalDivider()
+            Text(t("Default app"), Modifier.padding(16.dp, 12.dp), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+            DefaultAppRow(m)
+            HorizontalDivider()
             Text("Halyard " + BuildConfig.VERSION_NAME, Modifier.padding(16.dp), style = MaterialTheme.typography.bodySmall)
         }
     }
@@ -71,3 +74,45 @@ private fun SwitchRow(label: String, on: Boolean, f: (Boolean) -> Unit) =
     ListItem(headlineContent = { Text(label) }, trailingContent = { Switch(on, f) })
 
 private fun Modifier.clickableRow(f: () -> Unit) = this.then(Modifier.clickable { f() })
+
+/** The PDF default: says where it stands and opens the system's own window to confirm it. */
+@Composable
+fun DefaultAppRow(m: Model) {
+    val ctx = LocalContext.current
+    val key = LifecycleResumeKey()
+    val st = remember(key) { DefaultApp.state(ctx) }
+    ListItem(headlineContent = { Text(t("Make Halyard the default app for PDFs")) },
+        supportingContent = { Text(when (st) {
+            DefaultApp.State.Halyard -> t("Halyard opens your PDFs by default.")
+            DefaultApp.State.Other -> t("Another app opens your PDFs now. Halyard opens its settings so you can clear that default.")
+            else -> t("Your phone asks you to confirm: pick Halyard, then tap Always.")
+        }) },
+        leadingContent = { Icon(Icons.Filled.PictureAsPdf, null) },
+        modifier = Modifier.clickableRow { if (st != DefaultApp.State.Halyard) DefaultApp.choose(ctx) })
+}
+
+/** A value that changes each time the screen comes back, so the row reads the default again after the person returns from the system window. */
+@Composable
+fun LifecycleResumeKey(): Int {
+    var n by remember { mutableIntStateOf(0) }
+    val owner = LocalContext.current as androidx.lifecycle.LifecycleOwner
+    DisposableEffect(owner) {
+        val ob = androidx.lifecycle.LifecycleEventObserver { _, e -> if (e == androidx.lifecycle.Lifecycle.Event.ON_RESUME) n++ }
+        owner.lifecycle.addObserver(ob)
+        onDispose { owner.lifecycle.removeObserver(ob) }
+    }
+    return n
+}
+
+/** Asked once, after the first account is in: the system's own window confirms the choice, so nothing changes until the person taps Always. */
+@Composable
+fun DefaultAppOffer(m: Model) {
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var show by remember { mutableStateOf(true) }
+    if (!show || m.accounts.isEmpty() || m.settings["defaultAppAsked"] == "true" || m.settings["defaultApp"] == "false" || DefaultApp.state(ctx) == DefaultApp.State.Halyard) return
+    fun asked() { show = false; scope.launch { try { Api.post("/api/settings", JSONObject().put("defaultAppAsked", "true")); m.refreshState() } catch (_: Exception) {} } }
+    AlertDialog({ asked() }, title = { Text(t("Make Halyard the default app for PDFs")) }, text = { Text(t("Your phone asks you to confirm: pick Halyard, then tap Always.")) },
+        confirmButton = { TextButton({ asked(); DefaultApp.choose(ctx) }) { Text(t("Make Halyard the default app for PDFs")) } },
+        dismissButton = { TextButton({ asked() }) { Text(t("Not now")) } })
+}

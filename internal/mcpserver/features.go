@@ -365,7 +365,7 @@ func (s *Server) features(srv *mcp.Server) {
 }
 
 func (s *Server) groupTools(srv *mcp.Server) {
-	add(srv, "check_update", "Check the signed release on GitHub for a newer version. On Windows the answer carries the installer's address and its checked hash; on Arch and EmberRTOS Desktop it says the package manager does updates.", func(ctx context.Context, in struct{}) (any, error) {
+	add(srv, "check_update", "Check the signed release on GitHub for a newer version. Windows and a Linux box set up with Halyard's installer install updates by themselves in the background; on Arch and EmberRTOS Desktop it says the package manager does updates.", func(ctx context.Context, in struct{}) (any, error) {
 		return update.Here(ctx, s.Version)
 	})
 	e := s.Eng

@@ -136,6 +136,7 @@ func (s *Server) Handler() http.Handler {
 	s.features(h)
 	s.hearthRoutes(h)
 	s.officeRoutes(h)
+	s.defaultAppRoutes(h)
 	if s.UI != nil {
 		mux.Handle("/", s.UI)
 	}
@@ -218,6 +219,9 @@ func (s *Server) state(w http.ResponseWriter, r *http.Request) {
 			"notifySound":         st.Setting("notifySound", "false"),
 			"composeFormat":       st.Setting("composeFormat", "html"),
 			"archiveAfterReply":   st.Setting("archiveAfterReply", "false"),
+			// on by default: the window offers to make Halyard the default app for office files and PDFs, and the person confirms
+			"defaultApp":      st.Setting("defaultApp", "true"),
+			"defaultAppAsked": st.Setting("defaultAppAsked", "false"),
 		},
 		"oauth": map[string]bool{
 			"google":    google.OAuthConfig(nil).ClientID != "" || st.Setting("oauth_google_client_id", "") != "",
@@ -761,7 +765,7 @@ func (s *Server) settings(w http.ResponseWriter, r *http.Request) {
 		"oauth_google_client_id": true, "oauth_google_client_secret": true, "oauth_google_ports": true,
 		"oauth_microsoft_client_id": true, "oauth_microsoft_tenant": true, "oauth_microsoft_ports": true,
 		"language": true, "shortcuts": true, "receipts": true, "tray": true, "startMinimized": true, "conversations": true, "defaultProtect": true,
-		"signAll": true, "encryptWhenPossible": true, "spellcheck": true, "notifySound": true, "composeFormat": true, "archiveAfterReply": true}
+		"signAll": true, "encryptWhenPossible": true, "spellcheck": true, "notifySound": true, "composeFormat": true, "archiveAfterReply": true, "defaultApp": true, "defaultAppAsked": true}
 	for k, v := range in {
 		if !allowed[k] {
 			continue

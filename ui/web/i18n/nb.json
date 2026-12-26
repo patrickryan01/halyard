@@ -576,5 +576,14 @@
 "{n} selected": "{n} valgt",
 "{n} unread messages": "{n} uleste meldinger",
 "{n} waiting to send": "{n} venter på å bli sendt",
-"{x} account": "{x}-konto"
+"{x} account": "{x}-konto",
+"Default app": "Standardapp",
+"Make Halyard the default app for documents, spreadsheets, presentations and PDFs": "Gjør Halyard til standardappen for dokumenter, regneark, presentasjoner og PDF-er",
+"Make Halyard the default now": "Gjør Halyard til standardapp nå",
+"Halyard is the default for these files.": "Halyard er standardappen for disse filene.",
+"Halyard is not the default for every one of these files yet.": "Halyard er ikke standardappen for alle disse filene ennå.",
+"Windows asks you to confirm each file type on its Default apps page.": "Windows ber deg bekrefte hver filtype på siden Standardapper.",
+"Not now": "Ikke nå",
+"Halyard installs updates in the background and switches to the new version the next time you open it.": "Halyard installerer oppdateringer i bakgrunnen og bytter til den nye versjonen neste gang du åpner det.",
+"Version {x} is out. Halyard installs it in the background and uses it the next time you open Halyard.": "Versjon {x} er ute. Halyard installerer den i bakgrunnen og bruker den neste gang du åpner Halyard."
 }
