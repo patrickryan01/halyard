@@ -160,6 +160,51 @@ for (const [q, sel] of [['vacation', '#vc_acct'], ['import mail', '#mb_go'], ['m
   if (sel) { must((await pg.locator(sel).count()) === 1, 'the ' + q + ' screen opens'); await pg.keyboard.press('Escape'); }
   else { await pg.keyboard.press('Escape'); await pg.locator('.toast').first().waitFor({ timeout: 3000 }).catch(() => {}); must(true, 'the ' + q + ' screen answers (it needs a matching account)'); }
 }
+// the list pages: 100 conversations a page, newest first, previous and next, and the page count
+{
+  let mb = '';
+  for (let i = 1; i <= 250; i++) {
+    const d = new Date(Date.UTC(2026, 10, 1, 0, 0, 0) + i * 60000).toUTCString();
+    mb += `From p${i}@x.test Sun Nov 1 00:00:00 2026\r\nFrom: Pager <p${i}@x.test>\r\nTo: me@x.test\r\nSubject: paged mail ${String(i).padStart(3, '0')}\r\nDate: ${d}\r\nMessage-ID: <pg${i}@x.test>\r\n\r\nbody ${i}\r\n\r\n`;
+  }
+  const fd = new FormData(); fd.append('folder', 'Paged'); fd.append('file', new Blob([mb]), 'paged.mbox');
+  const r = await fetch(base + '/api/import/mbox', { method: 'POST', headers: { 'X-Token': tk }, body: fd });
+  must((await r.json()).imported === 250, 'a 250 message mailbox is imported for the paging check');
+  await pg.keyboard.press('Control+k'); await pg.fill('#pq', 'paged'); await pg.keyboard.press('Enter'); await idle(pg);
+  const rows = () => pg.locator('#list .row').count();
+  const first = () => pg.locator('#list .row .mid').first().innerText();
+  must((await rows()) === 100, 'page 1 lists exactly 100 conversations');
+  must((await first()).includes('paged mail 250'), 'page 1 starts with the newest message');
+  must((await pg.locator('#pageno').innerText()).trim() === 'Page 1 of 3', 'the page count reads Page 1 of 3');
+  must((await pg.locator('#count').innerText()).includes('1 to 100 of 250'), 'the toolbar says which conversations are shown');
+  must(await pg.locator('#pager [data-page="-1"]').isDisabled(), 'Previous page is off on the first page');
+  await pg.click('#pager [data-page="1"]'); await idle(pg);
+  must((await rows()) === 100 && (await first()).includes('paged mail 150'), 'Next page shows the next 100, with no gap');
+  must((await pg.locator('#pageno').innerText()).trim() === 'Page 2 of 3', 'the page count follows to Page 2 of 3');
+  await pg.click('.toolbar [data-page="1"]'); await idle(pg);
+  must((await rows()) === 50 && (await first()).includes('paged mail 050'), 'the last page holds the 50 that are left');
+  must(await pg.locator('#pager [data-page="1"]').isDisabled(), 'Next page is off on the last page');
+  await pg.click('#pager [data-page="-1"]'); await idle(pg);
+  must((await first()).includes('paged mail 150'), 'Previous page goes back');
+  await pg.keyboard.press('Control+k'); await pg.fill('#pq', 'inbox'); await pg.keyboard.press('Enter'); await idle(pg);
+  must((await pg.locator('#pager').count()) === 0 || (await pg.locator('#pageno').innerText()).includes('Page 1'), 'another folder starts on its first page');
+}
+
+// sign in again, sign out and remove, for an account: the banner asks when the sign in is gone, and a new password brings the account back
+{
+  await pg.keyboard.press('Escape');
+  await pg.click('#settings'); await pg.waitForSelector('[data-reauth]');
+  must((await pg.locator('[data-reauth]').count()) >= 1 && (await pg.locator('[data-signout]').count()) >= 1 && (await pg.locator('[data-rm]').count()) >= 1, 'each account in Settings has Sign in again, Sign out and Remove');
+  await pg.locator('[data-signout]').first().click(); await idle(pg);
+  await pg.waitForSelector('#signinbanner', { timeout: 15000 });
+  must((await pg.locator('#signinbanner').innerText()).includes('sign in again to get new mail'), 'a signed out account shows the Sign in again banner on the mail view');
+  must((await J('state')).accounts.some(a => a.needsSignIn), 'the account reports that it needs a sign in');
+  await pg.locator('#signinbanner [data-reauth]').click(); await pg.waitForSelector('#rpw');
+  await pg.fill('#rpw', 'a-new-password'); await pg.click('#rgo'); await idle(pg);
+  await pg.waitForFunction(() => !document.querySelector('#signinbanner'), null, { timeout: 15000 });
+  must(!(await J('state')).accounts.some(a => a.needsSignIn), 'signing in again clears the banner and the account works');
+}
+
 await b.close(); p.kill();
 console.log(errors.length ? 'UI FEATURES FAILED' : 'ui features ok');
 process.exit(errors.length ? 1 : 0);

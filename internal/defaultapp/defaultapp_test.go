@@ -52,3 +52,31 @@ func TestWindowsOpensSettingsPage(t *testing.T) {
 		t.Fatal(cmd)
 	}
 }
+
+func TestWindowsStatusReadsWhatWindowsReallyUses(t *testing.T) {
+	old := windowsDefaults
+	defer func() { windowsDefaults = old }()
+	windowsDefaults = func(exts []string) []string {
+		out := make([]string, len(exts))
+		for i, e := range exts {
+			switch e {
+			case "docx":
+				out[i] = "Word.Document.12" // the person's own choice stays
+			case "pdf":
+				out[i] = "Halyard.PDF"
+			case "csv":
+				out[i] = "Halyard.Spreadsheet"
+			}
+		}
+		return out
+	}
+	s := statusFor("windows", nil)
+	if s.Default != 2 || s.Total != len(Claimed()) || len(s.Types) != s.Total {
+		t.Fatalf("%+v", s)
+	}
+	for _, ty := range s.Types {
+		if want := ty.Ext == "pdf" || ty.Ext == "csv"; ty.Default != want {
+			t.Fatalf("%s: %v", ty.Ext, ty.Default)
+		}
+	}
+}

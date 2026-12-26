@@ -2,6 +2,11 @@
 // messages and the actions a person can take on them.
 package mailtypes
 
+import (
+	"regexp"
+	"strings"
+)
+
 import "time"
 
 // Account kinds. Each kind is one provider plugin.
@@ -40,6 +45,42 @@ type Account struct {
 	SyncState string            `json:"-"`
 	LastSync  time.Time         `json:"lastSync"`
 	LastError string            `json:"lastError"`
+	// NeedsSignIn is true when LastError says the provider no longer accepts the saved sign-in (a revoked or expired token, a changed
+	// password, or a sign-out), so the window can offer Sign in again instead of a retry that cannot work.
+	NeedsSignIn bool `json:"needsSignIn"`
+}
+
+// authFailureMarks are the phrases, lower case, that a provider or this program uses when a saved sign-in no longer works: the OAuth
+// token endpoint (invalid_grant, interaction_required, AADSTS), HTTP 401, IMAP and SMTP (AUTHENTICATIONFAILED, 535, invalid credentials),
+// POP3 (-ERR with a login or password word) and JMAP (401 unauthorized), plus the program's own sign-out and missing-secret messages.
+var authFailureMarks = []string{
+	"invalid_grant", "interaction_required", "aadsts", "token has been expired or revoked", "stored sign-in is unreadable",
+	"unauthorized", "unauthenticated", "authenticationfailed", "authentication failed", "authentication unsuccessful", "auth failed",
+	"invalid credentials", "invalid login", "login failed", "login incorrect", "bad credentials", "invalid password", "wrong password",
+	"535 ", "534 ", "username and password not accepted", "application-specific password", "app password required",
+	"sign in again", "signed out", "no saved credentials",
+}
+
+var status401 = regexp.MustCompile(`(^|[^0-9])401([^0-9]|$)`)
+
+// NeedsSignIn reports whether a sync error means the person has to sign in to the account again.
+func NeedsSignIn(lastError string) bool {
+	l := strings.ToLower(lastError)
+	if l == "" {
+		return false
+	}
+	if status401.MatchString(l) {
+		return true
+	}
+	for _, m := range authFailureMarks {
+		if strings.Contains(l, m) {
+			return true
+		}
+	}
+	if strings.Contains(l, "-err") && (strings.Contains(l, "auth") || strings.Contains(l, "login") || strings.Contains(l, "password")) {
+		return true
+	}
+	return false
 }
 
 type Folder struct {

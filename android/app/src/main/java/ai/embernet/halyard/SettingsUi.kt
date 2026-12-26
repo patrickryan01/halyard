@@ -12,6 +12,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -28,6 +29,7 @@ fun SettingsScreen(m: Model) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     var remove by remember { mutableStateOf<Acct?>(null) }
+    var signOut by remember { mutableStateOf<Acct?>(null) }
     fun set(k: String, v: String) = scope.launch {
         try { Api.post("/api/settings", JSONObject().put(k, v)); m.refreshState() } catch (e: Exception) { m.say(e.message ?: "error") }
     }
@@ -35,9 +37,15 @@ fun SettingsScreen(m: Model) {
         Column(Modifier.padding(pad).fillMaxSize().verticalScroll(rememberScrollState())) {
             Text(t("Accounts"), Modifier.padding(16.dp, 12.dp), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
             m.accounts.forEach { a ->
-                ListItem(headlineContent = { Text(a.email) }, supportingContent = { Text(if (a.lastError.isNotEmpty()) a.lastError else kindName(a.kind)) },
+                ListItem(headlineContent = { Text(a.email) }, supportingContent = { Text(if (a.needsSignIn) t("{x}: sign in again to get new mail.").replace("{x}", a.email) else if (a.lastError.isNotEmpty()) a.lastError else kindName(a.kind)) },
                     leadingContent = { Box(Modifier.size(14.dp).clip(CircleShape).background(acctColor(a))) },
-                    trailingContent = { IconButton({ remove = a }) { Icon(Icons.Filled.Delete, t("Remove")) } })
+                    trailingContent = {
+                        Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                            TextButton({ m.reauth = a }) { Text(t("Sign in again")) }
+                            if (!(a.needsSignIn && a.lastError.startsWith("Signed out"))) IconButton({ signOut = a }) { Icon(Icons.AutoMirrored.Filled.Logout, t("Sign out")) }
+                            IconButton({ remove = a }) { Icon(Icons.Filled.Delete, t("Remove")) }
+                        }
+                    })
             }
             ListItem(headlineContent = { Text(t("Add account")) }, leadingContent = { Icon(Icons.Filled.Add, null) }, modifier = Modifier.clickableRow { m.addingAccount = true })
             HorizontalDivider()
@@ -60,6 +68,10 @@ fun SettingsScreen(m: Model) {
             HorizontalDivider()
             Text("Halyard " + BuildConfig.VERSION_NAME, Modifier.padding(16.dp), style = MaterialTheme.typography.bodySmall)
         }
+    }
+    signOut?.let { a ->
+        AlertDialog({ signOut = null }, title = { Text(t("Sign out")) }, text = { Text(a.email + "\n" + t("Sign out of this account? Its mail stays on this computer, and you can sign in again later.")) },
+            confirmButton = { TextButton({ m.signOut(a); signOut = null }) { Text(t("Sign out")) } }, dismissButton = { TextButton({ signOut = null }) { Text(t("Cancel")) } })
     }
     remove?.let { a ->
         AlertDialog({ remove = null }, title = { Text(t("Remove account")) }, text = { Text(a.email) },

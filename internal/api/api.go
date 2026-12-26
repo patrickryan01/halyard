@@ -107,7 +107,10 @@ func (s *Server) Handler() http.Handler {
 	h("POST /api/accounts/oauth/cancel", s.oauthCancel)
 	h("POST /api/accounts/update", s.updateAccount)
 	h("POST /api/accounts/remove", s.removeAccount)
+	h("POST /api/accounts/reauth", s.reauth)
+	h("POST /api/accounts/signout", s.signOut)
 	h("GET /api/threads", s.threads)
+	h("GET /api/threads/count", s.threadCount)
 	h("GET /api/thread", s.thread)
 	h("POST /api/act", s.act)
 	h("POST /api/snooze", s.snooze)
@@ -384,6 +387,12 @@ func (s *Server) oauthStart(w http.ResponseWriter, r *http.Request) {
 // StartOAuth begins a browser sign-in for a Google or Microsoft account. It
 // returns an ID to wait on and the sign-in URL; openBrowser opens it for the person.
 func (s *Server) StartOAuth(kind, clientID, clientSecret, tenant string, openBrowser bool) (string, string, error) {
+	return s.startOAuth(kind, clientID, clientSecret, tenant, openBrowser, "")
+}
+
+// startOAuth is StartOAuth for a new account, or, with reauth set to an account ID, for signing in again to that account: the new token
+// replaces the saved one and the account keeps its mail and settings.
+func (s *Server) startOAuth(kind, clientID, clientSecret, tenant string, openBrowser bool, reauth string) (string, string, error) {
 	set := map[string]string{}
 	// what the person typed wins; otherwise the sign-in app saved under Settings; otherwise the one this build carries
 	st := s.Eng.St
@@ -432,6 +441,11 @@ func (s *Server) StartOAuth(kind, clientID, clientSecret, tenant string, openBro
 			return
 		}
 		b, _ := json.Marshal(tok)
+		if reauth != "" {
+			acct, err := s.Eng.SignInAgain(ctx, reauth, b)
+			pa.done <- authDone{acct: acct, err: err}
+			return
+		}
 		acct, err := s.Eng.AddAccount(ctx, mailtypes.Account{Kind: kind, Settings: set}, b)
 		pa.done <- authDone{acct: acct, err: err}
 	}()
@@ -509,6 +523,58 @@ func (s *Server) updateAccount(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, a)
 }
 
+// reauth signs in again to an account whose saved sign-in stopped working. Google and Microsoft accounts start the browser sign-in
+// (the page then waits on accounts/oauth/wait as for a new account); an IMAP, JMAP or POP3 account takes the new password in the body.
+func (s *Server) reauth(w http.ResponseWriter, r *http.Request) {
+	var in struct{ ID, Password string }
+	if err := decodeBody(r, &in); err != nil {
+		fail(w, 400, err)
+		return
+	}
+	a, err := s.Eng.St.Account(in.ID)
+	if err != nil {
+		fail(w, 404, fmt.Errorf("no such account"))
+		return
+	}
+	switch a.Kind {
+	case mailtypes.KindGoogle, mailtypes.KindMicrosoft:
+		// the sign-in app this account was added with: its own client when it carried one, else the saved or built-in one
+		id, u, err := s.startOAuth(a.Kind, a.Settings["client_id"], a.Settings["client_secret"], a.Settings["tenant"], true, a.ID)
+		if err != nil {
+			fail(w, 400, err)
+			return
+		}
+		writeJSON(w, map[string]any{"oauth": true, "id": id, "url": u})
+	default:
+		if in.Password == "" {
+			fail(w, 400, fmt.Errorf("type the password for %s", a.Email))
+			return
+		}
+		ctx, cancel := context.WithTimeout(r.Context(), 45*time.Second)
+		defer cancel()
+		acct, err := s.Eng.SignInAgain(ctx, a.ID, []byte(in.Password))
+		if err != nil {
+			fail(w, 400, err)
+			return
+		}
+		writeJSON(w, map[string]any{"oauth": false, "account": acct})
+	}
+}
+
+// signOut forgets an account's saved sign-in and keeps its mail on this computer.
+func (s *Server) signOut(w http.ResponseWriter, r *http.Request) {
+	var in struct{ ID string }
+	if err := decodeBody(r, &in); err != nil {
+		fail(w, 400, err)
+		return
+	}
+	if err := s.Eng.SignOut(in.ID); err != nil {
+		fail(w, 400, err)
+		return
+	}
+	writeJSON(w, map[string]bool{"ok": true})
+}
+
 func (s *Server) removeAccount(w http.ResponseWriter, r *http.Request) {
 	var in struct{ ID string }
 	if err := decodeBody(r, &in); err != nil {
@@ -524,15 +590,19 @@ func (s *Server) removeAccount(w http.ResponseWriter, r *http.Request) {
 
 // ---- mail ----
 
-func (s *Server) threads(w http.ResponseWriter, r *http.Request) {
+// listQuery reads the folder, search and paging parameters the list and its count share.
+func listQuery(r *http.Request) store.ListQuery {
 	q := r.URL.Query()
 	off, _ := strconv.Atoi(q.Get("offset"))
 	lim, _ := strconv.Atoi(q.Get("limit"))
-	text := q.Get("q")
-	lq := store.ListQuery{AccountID: q.Get("account"), Folder: q.Get("folder"), Text: text, Unread: q.Get("unread") == "1", Flat: q.Get("flat") == "1", Offset: off, Limit: lim}
+	lq := store.ListQuery{AccountID: q.Get("account"), Folder: q.Get("folder"), Text: q.Get("q"), Unread: q.Get("unread") == "1", Flat: q.Get("flat") == "1", Offset: off, Limit: lim}
 	// operators the FTS table cannot answer
 	lq.Text, lq.Unread, lq.HasAttach, lq.Starred = stripOps(lq.Text, lq.Unread)
-	th, err := s.Eng.St.ListThreads(lq)
+	return lq
+}
+
+func (s *Server) threads(w http.ResponseWriter, r *http.Request) {
+	th, err := s.Eng.St.ListThreads(listQuery(r))
 	if err != nil {
 		fail(w, 500, err)
 		return
@@ -541,6 +611,16 @@ func (s *Server) threads(w http.ResponseWriter, r *http.Request) {
 		th = []mailtypes.Thread{}
 	}
 	writeJSON(w, th)
+}
+
+// threadCount says how many conversations the list holds in all, so the window can show "page 3 of 124".
+func (s *Server) threadCount(w http.ResponseWriter, r *http.Request) {
+	n, err := s.Eng.St.CountThreads(listQuery(r))
+	if err != nil {
+		fail(w, 500, err)
+		return
+	}
+	writeJSON(w, map[string]int{"total": n, "pageSize": store.PageSize})
 }
 
 func stripOps(text string, unread bool) (string, bool, bool, bool) {

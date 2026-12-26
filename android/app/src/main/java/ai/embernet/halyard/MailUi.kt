@@ -110,6 +110,12 @@ fun ThreadList(m: Model, onMenu: () -> Unit) {
                     placeholder = { Text(t("Search")) }, leadingIcon = { Icon(Icons.Filled.Search, null) },
                     keyboardOptions = KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Search),
                     keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { m.search(q) }))
+                m.accounts.firstOrNull { it.needsSignIn }?.let { a ->
+                    Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.errorContainer).padding(horizontal = 16.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(t("{x}: sign in again to get new mail.").replace("{x}", a.email), Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onErrorContainer)
+                        TextButton({ m.reauth = a }) { Text(t("Sign in again")) }
+                    }
+                }
                 if (m.loadText.isNotEmpty()) Text(m.loadText, Modifier.padding(horizontal = 16.dp, vertical = 2.dp), style = MaterialTheme.typography.labelSmall)
                 else if (m.syncText.isNotEmpty() && m.syncing) Text(m.syncText, Modifier.padding(horizontal = 16.dp, vertical = 2.dp), style = MaterialTheme.typography.labelSmall)
             }
@@ -119,6 +125,7 @@ fun ThreadList(m: Model, onMenu: () -> Unit) {
         if (m.threads.isEmpty() && !m.loading) {
             Box(Modifier.padding(pad).fillMaxSize(), contentAlignment = Alignment.Center) { Text(if (m.loadText.isNotEmpty()) t("Your mail is still loading. It appears here as it arrives.") else t("Nothing here"), color = MaterialTheme.colorScheme.onSurfaceVariant) }
         } else LazyColumn(Modifier.padding(pad).fillMaxSize()) {
+            if (m.total > PAGE) item(key = "pager-top") { PagerRow(m) }
             items(m.threads, key = { it.id }) { th ->
                 val a = m.accounts.firstOrNull { it.id == th.accountId }
                 val sel = m.openThread?.id == th.id
@@ -145,7 +152,19 @@ fun ThreadList(m: Model, onMenu: () -> Unit) {
                 }
                 HorizontalDivider(color = MaterialTheme.colorScheme.outline)
             }
+            if (m.total > PAGE) item(key = "pager-bottom") { PagerRow(m) }
         }
+    }
+}
+
+/** Previous and next page of the list, with the page count: 100 conversations a page. */
+@Composable
+fun PagerRow(m: Model) {
+    val pages = maxOf(1, (m.total + PAGE - 1) / PAGE)
+    Row(Modifier.fillMaxWidth().padding(8.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+        TextButton({ m.gotoPage(m.page - 1) }, enabled = m.page > 0) { Text(t("Previous page")) }
+        Text(t("Page {n} of {total}").replace("{n}", (m.page + 1).toString()).replace("{total}", pages.toString()), Modifier.padding(horizontal = 8.dp), style = MaterialTheme.typography.bodySmall)
+        TextButton({ m.gotoPage(m.page + 1) }, enabled = m.page < pages - 1) { Text(t("Next page")) }
     }
 }
 

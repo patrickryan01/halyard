@@ -173,8 +173,76 @@ func (e *Engine) RemoveAccount(id string) error {
 	return nil
 }
 
+// SignInAgain replaces the saved sign-in of an account with a new one (a fresh OAuth token JSON or a new password), after the provider
+// accepts it. The mail already stored stays; the sync starts again at once. A sign-in for a different address is refused, so the wrong
+// Google account cannot be pasted over this one.
+func (e *Engine) SignInAgain(ctx context.Context, id string, secretBlob []byte) (mailtypes.Account, error) {
+	a, err := e.St.Account(id)
+	if err != nil {
+		return a, fmt.Errorf("no such account")
+	}
+	old, oldErr := e.Sec.Get(id)
+	restore := func() {
+		if oldErr == nil {
+			_ = e.Sec.Put(id, old)
+		} else {
+			e.Sec.Delete(id)
+		}
+	}
+	if err := e.Sec.Put(id, secretBlob); err != nil {
+		return a, err
+	}
+	p, err := e.Factory(a, e.Sec.For(id))
+	if err != nil {
+		restore()
+		return a, err
+	}
+	prof, err := p.Profile(ctx)
+	p.Close()
+	if err != nil {
+		restore()
+		return a, fmt.Errorf("could not sign in: %w", err)
+	}
+	if prof.Email != "" && a.Email != "" && !strings.EqualFold(prof.Email, a.Email) && a.Kind != mailtypes.KindIMAP && a.Kind != mailtypes.KindPOP3 && a.Kind != mailtypes.KindJMAP {
+		restore()
+		return a, fmt.Errorf("that sign-in is for %s, not %s; sign in with the account this one is", prof.Email, a.Email)
+	}
+	if err := e.St.SetAccountError(id, ""); err != nil {
+		return a, err
+	}
+	a.LastError, a.NeedsSignIn = "", false
+	e.startRunner(a)
+	e.emit(Event{Type: "accounts"})
+	return a, nil
+}
+
+// SignOut forgets the saved sign-in of an account and stops its sync, and keeps the mail already on this computer. The account shows
+// "Sign in again" until the person does.
+func (e *Engine) SignOut(id string) error {
+	if _, err := e.St.Account(id); err != nil {
+		return fmt.Errorf("no such account")
+	}
+	e.mu.Lock()
+	r := e.runners[id]
+	delete(e.runners, id)
+	e.mu.Unlock()
+	if r != nil {
+		r.stop()
+		select { // a cycle in flight finishes first, or it would write its result over the sign-out
+		case <-r.done:
+		case <-time.After(10 * time.Second):
+		}
+	}
+	e.Sec.Delete(id)
+	if err := e.St.SetAccountError(id, "Signed out. Sign in again to get new mail."); err != nil {
+		return err
+	}
+	e.emit(Event{Type: "accounts"})
+	return nil
+}
+
 func (e *Engine) startRunner(a mailtypes.Account) {
-	r := &runner{e: e, acct: a, kick: make(chan struct{}, 1)}
+	r := &runner{e: e, acct: a, kick: make(chan struct{}, 1), done: make(chan struct{})}
 	r.ctx, r.cancel = context.WithCancel(e.ctx)
 	e.mu.Lock()
 	if old := e.runners[a.ID]; old != nil {
@@ -493,6 +561,7 @@ type runner struct {
 	ctx    context.Context
 	cancel context.CancelFunc
 	kick   chan struct{}
+	done   chan struct{} // closed when the loop has returned, so nothing it was doing can write after that
 	prov   plugin.Provider
 	first  bool
 	// guarded by Engine.mu: busy while a sync cycle runs; inRound from Sync now until that account finishes a cycle that began after it
@@ -520,6 +589,7 @@ func (r *runner) poke() {
 }
 
 func (r *runner) loop() {
+	defer close(r.done)
 	backoff := 2 * time.Second
 	watching := false
 	for r.ctx.Err() == nil {
@@ -598,7 +668,21 @@ func (r *runner) provider() (plugin.Provider, error) {
 
 // syncIdle is how long a sync may go without storing a single page before it is called stuck. A first sync of a huge
 // mailbox runs for hours, so the clock is for silence, not for the whole pass.
-const syncIdle = 20 * time.Minute
+const syncIdle = 5 * time.Minute
+
+// Note shows why the sync in hand is waiting (the server asked Halyard to slow down, or did not answer), so a pause is never silent.
+func (r *runner) Note(note string, secs int) {
+	r.e.mu.Lock()
+	pg := plugin.Progress{}
+	if r.prog != nil {
+		pg = *r.prog
+	}
+	pg.Note, pg.NoteSecs = note, secs
+	r.prog = &pg
+	r.lastEv = time.Now()
+	r.e.mu.Unlock()
+	r.e.emit(Event{Type: "synced", AccountID: r.acct.ID})
+}
 
 // Flush stores one page of a running sync at once, so mail shows up as it arrives, and remembers where to resume.
 func (r *runner) Flush(b plugin.Batch) error {

@@ -34,6 +34,8 @@ up)
     sleep 1
   done
   [ -z "$ids" ] || { echo "could not remove the inbound throttles: $ids"; exit 1; }
+  # IMAP answers "NO [LIMIT] Too many requests" past 2000 requests a minute (the most it takes is a million), which a 12,000 message mailbox seeded over IMAP passes in seconds
+  J "{$U,\"methodCalls\":[[\"x:Imap/set\",{\"accountId\":\"d333333\",\"update\":{\"singleton\":{\"rateLimit\":{\"count\":1000000,\"period\":60000}}}},\"i\"]]}" https://127.0.0.1:18443/jmap/ | grep -q '"updated"' || { echo "could not raise the IMAP request limit"; exit 1; }
   # the running server keeps the throttles it loaded until its settings are reloaded (its log shows the destroyed
   # MtaInboundThrottle still firing), and a restart brings the defaults back, so ask it to reload
   J "{$U,\"methodCalls\":[[\"x:Action/set\",{\"accountId\":\"d333333\",\"create\":{\"a\":{\"@type\":\"ReloadSettings\"}}},\"r\"]]}" https://127.0.0.1:18443/jmap/ | grep -q '"created"' || { echo "could not reload the settings"; exit 1; }

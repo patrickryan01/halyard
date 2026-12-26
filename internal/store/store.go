@@ -142,6 +142,7 @@ func (s *Store) Accounts() ([]mailtypes.Account, error) {
 		if ls > 0 {
 			a.LastSync = time.Unix(ls, 0)
 		}
+		a.NeedsSignIn = mailtypes.NeedsSignIn(a.LastError)
 		out = append(out, a)
 	}
 	return out, rows.Err()
@@ -498,13 +499,9 @@ type ListQuery struct {
 	Offset int
 }
 
-func (s *Store) ListThreads(q ListQuery) ([]mailtypes.Thread, error) {
-	if q.Limit <= 0 || q.Limit > 500 {
-		q.Limit = 100
-	}
-	now := time.Now().Unix()
+// listWhere is the filter that a list and its count share. ok is false when the search text can match nothing.
+func listWhere(q ListQuery, now int64) (w string, args []any, ok bool) {
 	var where []string
-	var args []any
 	if q.AccountID != "" {
 		where = append(where, `m.account_id=?`)
 		args = append(args, q.AccountID)
@@ -533,9 +530,9 @@ func (s *Store) ListThreads(q ListQuery) ([]mailtypes.Thread, error) {
 		}
 	}
 	if strings.TrimSpace(q.Text) != "" {
-		sw, sa, ok := searchSQL(q.Text)
-		if !ok {
-			return nil, nil
+		sw, sa, sok := searchSQL(q.Text)
+		if !sok {
+			return "", nil, false
 		}
 		where = append(where, sw...)
 		args = append(args, sa...)
@@ -553,9 +550,40 @@ func (s *Store) ListThreads(q ListQuery) ([]mailtypes.Thread, error) {
 	if q.Starred {
 		where = append(where, `m.is_starred=1`)
 	}
-	w := ""
 	if len(where) > 0 {
 		w = "WHERE " + strings.Join(where, " AND ")
+	}
+	return w, args, true
+}
+
+// PageSize is how many conversations one page of the list holds.
+const PageSize = 100
+
+// CountThreads is how many conversations (or messages, with Flat) the query matches in all, so the list can say how many pages there are.
+func (s *Store) CountThreads(q ListQuery) (int, error) {
+	w, args, ok := listWhere(q, time.Now().Unix())
+	if !ok {
+		return 0, nil
+	}
+	key := `m.thread_id`
+	if q.Flat {
+		key = `m.id`
+	}
+	var n int
+	err := s.db.QueryRow(`SELECT COUNT(DISTINCT `+key+`) FROM messages m `+w, args...).Scan(&n)
+	return n, err
+}
+
+// ListThreads returns one page of the list, newest first. The key breaks a tie between two conversations of the same second, so a
+// page boundary never repeats or skips one.
+func (s *Store) ListThreads(q ListQuery) ([]mailtypes.Thread, error) {
+	if q.Limit <= 0 || q.Limit > 500 {
+		q.Limit = PageSize
+	}
+	now := time.Now().Unix()
+	w, args, ok := listWhere(q, now)
+	if !ok {
+		return nil, nil
 	}
 	groupBy := `m.thread_id`
 	if q.Flat {
@@ -566,7 +594,7 @@ func (s *Store) ListThreads(q ListQuery) ([]mailtypes.Thread, error) {
 	   (SELECT COUNT(*) FROM messages x WHERE x.thread_id=m.thread_id AND x.is_read=0),
 	   MAX(m.is_starred), MAX(m.has_attach), MAX(m.snoozed),
 	   (SELECT group_concat(DISTINCT CASE WHEN x.from_name<>'' THEN x.from_name ELSE x.from_email END) FROM messages x WHERE x.thread_id=m.thread_id)
-	 FROM messages m ` + w + ` GROUP BY ` + groupBy + ` ORDER BY d DESC LIMIT ? OFFSET ?`
+	 FROM messages m ` + w + ` GROUP BY ` + groupBy + ` ORDER BY d DESC, ` + groupBy + ` LIMIT ? OFFSET ?`
 	args = append(args, q.Limit, q.Offset)
 	rows, err := s.db.Query(query, args...)
 	if err != nil {
