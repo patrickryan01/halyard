@@ -29,6 +29,8 @@ const $ = (s, r) => (r || document).querySelector(s);
 const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
 
 const IC = {
+  prev: '<svg viewBox="0 0 24 24"><path d="M15.4 7.4 14 6l-6 6 6 6 1.4-1.4L10.800 12z"/></svg>',
+  next: '<svg viewBox="0 0 24 24"><path d="M8.600 16.600 10 18l6-6-6-6-1.400 1.400L13.200 12z"/></svg>',
   search: '<svg viewBox="0 0 24 24"><path d="M15.5 14h-.8l-.3-.3A6.5 6.5 0 1 0 14 15.5l.3.3v.8l5 5 1.5-1.5-5-5zm-6 0a4.5 4.5 0 1 1 0-9 4.5 4.5 0 0 1 0 9z"/></svg>',
   menu: '<svg viewBox="0 0 24 24"><path d="M3 18h18v-2H3v2zm0-5h18v-2H3v2zm0-7v2h18V6H3z"/></svg>',
   inbox: '<svg viewBox="0 0 24 24"><path d="M19 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2zm0 12h-4a3 3 0 0 1-6 0H5V5h14v10z"/></svg>',
@@ -57,7 +59,7 @@ const ROLES = [
 
 const S = {
   data: null, folder: 'role:inbox', account: '', q: '', threads: [], sel: new Set(), cursor: 0, open: null, expanded: new Set(),
-  seq: 0, online: navigator.onLine, side: window.innerWidth > 820, loading: false, banner: '', lastAct: null, gmode: false, offset: 0, more: false, composers: [],
+  seq: 0, online: navigator.onLine, side: window.innerWidth > 820, loading: false, banner: '', lastAct: null, gmode: false, offset: 0, page: 0, total: 0, composers: [],
 };
 
 // ---------- helpers ----------
@@ -100,21 +102,39 @@ function applyTheme() {
   if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; else delete document.documentElement.dataset.theme;
   document.documentElement.dataset.density = S.data.settings.density;
 }
-async function loadThreads(append) {
+// The list shows PAGE conversations at a time, newest first. keepPage holds the page the person is on (a sync or an action refreshes the
+// list under them); anything else, a new folder or search, starts at page 1.
+const PAGE = 100;
+async function loadThreads(keepPage) {
   if (S.folder === 'role:drafts' && !S.q) { try { S.drafts = await api('drafts'); } catch (e) {} }
-  if (!append) { S.offset = 0; }
+  if (!keepPage) S.page = 0;
   const p = new URLSearchParams();
   if (S.account) p.set('account', S.account);
   if (S.q) p.set('q', S.q); else p.set('folder', S.folder === 'starred' ? '' : S.folder);
   if (!S.q && S.folder === 'starred') p.set('q', 'is:starred');
-  p.set('limit', '100'); p.set('offset', String(S.offset));
   if (S.data.settings.conversations === 'false') p.set('flat', '1');
-  const t = await api('threads?' + p.toString());
-  S.threads = append ? S.threads.concat(t) : t;
-  S.more = t.length === 100;
+  const qs = p.toString();
+  const total = (await api('threads/count?' + qs)).total;
+  const pages = Math.max(1, Math.ceil(total / PAGE));
+  if (S.page > pages - 1) S.page = pages - 1; // the last page emptied out: stay on the new last one
+  S.total = total;
+  S.offset = S.page * PAGE;
+  S.threads = await api('threads?' + qs + '&limit=' + PAGE + '&offset=' + S.offset);
   S.cursor = Math.min(S.cursor, Math.max(0, S.threads.length - 1));
   const keep = new Set(S.threads.map(x => x.id));
   S.sel = new Set([...S.sel].filter(x => keep.has(x)));
+}
+async function gotoPage(n) {
+  const pages = Math.max(1, Math.ceil(S.total / PAGE));
+  S.page = Math.min(Math.max(0, n), pages - 1); S.cursor = 0; S.sel.clear();
+  await loadThreads(true); render();
+  const l = $('#list'); if (l) l.scrollTop = 0;
+}
+function pagerRange() { const a = S.offset + 1, b = S.offset + S.threads.length; return { a: a.toLocaleString(), b: b.toLocaleString(), total: S.total.toLocaleString(), pages: Math.max(1, Math.ceil(S.total / PAGE)), page: S.page + 1 }; }
+function pagerHtml() {
+  if (S.total <= PAGE) return '';
+  const r = pagerRange();
+  return '<div class="pager" id="pager"><button class="btn" data-page="-1" ' + (S.page === 0 ? 'disabled' : '') + '>Previous page</button><span class="pill" id="pageno">' + esc(t('Page {n} of {total}', { n: r.page.toLocaleString(), total: r.pages.toLocaleString() })) + '</span><button class="btn" data-page="1" ' + (S.page >= r.pages - 1 ? 'disabled' : '') + '>Next page</button></div>';
 }
 let refreshTimer = null;
 function refreshSoon() {
@@ -124,7 +144,7 @@ function refreshSoon() {
     refreshTimer = null;
     try {
       await refreshState();
-      if (!S.open) await loadThreads(false); else await reloadOpen();
+      if (!S.open) await loadThreads(true); else await reloadOpen();
       render();
     } catch (e) { /* the next event retries */ }
     window.__busy--;
@@ -168,6 +188,7 @@ function render() {
   const errAcct = d.accounts.find(a => a.lastError);
   let banner = '';
   if (!S.online) banner = '<div class="banner">You are offline. Your saved mail is here, and changes sync when you reconnect.</div>';
+  else if (d.accounts.find(a => a.needsSignIn)) { const na = d.accounts.find(a => a.needsSignIn); banner = '<div class="banner err" id="signinbanner">' + esc(t('{x}: sign in again to get new mail.', { x: na.email })) + ' <button class="btn primary" data-reauth="' + esc(na.id) + '">Sign in again</button></div>'; }
   else if (errAcct) banner = '<div class="banner err">' + esc(errAcct.email) + ': ' + esc(errAcct.lastError) + ' <button id="retrysync" class="btn">Retry</button></div>';
   const queued = (d.outbox || []).filter(o => o.state === 'failed');
   if (queued.length) banner += '<div class="banner err">' + queued.length + ' message(s) did not send: ' + esc(queued[0].error) + ' <button class="btn" data-retry="' + esc(queued[0].id) + '">Retry</button></div>';
@@ -195,7 +216,8 @@ function toolbarHtml() {
   const b = (act, icon, tip) => '<button class="icon" data-bulk="' + act + '" title="' + tip + '" aria-label="' + tip + '">' + IC[icon] + '</button>';
   if (n) return '<div class="sel"><button class="icon" id="selnone" title="Clear selection" aria-label="Clear selection">' + IC.back + '</button><span class="pill" style="margin:0 8px">' + n + ' selected</span>' +
     b('archive', 'archive', 'Archive (e)') + b('spam', 'spam', 'Report spam (!)') + b('trash', 'trash', 'Delete (#)') + b('read', 'read', 'Mark as read (Shift+I)') + b('unread', 'mail', 'Mark as unread (Shift+U)') + b('snooze', 'clock', 'Snooze (b)') + b('move', 'folder', 'Move or label') + '</div>';
-  return '<input type="checkbox" id="selall" aria-label="Select all" style="margin:0 12px"><span class="title">' + esc(listTitle()) + '</span><span class="pill">' + S.threads.length + (S.more ? '+' : '') + ' conversation' + (S.threads.length === 1 ? '' : 's') + '</span>';
+  return '<input type="checkbox" id="selall" aria-label="Select all" style="margin:0 12px"><span class="title">' + esc(listTitle()) + '</span><span class="pill" id="count">' + (S.total > PAGE ? esc(t('{from} to {to} of {total}', { from: pagerRange().a, to: pagerRange().b, total: pagerRange().total })) : S.threads.length + ' conversation' + (S.threads.length === 1 ? '' : 's')) + '</span>' +
+    (S.total > PAGE ? '<span class="spacer"></span><button class="icon" data-page="-1" title="Previous page" aria-label="Previous page" ' + (S.page === 0 ? 'disabled' : '') + '>' + IC.prev + '</button><button class="icon" data-page="1" title="Next page" aria-label="Next page" ' + (S.page >= pagerRange().pages - 1 ? 'disabled' : '') + '>' + IC.next + '</button>' : '');
 }
 function draftRows() {
   if (S.q || S.folder !== 'role:drafts' || !(S.drafts || []).length) return '';
@@ -222,7 +244,7 @@ function listHtml() {
       '<span class="acts"><button class="icon" data-ra="archive" data-i="' + i + '" title="Archive" aria-label="Archive">' + IC.archive + '</button><button class="icon" data-ra="trash" data-i="' + i + '" title="Delete" aria-label="Delete">' + IC.trash + '</button><button class="icon" data-ra="' + (t.unread ? 'read' : 'unread') + '" data-i="' + i + '" title="Mark read or unread" aria-label="Mark read or unread">' + IC.read + '</button><button class="icon" data-ra="snooze" data-i="' + i + '" title="Snooze" aria-label="Snooze">' + IC.clock + '</button></span></div>';
   });
   if (!rows) rows = '<div class="empty"><div><h2 style="font-weight:500">' + (S.q ? 'No messages match your search' : 'Nothing here') + '</h2><p>' + (S.q ? 'Try fewer words or another operator.' : loading().length ? 'Your mail is still loading. It appears here as it arrives.' : 'This folder is empty.') + '</p></div></div>';
-  else if (S.more) rows += '<div style="padding:14px;text-align:center"><button class="btn" id="more">Load more</button></div>';
+  else rows += pagerHtml();
   return '<div class="toolbar">' + toolbarHtml() + '</div><div id="loadbars">' + loadHtml() + '</div><div class="list" id="list" tabindex="-1">' + rows + '</div>';
 }
 function convoHtml() {
@@ -347,7 +369,7 @@ async function doAct(kind, ids, o) {
   if (S.open && leaving) { S.open = null; }
   await refreshState();
   if (S.open) await reloadOpen();
-  await loadThreads(false);
+  await loadThreads(true);
   S.sel.clear();
   render();
   if (!o.quiet && LABEL[kind]) toast(LABEL[kind], INVERSE[kind] ? { action: { label: 'Undo', fn: () => doAct(INVERSE[kind], ids, { quiet: true }) } } : {});
@@ -365,7 +387,7 @@ function snoozeMenu(ev, ids) {
   popup(ev, opts.map(([l, d]) => '<button data-until="' + Math.floor(d / 1000) + '">' + l + '<small>' + d.toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' }) + '</small></button>').join('') +
     '<div style="padding:6px"><label class="pill">Pick date and time</label><input type="datetime-local" id="snoozeat" style="width:100%"><button class="btn primary" id="snoozego" style="margin-top:6px;justify-content:center">Snooze</button></div>',
     pop => {
-      const go = async until => { closePop(); await api('snooze', { threadIds: ids, until }); S.open = null; await loadThreads(false); S.sel.clear(); render(); toast(t('Snoozed until {x}', { x: new Date(until * 1000).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' }) }), { action: { label: 'Undo', fn: async () => { await api('snooze', { threadIds: ids, until: 0 }); refreshSoon(); } } }); };
+      const go = async until => { closePop(); await api('snooze', { threadIds: ids, until }); S.open = null; await loadThreads(true); S.sel.clear(); render(); toast(t('Snoozed until {x}', { x: new Date(until * 1000).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' }) }), { action: { label: 'Undo', fn: async () => { await api('snooze', { threadIds: ids, until: 0 }); refreshSoon(); } } }); };
       $$('[data-until]', pop).forEach(b => b.onclick = () => go(+b.dataset.until));
       $('#snoozego', pop).onclick = () => { const v = $('#snoozeat', pop).value; if (v) go(Math.floor(new Date(v) / 1000)); };
     });
@@ -417,10 +439,14 @@ function syncTime(iso) {
 function loading() {
   return ((S.sync && S.sync.accounts) || []).filter(a => a.syncing && a.progress && (a.progress.messages > 0 || a.progress.foldersTotal > 0));
 }
+function loadNote(g) {
+  if (!g || !g.note) return '';
+  return ' ' + t(g.note === 'slow' ? 'The server asked Halyard to slow down. Trying again in {n} seconds.' : 'The server did not answer. Trying again in {n} seconds.', { n: g.noteSecs || 0 });
+}
 function loadLine(a) {
   const g = a.progress, n = x => Number(x).toLocaleString();
   const p = { email: a.email, folder: g.folder || '', fd: Math.min(g.foldersDone + 1, g.foldersTotal), ft: g.foldersTotal, done: n(g.messages), total: n(g.messagesTotal) };
-  return g.messagesTotal > g.messages ? t('Loading {email}, now {folder}: {done} of {total} messages, {fd} of {ft} folders', p) : t('Loading {email}, now {folder}: {done} messages, {fd} of {ft} folders', p);
+  return (g.messagesTotal > g.messages ? t('Loading {email}, now {folder}: {done} of {total} messages, {fd} of {ft} folders', p) : t('Loading {email}, now {folder}: {done} messages, {fd} of {ft} folders', p)) + loadNote(g);
 }
 // loadHtml is the bar above the list while mail is still coming in: one line and one meter for each account that is loading.
 function loadHtml() {
@@ -472,13 +498,14 @@ function bindMain() {
   $('#syncbtn').onclick = syncNow;
   paintSync();
   const rs = $('#retrysync'); if (rs) rs.onclick = () => api('sync', {});
+  $$('#signinbanner [data-reauth]').forEach(b => b.onclick = () => signInAgain(S.data.accounts.find(x => x.id === b.dataset.reauth)));
   $$('[data-retry]').forEach(b => b.onclick = async () => { await api('outbox/retry', { id: b.dataset.retry }); refreshSoon(); });
   const q = $('#q'); q.onkeydown = e => { if (e.key === 'Enter') search(q.value); if (e.key === 'Escape') { q.blur(); } };
   if (QKEEP) { q.value = QKEEP.v; q.focus(); try { q.setSelectionRange(QKEEP.a, QKEEP.b); } catch (e) { /* a field that takes no selection */ } QKEEP = null; }
   $('#compose').onclick = () => openComposer({ mode: 'new' });
   $('#fab').onclick = () => openComposer({ mode: 'new' });
   $$('[data-nav]').forEach(b => b.onclick = () => go(b.dataset.nav, b.dataset.acct));
-  const more = $('#more'); if (more) more.onclick = async () => { S.offset += 100; await loadThreads(true); render(); };
+  $$('[data-page]').forEach(b => b.onclick = () => gotoPage(S.page + (+b.dataset.page)));
   if (S.open) {
     $('#back').onclick = () => { S.open = null; render(); };
     $$('[data-cact]').forEach(b => b.onclick = ev => { const a = b.dataset.cact; if (a === 'snooze') snoozeMenu(ev, [S.open.id]); else if (a === 'move') moveMenu(ev, [S.open.id]); else doAct(a, [S.open.id]); });
@@ -702,11 +729,46 @@ function stepFor(host, r, email, done) {
   };
 }
 
+// Sign in again to an account whose saved sign-in stopped working (a revoked or expired token, a changed password) or that was signed out.
+// Google and Microsoft go through the provider's own browser sign-in; IMAP, JMAP and POP3 ask for the password. The mail already here stays.
+async function signInAgain(a) {
+  if (!a) return;
+  const done = async () => { toast(t('Signed in again as {x}', { x: a.email })); await refreshState(); render(); api('sync', {}).catch(() => {}); };
+  if (a.kind === 'google' || a.kind === 'microsoft') {
+    try {
+      const st = await api('accounts/reauth', { id: a.id });
+      let live = true;
+      const el = dialog('<h2>Sign in again</h2><p>' + esc(a.email) + '</p><div id="wait"><span class="spin"></span> Waiting for you to approve in the browser... <a href="#" id="again">Open the page again</a> &middot; <a href="#" id="cancel">Cancel</a></div>', e => {
+        $('#again', e).onclick = ev => { ev.preventDefault(); api('open', { url: st.url }); };
+        $('#cancel', e).onclick = ev => { ev.preventDefault(); live = false; api('accounts/oauth/cancel?id=' + st.id, {}); e.remove(); };
+      }, true);
+      while (live) {
+        const res = await api('accounts/oauth/wait?id=' + st.id);
+        if (res.pending) continue;
+        el.remove(); await done(); return;
+      }
+    } catch (e) { document.querySelectorAll('.scrim').forEach(x => { if (x.querySelector('#again')) x.remove(); }); toast(e.message, { err: true }); }
+    return;
+  }
+  dialog('<h2>Sign in again</h2><p>' + esc(t('Type the new password for {x}', { x: a.email })) + '</p><label class="l">Password</label><input id="rpw" type="password" autocomplete="current-password"><div class="btns"><button class="btn" data-close>Cancel</button><button class="btn primary" id="rgo">Sign in again</button></div>', e => {
+    const go = async () => {
+      const b = $('#rgo', e); b.innerHTML = '<span class="spin"></span>';
+      try { await api('accounts/reauth', { id: a.id, password: $('#rpw', e).value }); e.remove(); await done(); }
+      catch (err) { toast(err.message, { err: true }); b.textContent = t('Sign in again'); }
+    };
+    $('#rgo', e).onclick = go; $('#rpw', e).onkeydown = ev => { if (ev.key === 'Enter') go(); }; $('#rpw', e).focus();
+  });
+}
+
 // ---------- settings ----------
 function settingsDialog() {
   const d = S.data, s = d.settings;
   s.signInApps = d.signInApps;
-  const accts = d.accounts.map(a => '<div style="border:1px solid var(--line);border-radius:10px;padding:12px;margin:8px 0"><div style="display:flex;align-items:center;gap:8px"><span class="dot" style="width:10px;height:10px;border-radius:50%;background:' + esc(a.color) + '"></span><b>' + esc(a.email) + '</b><span class="pill">' + esc(a.kind) + '</span><span class="spacer"></span><button class="btn danger" data-rm="' + esc(a.id) + '">Remove</button></div>' +
+  const accts = d.accounts.map(a => '<div style="border:1px solid var(--line);border-radius:10px;padding:12px;margin:8px 0"><div style="display:flex;align-items:center;gap:8px"><span class="dot" style="width:10px;height:10px;border-radius:50%;background:' + esc(a.color) + '"></span><b>' + esc(a.email) + '</b><span class="pill">' + esc(a.kind) + '</span><span class="spacer"></span>' +
+    (a.needsSignIn ? '<button class="btn primary" data-reauth="' + esc(a.id) + '">Sign in again</button>' : '<button class="btn" data-reauth="' + esc(a.id) + '">Sign in again</button>') +
+    (a.needsSignIn && /^signed out/i.test(a.lastError || '') ? '' : '<button class="btn" data-signout="' + esc(a.id) + '">Sign out</button>') +
+    '<button class="btn danger" data-rm="' + esc(a.id) + '">Remove</button></div>' +
+    (a.needsSignIn ? '<div class="pill signin-need" style="color:var(--danger);margin-top:6px">' + esc(t('{x}: sign in again to get new mail.', { x: a.email })) + '</div>' : '') +
     '<label class="l" style="margin-top:8px">Name on sent mail</label><input data-name="' + esc(a.id) + '" value="' + esc(a.name) + '"><label class="l" style="margin-top:8px">Signature</label><textarea rows="3" data-sig="' + esc(a.id) + '">' + esc(a.signature) + '</textarea></div>').join('');
   const el = dialog('<h2>Settings</h2><h3>Accounts</h3>' + accts + '<button class="btn" id="addacct">Add an account</button>' +
     '<h3>Appearance</h3><div class="grid2" style="grid-template-columns:1fr 1fr"><div><label class="l">Theme</label><select id="theme"><option value="auto">Match system</option><option value="light">Light</option><option value="dark">Dark</option></select></div><div><label class="l">Density</label><select id="density"><option value="comfortable">Comfortable</option><option value="compact">Compact</option></select></div></div>' +
@@ -741,6 +803,8 @@ function settingsDialog() {
   $('#sg_id', el).value = (sia.google || {}).clientId || ''; $('#sm_id', el).value = (sia.microsoft || {}).clientId || ''; $('#sm_ten', el).value = (sia.microsoft || {}).tenant || '';
   $('#addacct', el).onclick = () => { el.remove(); addAccountDialog(); };
   $('#keys', el).onclick = () => { el.remove(); helpDialog(); };
+  $$('[data-reauth]', el).forEach(b => b.onclick = () => { const a = d.accounts.find(x => x.id === b.dataset.reauth); el.remove(); signInAgain(a); });
+  $$('[data-signout]', el).forEach(b => b.onclick = async () => { const a = d.accounts.find(x => x.id === b.dataset.signout); if (confirm(t('Sign out of this account? Its mail stays on this computer, and you can sign in again later.'))) { try { await api('accounts/signout', { id: a.id }); toast(t('Signed out of {x}', { x: a.email })); } catch (e) { toast(e.message, { err: true }); } el.remove(); await refreshState(); render(); } });
   $$('[data-rm]', el).forEach(b => b.onclick = async () => { if (confirm(t('Remove this account and its saved mail from this computer? Mail on the server is not touched.'))) { await api('accounts/remove', { id: b.dataset.rm }); el.remove(); await refreshState(); go('role:inbox'); } });
   $('#save', el).onclick = async () => {
     for (const a of d.accounts) await api('accounts/update', { id: a.id, name: $('[data-name="' + a.id + '"]', el).value, signature: $('[data-sig="' + a.id + '"]', el).value });
@@ -757,8 +821,29 @@ function settingsDialog() {
 // in Settings > Default apps and the person confirms there. Nothing here runs until the person clicks.
 const defaultAppState = () => api('defaultapp').catch(() => null);
 async function makeDefaultApp() {
-  try { const r = await api('defaultapp', {}); if (r.mode === 'settings') toast(t('Windows asks you to confirm each file type on its Default apps page.')); else toast(t(r.default >= r.total ? 'Halyard is the default for these files.' : 'Halyard is not the default for every one of these files yet.')); return r; }
-  catch (e) { toast(e.message, { err: true }); return null; }
+  try {
+    const r = await api('defaultapp', {});
+    if (r.mode === 'settings') { if (r.default < r.total) guideDefaultApp(r); else toast(t('Halyard is the default for these files.')); }
+    else toast(t(r.default >= r.total ? 'Halyard is the default for these files.' : 'Halyard is not the default for every one of these files yet.'));
+    return r;
+  } catch (e) { toast(e.message, { err: true }); return null; }
+}
+// Windows will not let a program take a default. It opened Settings on Halyard's own page, where Halyard is already the chosen app for
+// each type; the person clicks a type and Set default. This says exactly that, and ticks each type off as Windows reports it done.
+function guideDefaultApp(first) {
+  const body = st => '<ul class="deftypes">' + (st.types || []).map(x => '<li class="' + (x.default ? 'on' : '') + '"><span class="tick">' + (x.default ? '&#10003;' : '&#9675;') + '</span> .' + esc(x.ext) + '</li>').join('') + '</ul>' +
+    '<p class="pill" id="defprog">' + esc(t('{n} of {total} done', { n: st.default, total: st.total })) + '</p>';
+  dialog('<h2>Finish in Windows Settings</h2><p>Windows opened Settings on the Halyard page. Windows only lets you confirm a default yourself. For each file type below, click its row, leave Halyard selected, and click Set default.</p><div id="defbody">' + body(first) + '</div>' +
+    '<div class="btns"><button class="btn" id="defagain">Open Settings again</button><button class="btn primary" data-close>Done</button></div>', el => {
+    $('#defagain', el).onclick = () => api('defaultapp', {}).catch(() => {});
+    const tick = async () => {
+      if (!document.body.contains(el)) return;
+      const st = await defaultAppState();
+      if (st && document.body.contains(el)) { $('#defbody', el).innerHTML = body(st); if (st.default >= st.total) { toast(t('Halyard is the default for these files.')); return; } }
+      setTimeout(tick, 2000);
+    };
+    setTimeout(tick, 2000);
+  });
 }
 // Asked once, after the first account is in: the box on Settings is on, and this question is how the person confirms it.
 async function offerDefaultApp() {

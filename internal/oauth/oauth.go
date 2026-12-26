@@ -144,6 +144,9 @@ func (p *Pending) Wait(ctx context.Context, c Config) (Token, error) {
 
 func (p *Pending) Cancel() { p.srv.Close() }
 
+// tokenHTTP has a timeout: a refresh that never answers would hold every request of a sync behind it, with no error to show.
+var tokenHTTP = &http.Client{Timeout: 30 * time.Second}
+
 func exchange(ctx context.Context, c Config, form url.Values) (Token, error) {
 	form.Set("client_id", c.ClientID)
 	if c.ClientSecret != "" {
@@ -151,7 +154,7 @@ func exchange(ctx context.Context, c Config, form url.Values) (Token, error) {
 	}
 	req, _ := http.NewRequestWithContext(ctx, "POST", c.TokenURL, strings.NewReader(form.Encode()))
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := tokenHTTP.Do(req)
 	if err != nil {
 		return Token{}, err
 	}

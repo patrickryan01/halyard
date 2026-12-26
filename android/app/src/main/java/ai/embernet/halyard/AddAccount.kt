@@ -142,3 +142,56 @@ fun AddAccountScreen(m: Model, firstRun: Boolean) {
         }
     }
 }
+
+/**
+ * Sign in again to an account whose saved sign in stopped working or was signed out. Google and Microsoft open the provider's own page
+ * in a browser tab and wait; IMAP, JMAP and POP3 ask for the password. The mail already on the phone stays.
+ */
+@Composable
+fun ReauthDialog(m: Model) {
+    val a = m.reauth ?: return
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val oauth = a.kind == "google" || a.kind == "microsoft"
+    var password by remember(a.id) { mutableStateOf("") }
+    var busy by remember(a.id) { mutableStateOf(false) }
+    var error by remember(a.id) { mutableStateOf("") }
+    var waitId by remember(a.id) { mutableStateOf("") }
+    if (oauth) LaunchedEffect(a.id) {
+        try {
+            val s = Api.post("/api/accounts/reauth", JSONObject().put("id", a.id))
+            waitId = s.getString("id")
+            CustomTabsIntent.Builder().build().launchUrl(ctx, Uri.parse(s.getString("url")))
+            while (true) {
+                val r = Api.post("/api/accounts/oauth/wait", JSONObject(), timeoutMs = 40_000, "id" to waitId)
+                if (!r.optBoolean("pending", false)) break
+            }
+            m.signedInAgain(a)
+            ctx.startActivity(Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
+        } catch (e: Exception) { error = e.message ?: "error" }
+    }
+    AlertDialog(
+        onDismissRequest = { if (waitId.isNotEmpty()) scope.launch { try { Api.post("/api/accounts/oauth/cancel", JSONObject(), 20_000, "id" to waitId) } catch (_: Exception) {} }; m.reauth = null },
+        title = { Text(t("Sign in again")) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(a.email)
+                if (oauth) { if (error.isEmpty()) Row(verticalAlignment = Alignment.CenterVertically) { CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp); Spacer(Modifier.width(8.dp)); Text(t("Waiting for you to approve in the browser...")) } }
+                else OutlinedTextField(password, { password = it }, label = { Text(t("Password")) }, singleLine = true, visualTransformation = PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password))
+                if (error.isNotEmpty()) Text(error, color = MaterialTheme.colorScheme.error)
+            }
+        },
+        confirmButton = {
+            if (!oauth) TextButton({
+                scope.launch {
+                    busy = true; error = ""
+                    try { Api.post("/api/accounts/reauth", JSONObject().put("id", a.id).put("password", password), timeoutMs = 60_000); m.signedInAgain(a) }
+                    catch (e: Exception) { error = e.message ?: "error" }
+                    busy = false
+                }
+            }, enabled = !busy && password.isNotEmpty()) { Text(t("Sign in again")) }
+        },
+        dismissButton = { TextButton({ m.reauth = null }) { Text(t("Cancel")) } },
+    )
+}

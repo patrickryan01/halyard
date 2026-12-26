@@ -124,6 +124,10 @@ func main() {
 			}
 		}
 	}
+	wvDir, err := webviewDir()
+	if err != nil {
+		log.Fatal(err)
+	}
 	err = wails.Run(&options.App{
 		Title: brand.Name,
 		// closing with changes that are not on disk asks the window what to do about them first
@@ -178,7 +182,7 @@ func main() {
 			}
 		},
 		Linux:   &linux.Options{ProgramName: brand.Slug, WebviewGpuPolicy: linux.WebviewGpuPolicyOnDemand},
-		Windows: &windows.Options{WebviewIsTransparent: false, DisableWindowIcon: false},
+		Windows: &windows.Options{WebviewIsTransparent: false, DisableWindowIcon: false, WebviewUserDataPath: wvDir},
 	})
 	if err != nil {
 		log.Fatal(err)

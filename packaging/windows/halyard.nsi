@@ -29,7 +29,10 @@ UninstallIcon "halyard.ico"
 !include "LogicLib.nsh"
 !define MUI_ICON "halyard.ico"
 !define MUI_UNICON "halyard.ico"
-!define MUI_FINISHPAGE_RUN "$INSTDIR\halyard.exe"
+; The finish page starts Halyard through LaunchHalyard, never directly: the installer is elevated, and a program started from it would
+; run elevated too and leave a profile folder the person's normal start is then refused.
+!define MUI_FINISHPAGE_RUN
+!define MUI_FINISHPAGE_RUN_FUNCTION LaunchHalyard
 !insertmacro MUI_PAGE_WELCOME
 !insertmacro MUI_PAGE_DIRECTORY
 !insertmacro MUI_PAGE_INSTFILES
@@ -37,6 +40,11 @@ UninstallIcon "halyard.ico"
 !insertmacro MUI_UNPAGE_CONFIRM
 !insertmacro MUI_UNPAGE_INSTFILES
 !insertmacro MUI_LANGUAGE "English"
+
+; Explorer starts the program with the person's own, unelevated token (the elevated installer hands the start to the running shell).
+Function LaunchHalyard
+  Exec '"$WINDIR\explorer.exe" "$INSTDIR\halyard.exe"'
+FunctionEnd
 
 ; The window needs the Microsoft Edge WebView2 runtime. Windows 11 and current Windows 10 have it;
 ; if it is missing, fetch Microsoft's bootstrapper and run it.
@@ -70,7 +78,7 @@ FunctionEnd
 !macroend
 !macro ProgID PROG NAME
   WriteRegStr HKLM "Software\Classes\${PROG}" "" "${NAME}"
-  WriteRegStr HKLM "Software\Classes\${PROG}\DefaultIcon" "" "$INSTDIR\halyard.ico"
+  WriteRegStr HKLM "Software\Classes\${PROG}\DefaultIcon" "" "$INSTDIR\halyard.exe,0"
   WriteRegStr HKLM "Software\Classes\${PROG}\shell\open\command" "" '"$INSTDIR\halyard.exe" "%1"'
 !macroend
 
@@ -96,17 +104,25 @@ Section "Halyard"
   File "halyard.ico"
   WriteUninstaller "$INSTDIR\uninstall.exe"
   CreateDirectory "$SMPROGRAMS\${APP}"
-  CreateShortCut "$SMPROGRAMS\${APP}\${APP}.lnk" "$INSTDIR\halyard.exe" "" "$INSTDIR\halyard.ico"
-  CreateShortCut "$DESKTOP\${APP}.lnk" "$INSTDIR\halyard.exe" "" "$INSTDIR\halyard.ico"
+  CreateShortCut "$SMPROGRAMS\${APP}\${APP}.lnk" "$INSTDIR\halyard.exe" "" "$INSTDIR\halyard.exe" 0
+  CreateShortCut "$DESKTOP\${APP}.lnk" "$INSTDIR\halyard.exe" "" "$INSTDIR\halyard.exe" 0
   ; handle mailto: links, and show up under Default apps
   WriteRegStr HKLM "Software\${APP}" "InstallDir" "$INSTDIR"
+  ; Default programs registration (Microsoft Learn, Default Programs): ApplicationName must equal the name under RegisteredApplications
   WriteRegStr HKLM "Software\${APP}\Capabilities" "ApplicationName" "${APP}"
+  WriteRegStr HKLM "Software\${APP}\Capabilities" "ApplicationIcon" "$INSTDIR\halyard.exe,0"
+  ; Applications\halyard.exe (Microsoft Learn, Application Registration): FriendlyAppName is the name Windows shows for the program in
+  ; Open with and Default apps, DefaultIcon its icon, SupportedTypes lists it under Open with; App Paths maps the name to the file
+  WriteRegStr HKLM "Software\Classes\Applications\halyard.exe" "FriendlyAppName" "${APP}"
+  WriteRegStr HKLM "Software\Classes\Applications\halyard.exe\DefaultIcon" "" "$INSTDIR\halyard.exe,0"
+  WriteRegStr HKLM "Software\Classes\Applications\halyard.exe\shell\open\command" "" '"$INSTDIR\halyard.exe" "%1"'
+  WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\App Paths\halyard.exe" "" "$INSTDIR\halyard.exe"
   WriteRegStr HKLM "Software\${APP}\Capabilities" "ApplicationDescription" "Mail client for Google, Microsoft 365 and self-hosted mail"
   WriteRegStr HKLM "Software\${APP}\Capabilities\URLAssociations" "mailto" "Halyard.Url.mailto"
   WriteRegStr HKLM "Software\RegisteredApplications" "${APP}" "Software\${APP}\Capabilities"
   WriteRegStr HKLM "Software\Classes\Halyard.Url.mailto" "" "URL:mailto"
   WriteRegStr HKLM "Software\Classes\Halyard.Url.mailto" "URL Protocol" ""
-  WriteRegStr HKLM "Software\Classes\Halyard.Url.mailto\DefaultIcon" "" "$INSTDIR\halyard.ico"
+  WriteRegStr HKLM "Software\Classes\Halyard.Url.mailto\DefaultIcon" "" "$INSTDIR\halyard.exe,0"
   WriteRegStr HKLM "Software\Classes\Halyard.Url.mailto\shell\open\command" "" '"$INSTDIR\halyard.exe" "%1"'
   ; open documents, spreadsheets, presentations and PDFs from Explorer: Halyard is offered under Open with, and on Default apps
   !insertmacro ProgID "Halyard.Document" "Halyard Document"
@@ -129,6 +145,12 @@ Section "Halyard"
   !insertmacro AssocFile "pdf" "Halyard.PDF"
   ; tell Explorer the associations changed (SHCNE_ASSOCCHANGED)
   System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0, p 0, p 0)'
+  ; Versions before 1.0.15 let the window keep its profile in %APPDATA%\halyard.exe\EBWebView. A copy of that folder left owned by another
+  ; account makes every normal start fail with "We couldn't create the data directory". Setup runs as an administrator (or as SYSTEM for a
+  ; background update), so it can take the old folder of every profile back and remove it; the program now keeps its profile in
+  ; %LOCALAPPDATA%\Halyard\WebView2 and removes the old folder itself when it can.
+  nsExec::Exec 'powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command "Get-ChildItem -LiteralPath (Join-Path $$env:SystemDrive \"Users\") -Directory -ErrorAction SilentlyContinue | ForEach-Object { $$d = Join-Path $$_.FullName \"AppData\Roaming\halyard.exe\"; if (Test-Path -LiteralPath $$d) { takeown /F $$d /R /D Y | Out-Null; icacls $$d /reset /T /C | Out-Null; Remove-Item -LiteralPath $$d -Recurse -Force -ErrorAction SilentlyContinue } }"'
+  Pop $0
   ; background updates: the system runs "halyardctl self-update" every six hours and a few minutes after start. It downloads the newest signed
   ; release, checks it against the release hash and Fireball's code signing certificate, and installs it quietly.
   ExecWait 'schtasks /Create /F /TN "Halyard Update" /RU SYSTEM /RL HIGHEST /SC HOURLY /MO 6 /ST 00:07 /TR "\"$INSTDIR\halyardctl.exe\" self-update"'
@@ -137,7 +159,7 @@ Section "Halyard"
   WriteRegStr HKLM "${REG}" "DisplayName" "${APP}"
   WriteRegStr HKLM "${REG}" "DisplayVersion" "${VERSION}"
   WriteRegStr HKLM "${REG}" "Publisher" "Fireball Industries"
-  WriteRegStr HKLM "${REG}" "DisplayIcon" "$INSTDIR\halyard.ico"
+  WriteRegStr HKLM "${REG}" "DisplayIcon" "$INSTDIR\halyard.exe,0"
   WriteRegStr HKLM "${REG}" "UninstallString" '"$INSTDIR\uninstall.exe"'
   WriteRegDWORD HKLM "${REG}" "NoModify" 1
   WriteRegDWORD HKLM "${REG}" "NoRepair" 1
@@ -161,6 +183,8 @@ Section "Uninstall"
   RMDir "$SMPROGRAMS\${APP}"
   Delete "$DESKTOP\${APP}.lnk"
   DeleteRegKey HKLM "Software\Classes\Halyard.Url.mailto"
+  DeleteRegKey HKLM "Software\Classes\Applications\halyard.exe"
+  DeleteRegKey HKLM "Software\Microsoft\Windows\CurrentVersion\App Paths\halyard.exe"
   DeleteRegKey HKLM "Software\Classes\Halyard.File"
   DeleteRegKey HKLM "Software\Classes\Halyard.Document"
   !insertmacro UnassocFile "docx" "Halyard.Document"

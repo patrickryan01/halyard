@@ -41,6 +41,10 @@ type Progress struct {
 	FoldersTotal  int    `json:"foldersTotal"`
 	Messages      int    `json:"messages"`      // messages in the cache for this account so far
 	MessagesTotal int    `json:"messagesTotal"` // what the server says it holds; 0 while unknown
+	// Note says why the pass is waiting while it waits: "slow" when the server asked Halyard to slow down, "silent" when it did
+	// not answer, with NoteSecs the seconds until the next try. Empty while pages are arriving.
+	Note     string `json:"note,omitempty"`
+	NoteSecs int    `json:"noteSecs,omitempty"`
 }
 
 // Batch is one page of a sync handed to the engine while the pass is still running, so mail shows up as it arrives
@@ -65,6 +69,18 @@ type Sink interface {
 }
 
 type sinkKey struct{}
+
+// Noter is a Sink that also shows why a sync is waiting.
+type Noter interface {
+	Note(note string, secs int)
+}
+
+// Note tells the person why the sync is waiting (see Progress.Note). With no sink in the context it does nothing.
+func Note(ctx context.Context, note string, secs int) {
+	if n, ok := ctx.Value(sinkKey{}).(Noter); ok && n != nil {
+		n.Note(note, secs)
+	}
+}
 
 // WithSink returns a context whose Emit calls go to s.
 func WithSink(ctx context.Context, s Sink) context.Context {

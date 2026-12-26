@@ -7,6 +7,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"net"
 	"net/url"
 	"os/exec"
 	"strconv"
@@ -86,6 +87,9 @@ func New(a mailtypes.Account, s plugin.Secrets) (plugin.Provider, error) {
 // NewWithSource is used by New and by tests with a token from elsewhere.
 func NewWithSource(a mailtypes.Account, ts oauth.TokenSource) *Provider {
 	p := &Provider{acct: a, api: httpx.New(ts.Token), base: "https://gmail.googleapis.com/gmail/v1/users/me", people: "https://people.googleapis.com/v1", limit: 0}
+	p.api.Wait = func(ctx context.Context, why string, d time.Duration) {
+		plugin.Note(ctx, why, int((d+time.Second-1)/time.Second))
+	}
 	if b := a.Settings["api_base"]; b != "" {
 		p.base = b
 	}
@@ -276,13 +280,14 @@ func (p *Provider) get(ctx context.Context, id, format string) (*gmsg, error) {
 	return &g, err
 }
 
-// fetchMany gets full messages in parallel, within Gmail's per-user rate.
-func (p *Provider) fetchMany(ctx context.Context, ids []string) ([]mailtypes.Message, error) {
+// fetchSome gets full messages in parallel, within Gmail's per-user rate. A message the server would not give after every try is
+// returned in failed, so one throttled call never costs the ninety-nine that came; any other error stops the page at once.
+func (p *Provider) fetchSome(ctx context.Context, ids []string) (ms []mailtypes.Message, failed []string, fatal error) {
 	out := make([]*mailtypes.Message, len(ids))
+	bad := make([]bool, len(ids))
 	var wg sync.WaitGroup
 	sem := make(chan struct{}, 8)
 	var mu sync.Mutex
-	var firstErr error
 	for i, id := range ids {
 		wg.Add(1)
 		sem <- struct{}{}
@@ -295,10 +300,12 @@ func (p *Provider) fetchMany(ctx context.Context, ids []string) ([]mailtypes.Mes
 					return // deleted while we synced
 				}
 				mu.Lock()
-				if firstErr == nil {
-					firstErr = err
+				defer mu.Unlock()
+				if httpx.IsThrottle(err) || isNetwork(err) {
+					bad[i] = true
+				} else if fatal == nil {
+					fatal = err
 				}
-				mu.Unlock()
 				return
 			}
 			m := p.toMessage(g)
@@ -306,16 +313,59 @@ func (p *Provider) fetchMany(ctx context.Context, ids []string) ([]mailtypes.Mes
 		}(i, id)
 	}
 	wg.Wait()
-	if firstErr != nil {
-		return nil, firstErr
-	}
-	var ms []mailtypes.Message
-	for _, m := range out {
+	for i, m := range out {
 		if m != nil {
 			ms = append(ms, *m)
 		}
+		if bad[i] {
+			failed = append(failed, ids[i])
+		}
 	}
-	return ms, nil
+	return ms, failed, fatal
+}
+
+// isNetwork is a failure to reach the server at all: a timeout, a dropped connection, a name that did not resolve.
+func isNetwork(err error) bool {
+	var ne net.Error
+	if errors.As(err, &ne) {
+		return true
+	}
+	var he *httpx.Error
+	return !errors.As(err, &he) && !errors.Is(err, context.Canceled)
+}
+
+// fetchRounds is how many times the messages a page could not get are asked for again, with a longer pause each round.
+const fetchRounds = 6
+
+// fetchMany gets the full messages for one page of the list. What the server would not give is asked for again after a pause that grows
+// each round, the window says what it is waiting for, and whatever did arrive is returned even when some never do.
+func (p *Provider) fetchMany(ctx context.Context, ids []string) ([]mailtypes.Message, error) {
+	var all []mailtypes.Message
+	pending := ids
+	for round := 0; ; round++ {
+		ms, failed, fatal := p.fetchSome(ctx, pending)
+		all = append(all, ms...)
+		if fatal != nil {
+			return all, fatal
+		}
+		if len(failed) == 0 {
+			return all, nil
+		}
+		if round >= fetchRounds {
+			return all, fmt.Errorf("gmail would not return %d of the %d messages on this page after %d tries; the page is tried again on the next sync", len(failed), len(ids), fetchRounds+1)
+		}
+		d := time.Duration(2<<round) * time.Second
+		if d > time.Minute {
+			d = time.Minute
+		}
+		plugin.Note(ctx, "slow", int(d/time.Second))
+		select {
+		case <-ctx.Done():
+			return all, ctx.Err()
+		case <-time.After(d):
+		}
+		pending = failed
+	}
 }
 
 // backfill is where a first sync of a big mailbox stands: the next page of the newest-first message list, how many
@@ -410,8 +460,13 @@ func (p *Provider) Sync(ctx context.Context, state string) (plugin.SyncResult, e
 			ids = ids[:p.limit-bf.N]
 			l.NextPageToken = ""
 		}
+		before := bf
 		ms, err := p.fetchMany(ctx, ids)
 		if err != nil {
+			if len(ms) > 0 {
+				// what did arrive is stored; the checkpoint stays before this page, so the next try starts here
+				_ = plugin.Emit(ctx, &res, plugin.Batch{Backfill: true, Change: mailtypes.Change{Upsert: ms}, Full: before.Reset, Checkpoint: plugin.WrapBackfill(inner, before), Progress: p.progress(fs, before)})
+			}
 			return res, err
 		}
 		bf.N += len(ids)

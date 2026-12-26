@@ -80,6 +80,7 @@ fun Root(m: Model) {
         }
     }
     DefaultAppOffer(m)
+    ReauthDialog(m)
     if (!m.ready) { Box(Modifier.fillMaxSize(), contentAlignment = androidx.compose.ui.Alignment.Center) { CircularProgressIndicator() }; return }
     when {
         m.addingAccount -> AddAccountScreen(m, firstRun = m.accounts.isEmpty())

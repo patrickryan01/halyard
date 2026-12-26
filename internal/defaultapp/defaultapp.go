@@ -66,6 +66,14 @@ type State struct {
 	Total   int      `json:"total"`
 	Default int      `json:"default"`
 	Missing []string `json:"missing"`
+	// Types is each claimed ending and whether Halyard opens it now, for the checklist the window shows while the person confirms them.
+	Types []TypeState `json:"types"`
+}
+
+// TypeState is one file ending and whether Halyard is its default.
+type TypeState struct {
+	Ext     string `json:"ext"`
+	Default bool   `json:"default"`
 }
 
 // Runner runs a command and returns its output. Tests replace it.
@@ -77,6 +85,9 @@ func run(name string, args ...string) (string, error) {
 	b, err := c.Output()
 	return string(b), err
 }
+
+// windowsDefaults is replaced by tests.
+var windowsDefaults = effectiveDefaults
 
 // Status says how many of the claimed types open in Halyard by default.
 func Status() State { return statusFor(runtime.GOOS, run) }
@@ -99,13 +110,29 @@ func statusFor(goos string, r Runner) State {
 		}
 	case "windows":
 		st.Supported, st.Mode = true, "settings"
-		for _, t := range Claimed() {
-			out, err := r("reg", "query", `HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.`+t.Ext+`\UserChoice`, "/v", "ProgId")
-			if err == nil && strings.Contains(out, "Halyard.") {
+		claimed := Claimed()
+		exts := make([]string, len(claimed))
+		for i, t := range claimed {
+			exts[i] = t.Ext
+		}
+		// the program Windows really uses for each ending, not a registry guess: a default Windows keeps in its own protected store
+		// (or sets by policy) counts the same as one the person just chose
+		progs := windowsDefaults(exts)
+		for i, t := range claimed {
+			if strings.HasPrefix(progs[i], "Halyard.") {
 				st.Default++
 			} else {
 				st.Missing = append(st.Missing, t.Ext)
 			}
+		}
+	}
+	if st.Types == nil && st.Total > 0 {
+		miss := map[string]bool{}
+		for _, m := range st.Missing {
+			miss[m] = true
+		}
+		for _, t := range Claimed() {
+			st.Types = append(st.Types, TypeState{Ext: t.Ext, Default: !miss[t.Ext]})
 		}
 	}
 	return st

@@ -16,7 +16,10 @@ import org.json.JSONObject
 import android.text.format.DateFormat
 import java.util.Date
 
-data class Acct(val id: String, val kind: String, val email: String, val name: String, val color: String, val lastError: String)
+/** Conversations on one page of the list. */
+const val PAGE = 100
+
+data class Acct(val id: String, val kind: String, val email: String, val name: String, val color: String, val lastError: String, val needsSignIn: Boolean = false)
 data class Folder(val id: String, val accountId: String, val remoteId: String, val name: String, val role: String, val unread: Int, val total: Int, val isLabel: Boolean)
 data class Thr(val id: String, val accountId: String, val subject: String, val snippet: String, val people: List<String>, val date: Long, val count: Int, val unread: Int, val starred: Boolean, val attach: Boolean)
 data class Att(val id: String, val filename: String, val type: String, val size: Long, val inline: Boolean)
@@ -29,7 +32,7 @@ data class Msg(
 
 fun JSONObject.str(k: String) = if (isNull(k)) "" else optString(k, "")
 
-fun parseAcct(o: JSONObject) = Acct(o.str("id"), o.str("kind"), o.str("email"), o.str("name"), o.str("color"), o.str("lastError"))
+fun parseAcct(o: JSONObject) = Acct(o.str("id"), o.str("kind"), o.str("email"), o.str("name"), o.str("color"), o.str("lastError"), o.optBoolean("needsSignIn"))
 fun parseFolder(o: JSONObject) = Folder(o.str("id"), o.str("accountId"), o.str("remoteId"), o.str("name"), o.str("role"), o.optInt("unread"), o.optInt("total"), o.optBoolean("isLabel"))
 fun parseThread(o: JSONObject) = Thr(
     o.str("id"), o.str("accountId"), o.str("subject"), o.str("snippet"),
@@ -88,6 +91,11 @@ class Model : ViewModel() {
     var folderId by mutableStateOf("")
     var query by mutableStateOf("")
     var threads by mutableStateOf<List<Thr>>(emptyList())
+    /** The list shows 100 conversations a page: the page the person is on (from 0) and how many conversations there are in all. */
+    var page by mutableStateOf(0)
+    var total by mutableStateOf(0)
+    /** The account whose sign in is being redone, while its dialog is up. */
+    var reauth by mutableStateOf<Acct?>(null)
     var loading by mutableStateOf(false)
     var syncing by mutableStateOf(false)
     var syncText by mutableStateOf("")
@@ -139,9 +147,12 @@ class Model : ViewModel() {
             loading = true
             try {
                 val folder = if (query.isNotEmpty()) "" else folderFor()
-                threads = Api.getArr("/api/threads", "account" to accountFilter, "folder" to folder, "q" to if (query.isEmpty() && folderRole == "starred" && folderId.isEmpty()) "is:starred" else query, "limit" to 200,
+                val want: Array<Pair<String, Any?>> = arrayOf("account" to accountFilter, "folder" to folder, "q" to if (query.isEmpty() && folderRole == "starred" && folderId.isEmpty()) "is:starred" else query,
                     "flat" to if (settings["conversations"] == "false") "1" else "")
-                    .objects().map(::parseThread)
+                total = Api.getObj("/api/threads/count", *want).optInt("total")
+                val pages = maxOf(1, (total + PAGE - 1) / PAGE)
+                if (page > pages - 1) page = pages - 1
+                threads = Api.getArr("/api/threads", *want, "limit" to PAGE, "offset" to page * PAGE).objects().map(::parseThread)
             } catch (e: Exception) { say(e.message ?: "error") }
             loading = false
         }
@@ -157,10 +168,12 @@ class Model : ViewModel() {
     /** Closing a conversation brings the list up to date: mail may have arrived while it was open. */
     fun closeThread() { openThread = null; reload() }
 
-    fun pickRole(role: String) { folderRole = role; folderId = ""; openThread = null; reload() }
-    fun pickFolder(f: Folder) { folderId = f.id; folderRole = f.role; accountFilter = f.accountId; openThread = null; reload() }
-    fun pickAccount(id: String) { accountFilter = id; folderId = ""; openThread = null; reload() }
-    fun search(q: String) { query = q; reload() }
+    fun gotoPage(n: Int) { page = maxOf(0, n); reload() }
+
+    fun pickRole(role: String) { page = 0; folderRole = role; folderId = ""; openThread = null; reload() }
+    fun pickFolder(f: Folder) { page = 0; folderId = f.id; folderRole = f.role; accountFilter = f.accountId; openThread = null; reload() }
+    fun pickAccount(id: String) { page = 0; accountFilter = id; folderId = ""; openThread = null; reload() }
+    fun search(q: String) { page = 0; query = q; reload() }
 
     fun syncNow() {
         if (syncing) return
@@ -256,17 +269,19 @@ class Model : ViewModel() {
         var done = 0
         var total = 0
         var any = false
+        var note = ""
         for (a in Api.getObj("/api/syncstatus").optJSONArray("accounts")?.objects() ?: emptyList()) {
             val g = a.optJSONObject("progress") ?: continue
             if (!a.optBoolean("syncing")) continue
             any = true
             done += g.optInt("messages")
             total += g.optInt("messagesTotal")
+            if (g.optString("note").isNotEmpty()) note = " " + t(if (g.optString("note") == "slow") "The server asked Halyard to slow down. Trying again in {n} seconds." else "The server did not answer. Trying again in {n} seconds.").replace("{n}", g.optInt("noteSecs").toString())
         }
         when {
             !any -> ""
-            total > done -> t("Loading mail: {done} of {total}").replace("{done}", "%,d".format(done)).replace("{total}", "%,d".format(total))
-            else -> t("Loading mail: {done}").replace("{done}", "%,d".format(done))
+            total > done -> t("Loading mail: {done} of {total}").replace("{done}", "%,d".format(done)).replace("{total}", "%,d".format(total)) + note
+            else -> t("Loading mail: {done}").replace("{done}", "%,d".format(done)) + note
         }
     } catch (_: Exception) { "" }
 
@@ -303,6 +318,18 @@ class Model : ViewModel() {
                 refreshState(); reload()
             } catch (e: Exception) { say(e.message ?: "error") }
         }
+    }
+
+    /** Forgets the saved sign in of an account and keeps its mail; the list then offers Sign in again. */
+    fun signOut(a: Acct) {
+        viewModelScope.launch {
+            try { Api.post("/api/accounts/signout", JSONObject().put("id", a.id)); say(t("Signed out of {x}").replace("{x}", a.email)); refreshState() }
+            catch (e: Exception) { say(e.message ?: "error") }
+        }
+    }
+
+    fun signedInAgain(a: Acct) {
+        viewModelScope.launch { say(t("Signed in again as {x}").replace("{x}", a.email)); reauth = null; refreshState(); reload(); try { Api.post("/api/sync") } catch (_: Exception) {} }
     }
 
     fun accountAdded() {

@@ -40,6 +40,7 @@ windows)
     mkdir -p /src && tar -xzf /out/src/halyard-'"$V"'.tar.gz -C /src && cd /src/halyard-'"$V"'
     LDF=$(sh packaging/common/build-flags.sh)
     mkdir -p /bin-win
+    sh packaging/windows/winres.sh '"$V"'
     GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -tags "desktop,production" -ldflags "$LDF -H windowsgui" -o /bin-win/halyard.exe ./cmd/halyard
     GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -ldflags "$LDF" -o /bin-win/halyardd.exe ./cmd/halyardd
     GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -ldflags "$LDF" -o /bin-win/halyardctl.exe ./cmd/halyardctl
