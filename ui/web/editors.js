@@ -141,6 +141,17 @@
           try { const r = await api('office/save', { id: en.id }); if (r.cancelled) return false; en.dirty = false; en.tab.classList.remove('dirty'); if (r.info) { en.title = r.info.title; en.label.textContent = en.title; } return true; }
           catch (e) { toast(e.message, { err: true }); return false; }
         }
+        // the server saves an open file by itself a minute after an edit: the tab's dot follows the server, so it clears when that happens
+        setInterval(async () => {
+          if (!entries.some(o => o.local)) return;
+          let ls; try { ls = await api('office/list?kind=' + kind); } catch (e) { return; }
+          if (!Array.isArray(ls)) return;
+          for (const en of entries) {
+            if (!en.local) continue;
+            const i = ls.find(x => x.id === en.id);
+            if (i && en.dirty !== !!i.dirty) { en.dirty = !!i.dirty; en.tab.classList.toggle('dirty', en.dirty); }
+          }
+        }, 5000);
         tools[kind] = { openFile, openLocal, load, entries, saveEntry };
         load();
       },
