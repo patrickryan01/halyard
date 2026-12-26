@@ -91,7 +91,7 @@ jobs:
       - run: |
           ok=0
           for i in 1 2 3 4 5; do
-            zypper -n refresh && zypper -n install --no-recommends rpm-build go gcc pkgconf-pkg-config "pkgconfig(gtk+-3.0)" "pkgconfig(webkit2gtk-4.1)" tar gzip git && ok=1 && break
+            zypper -n refresh && zypper -n install --force-resolution --no-recommends rpm-build go gcc pkgconf-pkg-config "pkgconfig(gtk+-3.0)" "pkgconfig(webkit2gtk-4.1)" tar gzip git && ok=1 && break
             sleep 60
           done
           [ "$ok" = 1 ]
