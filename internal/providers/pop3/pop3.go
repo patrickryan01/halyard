@@ -235,7 +235,7 @@ func (p *Provider) Sync(ctx context.Context, state string) (plugin.SyncResult, e
 	if err != nil {
 		return res, err
 	}
-	defer c.close()
+	defer func() { c.close() }()
 	ul, err := c.multi("UIDL")
 	if err != nil {
 		return res, fmt.Errorf("pop3 uidl: %w (this server does not list message ids)", err)
@@ -245,12 +245,14 @@ func (p *Provider) Sync(ctx context.Context, state string) (plugin.SyncResult, e
 		uid string
 	}
 	var fresh []item
+	number := map[string]int{} // a message's number on the connection that is open now; a new connection numbers them again
 	for _, l := range ul {
 		f := strings.Fields(l)
 		if len(f) != 2 {
 			continue
 		}
 		n, _ := strconv.Atoi(f[0])
+		number[f[1]] = n
 		if !st.Seen[f[1]] {
 			fresh = append(fresh, item{n, f[1]})
 		}
@@ -287,9 +289,40 @@ func (p *Provider) Sync(ctx context.Context, state string) (plugin.SyncResult, e
 		if err := ctx.Err(); err != nil {
 			return res, err
 		}
-		raw, err := c.retr(it.n)
+		var raw []byte
+		// a dropped connection is redialed and the list asked for again, because the numbers belong to the connection; the pass carries on from the
+		// messages already stored
+		err := plugin.Redial(ctx, func() error {
+			n, ok := number[it.uid]
+			if !ok {
+				return fmt.Errorf("pop3: message %s is gone from the server", it.uid)
+			}
+			var e error
+			raw, e = c.retr(n)
+			return e
+		}, func() error {
+			c.close()
+			nc, e := p.dial(ctx)
+			if e != nil {
+				return e
+			}
+			l2, e := nc.multi("UIDL")
+			if e != nil {
+				nc.close()
+				return e
+			}
+			number = map[string]int{}
+			for _, l := range l2 {
+				if f := strings.Fields(l); len(f) == 2 {
+					n, _ := strconv.Atoi(f[0])
+					number[f[1]] = n
+				}
+			}
+			c = nc
+			return nil
+		})
 		if err != nil {
-			return res, fmt.Errorf("pop3 retr %d: %w", it.n, err)
+			return res, fmt.Errorf("pop3 retr %s: %w", it.uid, err)
 		}
 		pm, _ := mime.Parse(raw)
 		m := mailtypes.Message{AccountID: p.acct.ID, RemoteID: it.uid, Subject: pm.Subject, From: pm.From, To: pm.To, Cc: pm.Cc, ReplyTo: pm.ReplyTo, Date: pm.Date,
@@ -303,7 +336,7 @@ func (p *Provider) Sync(ctx context.Context, state string) (plugin.SyncResult, e
 		st.Seen[it.uid] = true
 		prog.Messages++
 		if !leave {
-			_ = c.cmdOK("DELE " + strconv.Itoa(it.n))
+			_ = c.cmdOK("DELE " + strconv.Itoa(number[it.uid]))
 		}
 		if len(page) >= fetchChunk || k == len(fresh)-1 {
 			if err := flush(k == len(fresh)-1); err != nil {

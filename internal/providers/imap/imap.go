@@ -336,22 +336,33 @@ func (p *Provider) Sync(ctx context.Context, state string) (plugin.SyncResult, e
 	if err != nil {
 		return res, err
 	}
-	defer func() { _ = c.Logout().Wait(); c.Close() }()
-	_, folders, err := p.listFolders(c)
-	if err != nil {
+	w := &walker{p: p, ctx: ctx, c: c, st: &st, res: &res}
+	defer func() { _ = w.c.Logout().Wait(); w.c.Close() }()
+	// A dropped connection is redialed and the pass carries on from what it has stored, as many times as plugin.MaxRedials says.
+	var folders []mailtypes.Folder
+	prog := plugin.Progress{}
+	if err := w.redialing(func() error {
+		_, fs, err := p.listFolders(w.c)
+		if err != nil {
+			return err
+		}
+		folders = plugin.OrderFolders(fs)
+		prog = plugin.Progress{FoldersTotal: len(folders)}
+		for _, f := range folders {
+			if ms := st.M[f.RemoteID]; ms != nil {
+				prog.Messages += len(ms.F)
+			}
+			if d, err := w.c.Status(f.RemoteID, &imap.StatusOptions{NumMessages: true}).Wait(); err == nil && d.NumMessages != nil {
+				prog.MessagesTotal += int(*d.NumMessages)
+			} else if err != nil && plugin.ConnDead(err) {
+				return err
+			}
+		}
+		return nil
+	}); err != nil {
 		return res, err
 	}
-	folders = plugin.OrderFolders(folders)
-	prog := plugin.Progress{FoldersTotal: len(folders)}
-	for _, f := range folders {
-		if ms := st.M[f.RemoteID]; ms != nil {
-			prog.Messages += len(ms.F)
-		}
-		if d, err := c.Status(f.RemoteID, &imap.StatusOptions{NumMessages: true}).Wait(); err == nil && d.NumMessages != nil {
-			prog.MessagesTotal += int(*d.NumMessages)
-		}
-	}
-	w := &walker{p: p, ctx: ctx, c: c, st: &st, res: &res, prog: prog}
+	w.prog = prog
 	w.streaming = state == ""
 	if err := plugin.Emit(ctx, &res, plugin.Batch{Change: mailtypes.Change{Folders: folders}, Full: state == "", Progress: prog, Backfill: w.streaming}); err != nil {
 		return res, err
@@ -363,7 +374,7 @@ func (p *Provider) Sync(ctx context.Context, state string) (plugin.SyncResult, e
 			return res, err
 		}
 		w.prog.Folder = f.Name
-		if err := w.mailbox(f.RemoteID); err != nil {
+		if err := w.redialing(func() error { return w.mailbox(f.RemoteID) }); err != nil {
 			return res, fmt.Errorf("mailbox %s: %w", f.RemoteID, err)
 		}
 		w.prog.FoldersDone++
@@ -413,6 +424,20 @@ type walker struct {
 	// streaming turns on at the first folder that has more to load than a handful of new messages, and stays on for the rest
 	// of the pass, so a checkpoint never gets ahead of what the cache holds
 	streaming bool
+}
+
+// redialing runs f, and when the sync connection drops it dials a new one and runs f again. Every step of a pass records what it has stored
+// before it asks for more, so the rerun carries on and repeats nothing. A person sees an error only when the tries run out.
+func (w *walker) redialing(f func() error) error {
+	return plugin.Redial(w.ctx, f, func() error {
+		w.c.Close()
+		c, err := w.p.dial(nil)
+		if err != nil {
+			return err
+		}
+		w.c = c
+		return nil
+	})
 }
 
 // backfillAbove is how many unstored messages make a folder a backfill rather than a few new arrivals.

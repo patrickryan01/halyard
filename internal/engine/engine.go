@@ -89,6 +89,10 @@ func (e *Engine) Start(ctx context.Context) error {
 	if err := e.St.RecoverOutbox(); err != nil {
 		return err
 	}
+	// an address saved twice (a person signed in as a new account once) gets the name, signature and identities of the older record
+	if e.RecoverSettings() > 0 {
+		accts, _ = e.St.Accounts()
+	}
 	for _, a := range accts {
 		e.EnsureIdentity(a)
 		e.startRunner(a)
@@ -123,6 +127,11 @@ func (e *Engine) AddAccount(ctx context.Context, a mailtypes.Account, secretBlob
 	if a.ID == "" {
 		a.ID = newID()
 	}
+	// an address this program already keeps is signed in again, never made a second time: a second account would start with the profile's
+	// name and no signature, and download the whole mailbox again
+	if prev, err := e.St.Account(a.ID); err == nil {
+		a = carryUserSettings(prev, a)
+	}
 	if err := e.Sec.Put(a.ID, secretBlob); err != nil {
 		return a, err
 	}
@@ -139,6 +148,18 @@ func (e *Engine) AddAccount(ctx context.Context, a mailtypes.Account, secretBlob
 	}
 	if a.Email == "" {
 		a.Email = prof.Email
+	}
+	if prev, ok := e.sameAddress(a); ok {
+		if err := e.Sec.Put(prev.ID, secretBlob); err != nil {
+			e.Sec.Delete(a.ID)
+			return a, err
+		}
+		if a.ID != prev.ID {
+			e.Sec.Delete(a.ID)
+		}
+		a = carryUserSettings(prev, mailtypes.Account{Kind: a.Kind, Email: prev.Email, Name: a.Name, Settings: a.Settings, Signature: a.Signature, Color: a.Color})
+		a.ID = prev.ID
+		_ = e.St.SetAccountError(a.ID, "")
 	}
 	if a.Name == "" {
 		a.Name = prof.Name
