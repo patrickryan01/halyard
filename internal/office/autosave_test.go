@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/patrickryan01/halyard/internal/office/sheets"
+	"github.com/patrickryan01/halyard/internal/office/slides"
 )
 
 // waitFor polls until ok says so or the time is up.
@@ -205,4 +206,36 @@ func TestEditDuringAutoSaveIsSavedNext(t *testing.T) {
 		t.Fatal("later edits were not saved")
 	}
 	_ = filepath.Base(p)
+}
+
+// A presentation opened from disk saves itself after a real edit, and the edit is in the file when it is opened again.
+func TestOpenedDeckAutoSavesARealEdit(t *testing.T) {
+	s := quick(t)
+	dir := t.TempDir()
+	data, err := slides.New("Plant floor review").PPTX()
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := filepath.Join(dir, "deck.pptx")
+	os.WriteFile(p, data, 0o644)
+	i, err := s.Open(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	notes := "Say hello"
+	if c, b := call(t, s, "POST", "/collab/"+i.ID+"/ops", map[string]any{"base": 0, "op": slides.Op{T: "s~", ID: "s1", Notes: &notes}}); c != 200 {
+		t.Fatalf("edit: %d %s", c, b)
+	}
+	if !waitFor(t, 3*time.Second, func() bool { x, _ := s.Info(i.ID); return !x.Dirty }) {
+		t.Fatal("the deck never saved itself")
+	}
+	s2, _ := Start(t.TempDir())
+	defer s2.Close()
+	j, err := s2.Open(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Contains([]byte(openBody(t, s2, j.ID)["body"].(string)), []byte("Say hello")) {
+		t.Fatal("the saved deck lost the edit")
+	}
 }
