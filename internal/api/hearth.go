@@ -71,8 +71,14 @@ func (s *Server) StartHearthChat(ctx context.Context) {
 					wctx, cf := context.WithCancel(ctx)
 					cancel = cf
 					go func(base string, token func() string) {
-						_ = hearthchat.Watch(wctx, base, token, func(m hearthchat.Chat) {
-							s.Eng.Emit(engine.Event{Type: "chat", ID: m.Channel, From: m.Title(), Subject: m.Body()})
+						_ = hearthchat.WatchEvents(wctx, base, token, hearthchat.Handlers{
+							Chat: func(m hearthchat.Chat) {
+								s.Eng.Emit(engine.Event{Type: "chat", ID: m.Channel, From: m.Title(), Subject: m.Body()})
+							},
+							// an assistant asked Hearth to put a file on this person's screen
+							Open: func(o hearthchat.Open) {
+								s.Eng.Emit(engine.Event{Type: "open", ID: o.ID, From: o.Title, Subject: o.Kind})
+							},
 						}, nil)
 					}(c.Base, func() string {
 						if cc, err := s.hearth(); err == nil {

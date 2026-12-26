@@ -161,6 +161,9 @@
   for (const k of ['doc', 'sheet', 'deck']) make(k);
   // a file opens in the tool its kind belongs to, whether or not that tool has been drawn yet (showing it draws it)
   async function openIn(f) { const k = ['doc', 'sheet', 'deck'].includes(f.kind) ? f.kind : 'doc'; H.tools.show(k); for (let i = 0; i < 40 && !tools[k]; i++) await new Promise(r => setTimeout(r, 50)); if (tools[k]) await tools[k].openLocal(f); }
+  // a Hearth file an assistant asked to open (Hearth sends it down the live stream): it opens in the tool its kind belongs to, as Files opens it
+  async function openHearth(f) { const k = ['doc', 'sheet', 'deck'].includes(f.kind) ? f.kind : 'doc'; H.tools.show(k); for (let i = 0; i < 40 && !tools[k]; i++) await new Promise(r => setTimeout(r, 50)); if (tools[k]) await tools[k].openFile({ id: f.id, title: f.title }); }
+  H.openHearth = openHearth;
   // an editor's own Open a file asks the window to open what was chosen
   window.addEventListener('message', ev => { const m = ev.data; if (m && m.halyard === 'openfile' && m.file && ev.source) openIn(m.file); });
   // a file handed to the program (double click, "open with", the command line) opens in Documents; closing the window with unsaved changes asks first
