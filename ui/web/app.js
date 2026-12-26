@@ -1165,12 +1165,24 @@ async function pollEvents() {
     } catch (e) { await new Promise(r => setTimeout(r, 3000)); }
   }
 }
+// a file an assistant asked Hearth to open here: Documents, Sheets and Slides in their own tool, a PDF in the PDF viewer
+async function openFromHearth(ev) {
+  const f = { id: ev.id, kind: ev.subject, title: ev.from };
+  try {
+    if (f.kind !== 'pdf') { if (H.openHearth) await H.openHearth(f); return; }
+    const r = await fetch('/api/hearth/file?id=' + encodeURIComponent(f.id), { headers: TOKEN ? { 'X-Token': TOKEN } : {} });
+    if (!r.ok) throw new Error('could not open it');
+    const file = new File([await r.blob()], (f.title || 'file') + '.pdf', { type: 'application/pdf' });
+    H.tools.show('pdf'); await H.tools.openPdfFile(file, { hearthId: f.id, title: f.title });
+  } catch (e) { toast(e.message, { err: true }); }
+}
 function handleEvent(ev) {
   switch (ev.type) {
     case 'syncing': case 'syncdone': pollSync(); break;
     case 'synced': case 'accounts': case 'settings': case 'snooze': refreshSoon(); if (ev.type === 'snooze') toast(ev.text); break;
     case 'error': if (ev.subject) toast(ev.text, { err: true }); refreshSoon(); break;
     case 'sent': toast('Message sent.'); refreshSoon(); break;
+    case 'open': openFromHearth(ev); break;
     case 'chat':
       if (H.chat) H.chat.refresh();
       if (S.data && S.data.settings.notifications === 'true' && !window.__native && window.Notification && Notification.permission === 'granted' && document.hidden) new Notification(ev.from, { body: ev.subject });

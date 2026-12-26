@@ -178,6 +178,17 @@ func main() {
 				})
 				updateTray()
 			}
+			// a file an assistant opened through Hearth brings the window forward, so it is not opened out of sight in the tray
+			go func() {
+				ch, stop := a.Engine.Subscribe()
+				defer stop()
+				for ev := range ch {
+					if ev.Type == "open" {
+						runtime.WindowUnminimise(c)
+						runtime.Show(c)
+					}
+				}
+			}()
 			if len(fileArgs(os.Args[1:])) > 0 {
 				runtime.EventsOn(c, "ready", func(...interface{}) { openFiles(os.Args[1:]) })
 			}

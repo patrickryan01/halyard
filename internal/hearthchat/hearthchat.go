@@ -45,6 +45,20 @@ func (c Chat) Body() string {
 	return c.Excerpt
 }
 
+// Open is a file an assistant asked Hearth to put on this person's screen: Hearth sends it down the same stream, addressed to the
+// person alone, and Halyard opens it in its own Documents, Sheets or Slides.
+type Open struct {
+	ID    string `json:"id"`
+	Kind  string `json:"kind"`
+	Title string `json:"title"`
+}
+
+// Handlers are what the stream's events are handed to. A nil one is not listened for.
+type Handlers struct {
+	Chat func(Chat)
+	Open func(Open)
+}
+
 // ErrSignedOut is a token Hearth no longer accepts.
 var ErrSignedOut = errors.New("Hearth does not accept this token")
 
@@ -80,10 +94,15 @@ func Unread(ctx context.Context, hc *http.Client, base, token string) (int, erro
 // again after a short wait that grows to a minute, so a Hearth that restarts or a network that comes back needs nothing from the person.
 // Only events that arrive on the open stream ring, never old ones, so opening Halyard does not replay the day.
 func Watch(ctx context.Context, base string, token func() string, fn func(Chat), onState func(connected bool)) error {
+	return WatchEvents(ctx, base, token, Handlers{Chat: fn}, onState)
+}
+
+// WatchEvents is Watch for every event Halyard listens to on the stream.
+func WatchEvents(ctx context.Context, base string, token func() string, h Handlers, onState func(connected bool)) error {
 	hc := &http.Client{} // no overall timeout: the stream stays open for hours
 	wait := 2 * time.Second
 	for ctx.Err() == nil {
-		opened, err := stream(ctx, hc, base, token, fn, onState)
+		opened, err := stream(ctx, hc, base, token, h, onState)
 		if errors.Is(err, ErrSignedOut) {
 			return err
 		}
@@ -102,7 +121,7 @@ func Watch(ctx context.Context, base string, token func() string, fn func(Chat),
 	return ctx.Err()
 }
 
-func stream(ctx context.Context, hc *http.Client, base string, token func() string, fn func(Chat), onState func(bool)) (bool, error) {
+func stream(ctx context.Context, hc *http.Client, base string, token func() string, h Handlers, onState func(bool)) (bool, error) {
 	req, err := http.NewRequestWithContext(ctx, "GET", base+"/events", nil)
 	if err != nil {
 		return false, err
@@ -131,10 +150,16 @@ func stream(ctx context.Context, hc *http.Client, base string, token func() stri
 		line := sc.Text()
 		switch {
 		case line == "":
-			if name == "chat" && data != "" {
+			switch {
+			case name == "chat" && data != "" && h.Chat != nil:
 				var c Chat
 				if json.Unmarshal([]byte(data), &c) == nil && c.Channel != "" {
-					fn(c)
+					h.Chat(c)
+				}
+			case name == "open" && data != "" && h.Open != nil:
+				var o Open
+				if json.Unmarshal([]byte(data), &o) == nil && o.ID != "" && !strings.ContainsAny(o.ID, "/?#") {
+					h.Open(o)
 				}
 			}
 			name, data = "", ""

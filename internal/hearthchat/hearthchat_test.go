@@ -76,3 +76,26 @@ func TestUnread(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestWatchEventsHandsOpenRequestsToTheWindow(t *testing.T) {
+	h := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/event-stream")
+		fmt.Fprint(w, "event: open\ndata: {\"id\":\"../etc\",\"kind\":\"sheet\",\"title\":\"x\"}\n\n")
+		fmt.Fprint(w, "event: open\ndata: {\"id\":\"d1\",\"kind\":\"sheet\",\"title\":\"Plan\"}\n\n")
+		w.(http.Flusher).Flush()
+		<-r.Context().Done()
+	}))
+	defer h.Close()
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	got := make(chan Open, 4)
+	go WatchEvents(ctx, h.URL, func() string { return "tok" }, Handlers{Open: func(o Open) { got <- o }}, nil)
+	select {
+	case o := <-got:
+		if o.ID != "d1" || o.Kind != "sheet" || o.Title != "Plan" {
+			t.Fatalf("got %+v (an id with a slash must never reach the window)", o)
+		}
+	case <-ctx.Done():
+		t.Fatal("no open request arrived")
+	}
+}

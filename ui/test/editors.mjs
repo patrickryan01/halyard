@@ -71,6 +71,17 @@ await pp.goto(door.href.replace(/\/write\/[^?]+/, '/write/' + doc).replace('embe
 const dl = await pp.waitForEvent('download', { timeout: 60000 }).catch(() => null);
 ok(!!dl && /\.pdf$/i.test(dl.suggestedFilename()), 'doc: Export to PDF downloads a PDF: ' + (dl && dl.suggestedFilename()));
 await pp.close();
+// an assistant's open request, as Hearth sends it down the live stream: the file opens in the tool its kind belongs to
+{
+  const mk = await hj('POST', '/documents', { kind: 'sheet', title: 'Opened by an assistant', body: '{"rows":100,"cols":26,"cells":{}}' });
+  const id = mk && (mk.id || (mk.document && mk.document.id));
+  if (id) {
+    made.push(id);
+    await pg.evaluate(i => handleEvent({ type: 'open', id: i, subject: 'sheet', from: 'Opened by an assistant' }), id);
+    await pg.waitForSelector('#rail .railbtn.on[data-tool=sheet]', { timeout: 10000 }).then(() => ok(true, 'an assistant open request switches to Sheets'), () => ok(false, 'an assistant open request switches to Sheets'));
+    await pg.waitForSelector('.toolroot:not([hidden]) iframe.edframe', { timeout: 20000 }).then(() => ok(true, 'and the sheet opens in its editor'), () => ok(false, 'and the sheet opens in its editor'));
+  } else ok(false, 'a sheet was made for the open request');
+}
 ok(errors.length === 0, 'no page errors' + (errors.length ? ': ' + errors.join('; ') : ''));
 for (const id of made) if (id) await hj('DELETE', '/documents/' + id);
 await b.close(); p.kill();
