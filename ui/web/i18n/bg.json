@@ -610,5 +610,21 @@
 "Your channels and direct messages are Hearth's own chat, the same ones you see in Hearth, EmberOps and Thoth. Type your Hearth address and sign in with your Fireball account.": "Вашите канали и директни съобщения са чатът на Hearth, същите като в Hearth, EmberOps и Thoth. Въведете адреса на вашия Hearth и влезте с профила си във Fireball.",
 "Sign in with Vord": "Вход с Vord",
 "Finish signing in in your browser, then come back here.": "Завършете влизането в браузъра и се върнете тук.",
-"Use a Hearth token instead": "Използвайте токен на Hearth"
+"Use a Hearth token instead": "Използвайте токен на Hearth",
+"Back to Settings": "Назад към Настройки",
+"The addresses you send from, and the signature each one adds.": "Адресите, от които изпращате, и подписът, който добавя всеки от тях.",
+"Sort, label or archive mail as it arrives.": "Сортирайте, етикетирайте или архивирайте пощата при пристигането ѝ.",
+"Canned replies you insert with a click.": "Готови отговори, които вмъквате с едно щракване.",
+"Answer mail for you while you are away.": "Отговаря на пощата вместо вас, докато сте отсъстващи.",
+"Filters that run on the mail server, even when this app is closed.": "Филтри, които работят на пощенския сървър, дори когато това приложение е затворено.",
+"OpenPGP and S/MIME keys for signing and encrypting mail.": "OpenPGP и S/MIME ключове за подписване и шифроване на поща.",
+"Keep your calendar and contacts in step with a server.": "Дръжте календара и контактите си синхронизирани със сървър.",
+"Bring in mail from an mbox file or a Thunderbird profile.": "Внесете поща от mbox файл или от профил на Thunderbird.",
+"Your address book.": "Вашият адресник.",
+"Your events and invitations.": "Вашите събития и покани.",
+"Language, read receipts, spelling, encryption defaults and updates.": "Език, разписки за прочитане, правопис, шифроване по подразбиране и актуализации.",
+"Sign in again, sign out, remove or add an account.": "Влезте отново, излезте, премахнете или добавете акаунт.",
+"Notifications, conversations, images and archiving after a reply.": "Известия, разговори, изображения и архивиране след отговор.",
+"Keep Halyard connected so new mail arrives on time.": "Дръжте Halyard свързан, за да пристига новата поща навреме.",
+"Open PDFs in Halyard by default.": "Отваряйте PDF файловете в Halyard по подразбиране."
 }

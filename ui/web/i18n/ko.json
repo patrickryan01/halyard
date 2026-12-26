@@ -610,5 +610,21 @@
 "Your channels and direct messages are Hearth's own chat, the same ones you see in Hearth, EmberOps and Thoth. Type your Hearth address and sign in with your Fireball account.": "채널과 다이렉트 메시지는 Hearth의 채팅이며 Hearth, EmberOps, Thoth에서 보는 것과 같습니다. Hearth 주소를 입력하고 Fireball 계정으로 로그인하세요.",
 "Sign in with Vord": "Vord로 로그인",
 "Finish signing in in your browser, then come back here.": "브라우저에서 로그인을 마친 뒤 여기로 돌아오세요.",
-"Use a Hearth token instead": "Hearth 토큰 사용"
+"Use a Hearth token instead": "Hearth 토큰 사용",
+"Back to Settings": "설정으로 돌아가기",
+"The addresses you send from, and the signature each one adds.": "메일을 보내는 주소와 주소마다 붙는 서명입니다.",
+"Sort, label or archive mail as it arrives.": "메일이 도착하면 분류하고, 라벨을 달거나, 보관합니다.",
+"Canned replies you insert with a click.": "클릭 한 번으로 넣는 정형 답장입니다.",
+"Answer mail for you while you are away.": "자리를 비운 동안 대신 메일에 답장합니다.",
+"Filters that run on the mail server, even when this app is closed.": "이 앱이 닫혀 있어도 메일 서버에서 실행되는 필터입니다.",
+"OpenPGP and S/MIME keys for signing and encrypting mail.": "메일에 서명하고 암호화하는 OpenPGP 및 S/MIME 키입니다.",
+"Keep your calendar and contacts in step with a server.": "캘린더와 연락처를 서버와 계속 맞춰 둡니다.",
+"Bring in mail from an mbox file or a Thunderbird profile.": "mbox 파일이나 Thunderbird 프로필에서 메일을 가져옵니다.",
+"Your address book.": "내 주소록입니다.",
+"Your events and invitations.": "내 일정과 초대입니다.",
+"Language, read receipts, spelling, encryption defaults and updates.": "언어, 수신 확인, 맞춤법, 기본 암호화, 업데이트.",
+"Sign in again, sign out, remove or add an account.": "다시 로그인하거나, 로그아웃하거나, 계정을 제거하거나 추가합니다.",
+"Notifications, conversations, images and archiving after a reply.": "알림, 대화, 이미지, 답장 후 보관 설정입니다.",
+"Keep Halyard connected so new mail arrives on time.": "새 메일이 제때 도착하도록 Halyard를 계속 연결해 둡니다.",
+"Open PDFs in Halyard by default.": "PDF를 기본으로 Halyard에서 엽니다."
 }

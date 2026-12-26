@@ -610,5 +610,21 @@
 "Your channels and direct messages are Hearth's own chat, the same ones you see in Hearth, EmberOps and Thoth. Type your Hearth address and sign in with your Fireball account.": "I tuoi canali e i messaggi diretti sono la chat di Hearth, gli stessi che vedi in Hearth, EmberOps e Thoth. Scrivi l'indirizzo del tuo Hearth e accedi con il tuo account Fireball.",
 "Sign in with Vord": "Accedi con Vord",
 "Finish signing in in your browser, then come back here.": "Completa l'accesso nel browser, poi torna qui.",
-"Use a Hearth token instead": "Usa invece un token Hearth"
+"Use a Hearth token instead": "Usa invece un token Hearth",
+"Back to Settings": "Torna alle Impostazioni",
+"The addresses you send from, and the signature each one adds.": "Gli indirizzi da cui invii e la firma che ognuno aggiunge.",
+"Sort, label or archive mail as it arrives.": "Ordina, etichetta o archivia la posta appena arriva.",
+"Canned replies you insert with a click.": "Risposte predefinite che inserisci con un clic.",
+"Answer mail for you while you are away.": "Risponde alla posta al posto tuo mentre sei via.",
+"Filters that run on the mail server, even when this app is closed.": "Filtri che girano sul server di posta, anche con questa app chiusa.",
+"OpenPGP and S/MIME keys for signing and encrypting mail.": "Chiavi OpenPGP e S/MIME per firmare e cifrare la posta.",
+"Keep your calendar and contacts in step with a server.": "Tieni calendario e contatti allineati con un server.",
+"Bring in mail from an mbox file or a Thunderbird profile.": "Importa la posta da un file mbox o da un profilo Thunderbird.",
+"Your address book.": "La tua rubrica.",
+"Your events and invitations.": "I tuoi eventi e inviti.",
+"Language, read receipts, spelling, encryption defaults and updates.": "Lingua, conferme di lettura, ortografia, cifratura predefinita e aggiornamenti.",
+"Sign in again, sign out, remove or add an account.": "Accedi di nuovo, esci, rimuovi o aggiungi un account.",
+"Notifications, conversations, images and archiving after a reply.": "Notifiche, conversazioni, immagini e archiviazione dopo una risposta.",
+"Keep Halyard connected so new mail arrives on time.": "Tieni Halyard connesso così la nuova posta arriva in tempo.",
+"Open PDFs in Halyard by default.": "Apri i PDF con Halyard per impostazione predefinita."
 }

@@ -610,5 +610,21 @@
 "Your channels and direct messages are Hearth's own chat, the same ones you see in Hearth, EmberOps and Thoth. Type your Hearth address and sign in with your Fireball account.",
 "Sign in with Vord",
 "Finish signing in in your browser, then come back here.",
-"Use a Hearth token instead"
+"Use a Hearth token instead",
+"Back to Settings",
+"The addresses you send from, and the signature each one adds.",
+"Sort, label or archive mail as it arrives.",
+"Canned replies you insert with a click.",
+"Answer mail for you while you are away.",
+"Filters that run on the mail server, even when this app is closed.",
+"OpenPGP and S/MIME keys for signing and encrypting mail.",
+"Keep your calendar and contacts in step with a server.",
+"Bring in mail from an mbox file or a Thunderbird profile.",
+"Your address book.",
+"Your events and invitations.",
+"Language, read receipts, spelling, encryption defaults and updates.",
+"Sign in again, sign out, remove or add an account.",
+"Notifications, conversations, images and archiving after a reply.",
+"Keep Halyard connected so new mail arrives on time.",
+"Open PDFs in Halyard by default."
 ]

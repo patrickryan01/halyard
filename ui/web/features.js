@@ -127,7 +127,7 @@ H.key = function (e) {
   if (name === 'Escape') {
     pending = '';
     closePop();
-    const d = $('.scrim'); if (d && !d.dataset.sticky) { d.remove(); return true; }
+    if (closeTopDialog()) return true;
     if (S.open && !typing(e)) { S.open = null; render(); return true; }
     return false;
   }

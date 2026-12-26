@@ -610,5 +610,21 @@
 "Your channels and direct messages are Hearth's own chat, the same ones you see in Hearth, EmberOps and Thoth. Type your Hearth address and sign in with your Fireball account.": "Τα κανάλια και τα άμεσα μηνύματά σας είναι η συνομιλία του Hearth, οι ίδιες που βλέπετε στο Hearth, στο EmberOps και στο Thoth. Πληκτρολογήστε τη διεύθυνση του Hearth σας και συνδεθείτε με τον λογαριασμό σας στη Fireball.",
 "Sign in with Vord": "Σύνδεση με Vord",
 "Finish signing in in your browser, then come back here.": "Ολοκληρώστε τη σύνδεση στο πρόγραμμα περιήγησης και επιστρέψτε εδώ.",
-"Use a Hearth token instead": "Χρήση διακριτικού Hearth"
+"Use a Hearth token instead": "Χρήση διακριτικού Hearth",
+"Back to Settings": "Επιστροφή στις Ρυθμίσεις",
+"The addresses you send from, and the signature each one adds.": "Οι διευθύνσεις από τις οποίες στέλνετε και η υπογραφή που προσθέτει κάθε μία.",
+"Sort, label or archive mail as it arrives.": "Ταξινομήστε, επισημάνετε ή αρχειοθετήστε την αλληλογραφία μόλις φτάσει.",
+"Canned replies you insert with a click.": "Έτοιμες απαντήσεις που εισάγετε με ένα κλικ.",
+"Answer mail for you while you are away.": "Απαντά στην αλληλογραφία για εσάς όσο λείπετε.",
+"Filters that run on the mail server, even when this app is closed.": "Φίλτρα που τρέχουν στον διακομιστή αλληλογραφίας, ακόμα και όταν αυτή η εφαρμογή είναι κλειστή.",
+"OpenPGP and S/MIME keys for signing and encrypting mail.": "Κλειδιά OpenPGP και S/MIME για υπογραφή και κρυπτογράφηση αλληλογραφίας.",
+"Keep your calendar and contacts in step with a server.": "Κρατήστε το ημερολόγιο και τις επαφές σας συγχρονισμένα με έναν διακομιστή.",
+"Bring in mail from an mbox file or a Thunderbird profile.": "Εισαγάγετε αλληλογραφία από αρχείο mbox ή προφίλ Thunderbird.",
+"Your address book.": "Το βιβλίο διευθύνσεών σας.",
+"Your events and invitations.": "Τα συμβάντα και οι προσκλήσεις σας.",
+"Language, read receipts, spelling, encryption defaults and updates.": "Γλώσσα, αποδείξεις ανάγνωσης, ορθογραφία, προεπιλογές κρυπτογράφησης και ενημερώσεις.",
+"Sign in again, sign out, remove or add an account.": "Συνδεθείτε ξανά, αποσυνδεθείτε, αφαιρέστε ή προσθέστε λογαριασμό.",
+"Notifications, conversations, images and archiving after a reply.": "Ειδοποιήσεις, συνομιλίες, εικόνες και αρχειοθέτηση μετά από απάντηση.",
+"Keep Halyard connected so new mail arrives on time.": "Κρατήστε το Halyard συνδεδεμένο ώστε η νέα αλληλογραφία να φτάνει εγκαίρως.",
+"Open PDFs in Halyard by default.": "Ανοίγετε τα PDF στο Halyard από προεπιλογή."
 }

@@ -610,5 +610,21 @@
 "Your channels and direct messages are Hearth's own chat, the same ones you see in Hearth, EmberOps and Thoth. Type your Hearth address and sign in with your Fireball account.": "Các kênh và tin nhắn trực tiếp của bạn là cuộc trò chuyện của Hearth, giống hệt những gì bạn thấy trong Hearth, EmberOps và Thoth. Nhập địa chỉ Hearth của bạn và đăng nhập bằng tài khoản Fireball.",
 "Sign in with Vord": "Đăng nhập bằng Vord",
 "Finish signing in in your browser, then come back here.": "Hoàn tất đăng nhập trong trình duyệt rồi quay lại đây.",
-"Use a Hearth token instead": "Dùng token Hearth thay thế"
+"Use a Hearth token instead": "Dùng token Hearth thay thế",
+"Back to Settings": "Quay lại Cài đặt",
+"The addresses you send from, and the signature each one adds.": "Các địa chỉ bạn gửi thư từ đó và chữ ký mà mỗi địa chỉ thêm vào.",
+"Sort, label or archive mail as it arrives.": "Sắp xếp, gắn nhãn hoặc lưu trữ thư ngay khi thư đến.",
+"Canned replies you insert with a click.": "Các câu trả lời soạn sẵn mà bạn chèn bằng một cú nhấp.",
+"Answer mail for you while you are away.": "Trả lời thư thay bạn khi bạn vắng mặt.",
+"Filters that run on the mail server, even when this app is closed.": "Bộ lọc chạy trên máy chủ thư, kể cả khi ứng dụng này đã đóng.",
+"OpenPGP and S/MIME keys for signing and encrypting mail.": "Khóa OpenPGP và S/MIME để ký và mã hóa thư.",
+"Keep your calendar and contacts in step with a server.": "Giữ lịch và danh bạ của bạn đồng bộ với một máy chủ.",
+"Bring in mail from an mbox file or a Thunderbird profile.": "Nhập thư từ tệp mbox hoặc hồ sơ Thunderbird.",
+"Your address book.": "Sổ địa chỉ của bạn.",
+"Your events and invitations.": "Các sự kiện và lời mời của bạn.",
+"Language, read receipts, spelling, encryption defaults and updates.": "Ngôn ngữ, xác nhận đã đọc, chính tả, mặc định mã hóa và cập nhật.",
+"Sign in again, sign out, remove or add an account.": "Đăng nhập lại, đăng xuất, xóa hoặc thêm tài khoản.",
+"Notifications, conversations, images and archiving after a reply.": "Thông báo, hội thoại, hình ảnh và lưu trữ sau khi trả lời.",
+"Keep Halyard connected so new mail arrives on time.": "Giữ Halyard luôn kết nối để thư mới đến đúng lúc.",
+"Open PDFs in Halyard by default.": "Mở PDF bằng Halyard theo mặc định."
 }

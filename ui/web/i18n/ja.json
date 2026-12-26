@@ -610,5 +610,21 @@
 "Your channels and direct messages are Hearth's own chat, the same ones you see in Hearth, EmberOps and Thoth. Type your Hearth address and sign in with your Fireball account.": "チャンネルとダイレクトメッセージは Hearth のチャットで、Hearth、EmberOps、Thoth で見るものと同じです。Hearth のアドレスを入力し、Fireball のアカウントでサインインしてください。",
 "Sign in with Vord": "Vord でサインイン",
 "Finish signing in in your browser, then come back here.": "ブラウザーでサインインを完了してから、ここに戻ってください。",
-"Use a Hearth token instead": "代わりに Hearth のトークンを使う"
+"Use a Hearth token instead": "代わりに Hearth のトークンを使う",
+"Back to Settings": "設定に戻る",
+"The addresses you send from, and the signature each one adds.": "送信に使うアドレスと、それぞれに付く署名です。",
+"Sort, label or archive mail as it arrives.": "届いたメールを振り分け、ラベル付け、アーカイブします。",
+"Canned replies you insert with a click.": "クリック一つで挿入できる定型返信です。",
+"Answer mail for you while you are away.": "不在の間、代わりにメールへ返信します。",
+"Filters that run on the mail server, even when this app is closed.": "このアプリを閉じていても、メールサーバー上で動くフィルターです。",
+"OpenPGP and S/MIME keys for signing and encrypting mail.": "メールの署名と暗号化に使う OpenPGP と S/MIME の鍵です。",
+"Keep your calendar and contacts in step with a server.": "予定表と連絡先をサーバーと同期した状態に保ちます。",
+"Bring in mail from an mbox file or a Thunderbird profile.": "mbox ファイルや Thunderbird のプロファイルからメールを取り込みます。",
+"Your address book.": "あなたのアドレス帳です。",
+"Your events and invitations.": "あなたの予定と招待です。",
+"Language, read receipts, spelling, encryption defaults and updates.": "言語、開封確認、スペルチェック、暗号化の既定、アップデート。",
+"Sign in again, sign out, remove or add an account.": "再ログイン、ログアウト、アカウントの削除や追加を行います。",
+"Notifications, conversations, images and archiving after a reply.": "通知、会話表示、画像、返信後のアーカイブの設定です。",
+"Keep Halyard connected so new mail arrives on time.": "新着メールが遅れず届くよう、Halyard を接続したままにします。",
+"Open PDFs in Halyard by default.": "PDF を既定で Halyard で開きます。"
 }
