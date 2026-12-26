@@ -762,6 +762,9 @@ func (r *runner) apply(res plugin.SyncResult, firstSync bool) error {
 	if err != nil {
 		return err
 	}
+	// the log shows what each pass pulled, so a pass that re-downloads a whole mailbox is plain to see: new or changed messages, removed
+	// ones, and whether it was a full resync
+	log.Printf("sync %s: %d new or changed, %d removed, full resync %v, backfill %v", r.acct.Email, len(res.Change.Upsert), len(res.Change.Delete), res.Full, res.Backfilled)
 	if !firstSync && !res.Full && !res.Backfilled {
 		r.announce(res, known)
 	}

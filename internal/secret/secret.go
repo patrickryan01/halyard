@@ -38,6 +38,20 @@ func (s *Store) Get(id string) ([]byte, error) {
 	return b, nil
 }
 
+// Where says where the secret for id is kept right now, for the log: "keyring" (the operating system's vault), "file" (the owner-only
+// fallback file) or "none". It never reads the secret's value out.
+func (s *Store) Where(id string) string {
+	if !s.NoKeyring {
+		if _, err := keyring.Get(service, id); err == nil {
+			return "keyring"
+		}
+	}
+	if _, err := os.Stat(s.path(id)); err == nil {
+		return "file"
+	}
+	return "none"
+}
+
 func (s *Store) Put(id string, b []byte) error {
 	if !s.NoKeyring {
 		if err := keyring.Set(service, id, string(b)); err == nil {
