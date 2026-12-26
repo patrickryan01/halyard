@@ -215,7 +215,7 @@ func (s *Store) DeleteIdentity(id string) error {
 	return err
 }
 
-// ReplaceProviderIdentities swaps in what the server reports. A signature or name changed here is kept for an address
+// ReplaceProviderIdentities swaps in what the server reports. A signature, name, reply-to or default changed here is kept for an address
 // that was already known.
 func (s *Store) ReplaceProviderIdentities(accountID string, ids []mailtypes.Identity) error {
 	have, err := s.Identities(accountID)
@@ -231,9 +231,17 @@ func (s *Store) ReplaceProviderIdentities(accountID string, ids []mailtypes.Iden
 		n.AccountID, n.Source = accountID, "provider"
 		if old, ok := byEmail[n.Email]; ok {
 			n.ID = old.ID
+			// what the person set is kept: the server only fills in what they left empty, and never moves their default
 			if old.Signature != "" {
 				n.Signature = old.Signature
 			}
+			if old.Name != "" {
+				n.Name = old.Name
+			}
+			if old.ReplyTo != "" {
+				n.ReplyTo = old.ReplyTo
+			}
+			n.Default = old.Default
 			if old.Source == "user" {
 				n.Source = "user"
 			}
