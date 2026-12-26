@@ -6,6 +6,7 @@
 package defaultapp
 
 import (
+	"os"
 	"os/exec"
 	"runtime"
 	"strings"
@@ -113,6 +114,10 @@ func statusFor(goos string, r Runner) State {
 func applyFor(goos string, r Runner) (State, error) {
 	switch goos {
 	case "linux":
+		// xdg-mime writes ~/.config/mimeapps.list and fails when the folder is not there yet (a new account that never ran a desktop app)
+		if d, err := os.UserConfigDir(); err == nil {
+			_ = os.MkdirAll(d, 0o700)
+		}
 		args := []string{"default", DesktopID}
 		for _, t := range Claimed() {
 			args = append(args, t.Mime)
