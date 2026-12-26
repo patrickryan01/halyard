@@ -128,6 +128,7 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
+	setAppID()
 	err = wails.Run(&options.App{
 		Title: brand.Name,
 		// closing with changes that are not on disk asks the window what to do about them first
@@ -168,6 +169,7 @@ func main() {
 		},
 		OnStartup: func(c context.Context) {
 			ctx = c
+			applyWindowIcon()
 			if trayOn {
 				show := func() { runtime.WindowUnminimise(c); runtime.Show(c) }
 				tr = tray.Start(brand.Name, tray.Actions{
@@ -197,7 +199,7 @@ func main() {
 				runtime.EventsOn(c, "ready", func(...interface{}) { runtime.EventsEmit(c, "mailto", startMailto) })
 			}
 		},
-		Linux:   &linux.Options{ProgramName: brand.Slug, WebviewGpuPolicy: linux.WebviewGpuPolicyOnDemand},
+		Linux:   &linux.Options{ProgramName: brand.Slug, Icon: tray.AppIcon(), WebviewGpuPolicy: linux.WebviewGpuPolicyOnDemand},
 		Windows: &windows.Options{WebviewIsTransparent: false, DisableWindowIcon: false, WebviewUserDataPath: wvDir},
 	})
 	if err != nil {

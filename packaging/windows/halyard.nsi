@@ -7,6 +7,7 @@ Unicode true
   !define BINDIR "."
 !endif
 !define APP "Halyard"
+!define APPID "io.github.patrickryan01.halyard"
 !define REG "Software\Microsoft\Windows\CurrentVersion\Uninstall\Halyard"
 
 Name "${APP} ${VERSION}"
@@ -102,10 +103,17 @@ Section "Halyard"
   File "${BINDIR}\halyardd.exe"
   File "${BINDIR}\halyardctl.exe"
   File "halyard.ico"
+  File "set-appid.ps1"
   WriteUninstaller "$INSTDIR\uninstall.exe"
   CreateDirectory "$SMPROGRAMS\${APP}"
   CreateShortCut "$SMPROGRAMS\${APP}\${APP}.lnk" "$INSTDIR\halyard.exe" "" "$INSTDIR\halyard.exe" 0
   CreateShortCut "$DESKTOP\${APP}.lnk" "$INSTDIR\halyard.exe" "" "$INSTDIR\halyard.exe" 0
+  ; the shortcuts carry the same application id the running program sets on itself, so the taskbar groups the window under them and shows
+  ; their icon (Halyard's own) instead of a generic one
+  nsExec::Exec 'powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "$INSTDIR\set-appid.ps1" -Path "$SMPROGRAMS\${APP}\${APP}.lnk" -AppId "${APPID}"'
+  Pop $0
+  nsExec::Exec 'powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "$INSTDIR\set-appid.ps1" -Path "$DESKTOP\${APP}.lnk" -AppId "${APPID}"'
+  Pop $0
   ; handle mailto: links, and show up under Default apps
   WriteRegStr HKLM "Software\${APP}" "InstallDir" "$INSTDIR"
   ; Default programs registration (Microsoft Learn, Default Programs): ApplicationName must equal the name under RegisteredApplications
@@ -145,6 +153,9 @@ Section "Halyard"
   !insertmacro AssocFile "pdf" "Halyard.PDF"
   ; tell Explorer the associations changed (SHCNE_ASSOCCHANGED)
   System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0, p 0, p 0)'
+  ; an upgrade replaces the program's icon, and Explorer keeps drawing the old picture from its icon cache until it is told otherwise
+  nsExec::Exec '"$WINDIR\System32\ie4uinit.exe" -show'
+  Pop $0
   ; Versions before 1.0.15 let the window keep its profile in %APPDATA%\halyard.exe\EBWebView. A copy of that folder left owned by another
   ; account makes every normal start fail with "We couldn't create the data directory". Setup runs as an administrator (or as SYSTEM for a
   ; background update), so it takes the old folder of every profile back and resets its permissions to the profile's own, which lets
@@ -173,6 +184,7 @@ Section "Uninstall"
   Delete "$INSTDIR\halyardd.exe"
   Delete "$INSTDIR\halyardctl.exe"
   Delete "$INSTDIR\halyard.ico"
+  Delete "$INSTDIR\set-appid.ps1"
   Delete "$INSTDIR\halyard.exe.old"
   Delete "$INSTDIR\halyardd.exe.old"
   Delete "$INSTDIR\halyardctl.exe.old"
