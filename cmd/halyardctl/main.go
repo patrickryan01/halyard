@@ -30,6 +30,9 @@ func main() {
 		}
 		if _, err := update.SelfUpdateHere(ctx, brand.Version, out); err != nil {
 			fmt.Fprintln(os.Stderr, "halyard update:", err)
+			if out != io.Writer(os.Stdout) {
+				fmt.Fprintln(out, "halyard update:", err) // the scheduled task has no console, so the reason goes in the log
+			}
 			os.Exit(1)
 		}
 		return
