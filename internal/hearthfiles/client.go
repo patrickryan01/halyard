@@ -113,7 +113,7 @@ func New(base, token string) (*Client, error) {
 		return nil, errors.New("the Hearth address looks like https://hearth.example.com")
 	}
 	if strings.TrimSpace(token) == "" {
-		return nil, errors.New("paste a Hearth token (Settings, API tokens in Hearth)")
+		return nil, errors.New("paste a Hearth token (Account, API tokens, Connect Halyard in Hearth)")
 	}
 	return &Client{Base: base, Token: strings.TrimSpace(token), HTTP: &http.Client{Timeout: 5 * time.Minute}}, nil
 }
