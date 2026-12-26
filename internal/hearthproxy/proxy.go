@@ -22,7 +22,7 @@ import (
 // Door is one running loopback listener for one Hearth and one token.
 type Door struct {
 	base    *url.URL
-	token   string
+	token   func() string // read on every request, so a sign-in that refreshes its token never needs a new door
 	mu      sync.Mutex
 	tickets map[string]time.Time // one-time secrets for opening a frame, each good for two minutes
 	srv     *http.Server
@@ -32,6 +32,11 @@ type Door struct {
 // Open starts the door. The secret is what makes the address useless to anything else on the computer: a page of Halyard opens
 // Door.URL(...), which carries it once; everything the editor then asks for comes from the frame itself.
 func Open(base, token string) (*Door, error) {
+	return OpenFunc(base, func() string { return token })
+}
+
+// OpenFunc is Open for a token that changes: it is asked for on every request.
+func OpenFunc(base string, token func() string) (*Door, error) {
 	u, err := url.Parse(strings.TrimRight(base, "/"))
 	if err != nil || u.Host == "" {
 		return nil, errors.New("the Hearth address is not valid")
@@ -59,9 +64,9 @@ func (d *Door) Close() error {
 	return d.srv.Shutdown(ctx)
 }
 
-// Same reports whether the door still serves this Hearth with this token.
-func (d *Door) Same(base, token string) bool {
-	return strings.TrimRight(base, "/") == d.base.String() && token == d.token
+// Same reports whether the door still serves this Hearth.
+func (d *Door) Same(base string) bool {
+	return strings.TrimRight(base, "/") == d.base.String()
 }
 
 // URL is the address of one Hearth page, drawn without Hearth's menu and top bar.
@@ -107,6 +112,11 @@ func (d *Door) spend(t string) bool {
 	return ok && time.Now().Before(exp)
 }
 
+// opening marks a request that opens a frame (it names a ticket), so a redirect Hearth answers it with can carry a new ticket along.
+type opening struct{ embed bool }
+
+type openingKey struct{}
+
 func (d *Door) handler() http.Handler {
 	origin := d.base.Scheme + "://" + d.base.Host
 	rp := &httputil.ReverseProxy{
@@ -114,7 +124,7 @@ func (d *Door) handler() http.Handler {
 		Rewrite: func(r *httputil.ProxyRequest) {
 			r.SetURL(d.base)
 			r.Out.Host = d.base.Host
-			r.Out.Header.Set("Authorization", "Bearer "+d.token)
+			r.Out.Header.Set("Authorization", "Bearer "+d.token())
 			r.Out.Header.Del("Cookie")
 			if r.In.Header.Get("Origin") != "" {
 				r.Out.Header.Set("Origin", origin)
@@ -125,6 +135,9 @@ func (d *Door) handler() http.Handler {
 			// Hearth's own check that a write comes from its own page: this door is that page.
 			r.Out.Header.Set("Sec-Fetch-Site", "same-origin")
 			q := r.Out.URL.Query()
+			if q.Get("halyard") != "" {
+				r.Out = r.Out.WithContext(context.WithValue(r.Out.Context(), openingKey{}, opening{embed: q.Get("embed") == "1"}))
+			}
 			q.Del("halyard")
 			r.Out.URL.RawQuery = q.Encode()
 		},
@@ -138,6 +151,22 @@ func (d *Door) handler() http.Handler {
 			}
 			if loc := h.Get("Location"); strings.HasPrefix(loc, origin) {
 				h.Set("Location", strings.TrimPrefix(loc, origin))
+			}
+			// The chat opens on the conversation the person was last in, so Hearth answers the opening request with a redirect, and the browser
+			// follows it as a request from another site, which carries no ticket. The redirect gets a ticket of its own, and keeps ?embed=1.
+			if op, ok := resp.Request.Context().Value(openingKey{}).(opening); ok {
+				if loc := h.Get("Location"); strings.HasPrefix(loc, "/") && !strings.HasPrefix(loc, "//") {
+					u, err := url.Parse(loc)
+					if err == nil {
+						q := u.Query()
+						if op.embed {
+							q.Set("embed", "1")
+						}
+						q.Set("halyard", d.ticket())
+						u.RawQuery = q.Encode()
+						h.Set("Location", u.String())
+					}
+				}
 			}
 			return nil
 		},

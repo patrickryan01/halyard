@@ -602,5 +602,13 @@
 "{n} unread messages": "{n} непрочетени съобщения",
 "{n} waiting to send": "{n} чакат за изпращане",
 "{x} account": "Профил {x}",
-"{x}: sign in again to get new mail.": "{x}: влезте отново, за да получавате нова поща."
+"{x}: sign in again to get new mail.": "{x}: влезте отново, за да получавате нова поща.",
+"Your channels and direct messages are Hearth's own chat, the same ones you see in Hearth, EmberOps and Thoth. Make a token in Hearth (Settings, API tokens), then paste it here with your Hearth address.": "Вашите канали и директни съобщения са чатът на Hearth, същите като в Hearth, EmberOps и Thoth. Създайте токен в Hearth (Настройки, API токени) и го поставете тук заедно с адреса на вашия Hearth.",
+"Hearth is not reachable. Chat is back the moment Hearth is.": "Hearth не отговаря. Чатът се връща веднага щом се върне Hearth.",
+"Chat": "Чат",
+"More from Hearth, Thoth, EmberOps and University": "Още от Hearth, Thoth, EmberOps и University",
+"Your channels and direct messages are Hearth's own chat, the same ones you see in Hearth, EmberOps and Thoth. Type your Hearth address and sign in with your Fireball account.": "Вашите канали и директни съобщения са чатът на Hearth, същите като в Hearth, EmberOps и Thoth. Въведете адреса на вашия Hearth и влезте с профила си във Fireball.",
+"Sign in with Vord": "Вход с Vord",
+"Finish signing in in your browser, then come back here.": "Завършете влизането в браузъра и се върнете тук.",
+"Use a Hearth token instead": "Използвайте токен на Hearth"
 }

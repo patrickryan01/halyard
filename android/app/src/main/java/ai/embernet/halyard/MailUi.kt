@@ -122,7 +122,7 @@ fun ThreadList(m: Model, onMenu: () -> Unit) {
         },
         floatingActionButton = { ExtendedFloatingActionButton(onClick = { m.compose() }, icon = { Icon(Icons.Filled.Edit, null) }, text = { Text(t("Compose")) }) },
     ) { pad ->
-        if (m.threads.isEmpty() && !m.loading) {
+        if (m.threads.isEmpty() && m.uni.isEmpty() && !m.loading) {
             Box(Modifier.padding(pad).fillMaxSize(), contentAlignment = Alignment.Center) { Text(if (m.loadText.isNotEmpty()) t("Your mail is still loading. It appears here as it arrives.") else t("Nothing here"), color = MaterialTheme.colorScheme.onSurfaceVariant) }
         } else LazyColumn(Modifier.padding(pad).fillMaxSize()) {
             if (m.total > PAGE) item(key = "pager-top") { PagerRow(m) }
@@ -153,6 +153,16 @@ fun ThreadList(m: Model, onMenu: () -> Unit) {
                 HorizontalDivider(color = MaterialTheme.colorScheme.outline)
             }
             if (m.total > PAGE) item(key = "pager-bottom") { PagerRow(m) }
+            if (m.uni.isNotEmpty()) {
+                item { Text(t("More from Hearth, Thoth, EmberOps and University"), Modifier.padding(16.dp, 16.dp, 16.dp, 4.dp), style = MaterialTheme.typography.titleSmall) }
+                items(m.uni) { (label, title, href) ->
+                    val c = LocalContext.current
+                    Column(Modifier.fillMaxWidth().clickable { c.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(href)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                        Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
         }
     }
 }

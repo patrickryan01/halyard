@@ -602,5 +602,13 @@
 "{n} unread messages": "{n} अपठित संदेश",
 "{n} waiting to send": "{n} भेजे जाने की प्रतीक्षा में",
 "{x} account": "{x} खाता",
-"{x}: sign in again to get new mail.": "{x}: नया मेल पाने के लिए फिर से साइन इन करें।"
+"{x}: sign in again to get new mail.": "{x}: नया मेल पाने के लिए फिर से साइन इन करें।",
+"Your channels and direct messages are Hearth's own chat, the same ones you see in Hearth, EmberOps and Thoth. Make a token in Hearth (Settings, API tokens), then paste it here with your Hearth address.": "आपके चैनल और सीधे संदेश Hearth की अपनी चैट हैं, वही जो आप Hearth, EmberOps और Thoth में देखते हैं। Hearth में एक टोकन बनाएँ (सेटिंग्स, API टोकन) और उसे अपने Hearth के पते के साथ यहाँ चिपकाएँ।",
+"Hearth is not reachable. Chat is back the moment Hearth is.": "Hearth तक पहुँच नहीं हो रही है। Hearth लौटते ही चैट भी लौट आएगी।",
+"Chat": "चैट",
+"More from Hearth, Thoth, EmberOps and University": "Hearth, Thoth, EmberOps और University से और",
+"Your channels and direct messages are Hearth's own chat, the same ones you see in Hearth, EmberOps and Thoth. Type your Hearth address and sign in with your Fireball account.": "आपके चैनल और सीधे संदेश Hearth की अपनी चैट हैं, वही जो आप Hearth, EmberOps और Thoth में देखते हैं। अपने Hearth का पता लिखें और अपने Fireball खाते से साइन इन करें।",
+"Sign in with Vord": "Vord से साइन इन करें",
+"Finish signing in in your browser, then come back here.": "ब्राउज़र में साइन इन पूरा करें, फिर यहाँ लौट आएँ।",
+"Use a Hearth token instead": "इसके बजाय Hearth टोकन का उपयोग करें"
 }

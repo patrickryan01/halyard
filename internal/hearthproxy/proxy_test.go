@@ -82,3 +82,46 @@ func TestTheDoorCarriesTheTokenAndFramesTheEditor(t *testing.T) {
 		t.Errorf("odd host %d", r.StatusCode)
 	}
 }
+
+// Hearth opens the chat on the last conversation with a redirect. The browser follows it as a request from another site, so the door puts
+// a ticket of its own on the redirect, and keeps the embed flag the frame was opened with.
+func TestTheRedirectOfAnOpeningRequestCarriesItsOwnTicket(t *testing.T) {
+	h := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/chat" {
+			w.Header().Set("Location", "/chat/abc")
+			w.WriteHeader(303)
+			return
+		}
+		io.WriteString(w, "page "+r.URL.Path+"?"+r.URL.RawQuery)
+	}))
+	defer h.Close()
+	d, err := Open(h.URL, "tok")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d.Close()
+	c := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	r, err := c.Get(d.URL("/chat"))
+	if err != nil || r.StatusCode != 303 {
+		t.Fatalf("%v %v", r, err)
+	}
+	loc := r.Header.Get("Location")
+	if !strings.HasPrefix(loc, "/chat/abc?") || !strings.Contains(loc, "embed=1") || !strings.Contains(loc, "halyard=") {
+		t.Fatalf("redirect %q", loc)
+	}
+	r2, err := c.Get("http://" + d.Addr + loc)
+	if err != nil || r2.StatusCode != 200 {
+		t.Fatalf("following the redirect: %v %v", r2, err)
+	}
+	b, _ := io.ReadAll(r2.Body)
+	if string(b) != "page /chat/abc?embed=1" {
+		t.Errorf("the ticket must not reach Hearth: %q", b)
+	}
+	// a redirect on a request that opened nothing is left as Hearth sent it
+	req, _ := http.NewRequest("GET", "http://"+d.Addr+"/chat", nil)
+	req.Header.Set("Sec-Fetch-Site", "same-origin")
+	r3, _ := c.Do(req)
+	if r3.Header.Get("Location") != "/chat/abc" {
+		t.Errorf("a later redirect: %q", r3.Header.Get("Location"))
+	}
+}

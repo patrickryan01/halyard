@@ -13,8 +13,7 @@ H.tools = (function () {
   document.body.classList.add('hasrail');
 
   function draw() {
-    rail.innerHTML = list.map(t => '<button class="railbtn' + (t.id === cur ? ' on' : '') + '" data-tool="' + t.id + '" title="' + esc(t.name) + '" aria-label="' + esc(t.name) + '"' + (t.id === cur ? ' aria-current="page"' : '') + '>' + t.icon + '<span' + (t.plain ? ' data-no-i18n' : '') + '>' + esc(t.name) + '</span></button>').join('');
-    
+    rail.innerHTML = list.map(t => '<button class="railbtn' + (t.id === cur ? ' on' : '') + '" data-tool="' + t.id + '" title="' + esc(t.name) + '" aria-label="' + esc(t.name) + '"' + (t.id === cur ? ' aria-current="page"' : '') + '>' + t.icon + '<span' + (t.plain ? ' data-no-i18n' : '') + '>' + esc(t.name) + '</span>' + (t.badge && t.badge() > 0 ? '<i class="railbadge" aria-label="' + t.badge() + ' unread">' + (t.badge() > 99 ? '99+' : t.badge()) + '</i>' : '') + '</button>').join('');
   }
   function show(id) {
     const t = list.find(x => x.id === id);
@@ -36,11 +35,11 @@ H.tools = (function () {
   });
   rail.addEventListener('click', e => { const b = e.target.closest('[data-tool]'); if (b) show(b.dataset.tool); });
   return {
-    list, show, current: () => cur,
+    list, show, draw, current: () => cur,
     // Back from an editor: the mail or file list the person came from, or Mail when they came from nowhere.
     back() { show(prev && prev !== cur && list.some(x => x.id === prev) ? prev : 'mail'); },
     add(t) {
-      list.push(t); list.sort((a, b) => a.key - b.key); draw();
+      list.push(t); list.sort((a, b) => (a.order || a.key) - (b.order || b.key)); draw();
       cmd('tool-' + t.id, 'Go to ' + t.name, t.key ? 'Ctrl+' + t.key : '', () => show(t.id));
     },
   };

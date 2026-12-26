@@ -86,6 +86,7 @@ func StartWith(dir, token string, front http.Handler, mcpOn bool) (*App, error) 
 	srv.Token = token
 	srv.Offline = &hearthfiles.Offline{Dir: filepath.Join(dir, "hearth")}
 	srv.StartHearthSync(ctx)
+	srv.StartHearthChat(ctx)
 	a := &App{Dir: dir, Store: st, Engine: eng, API: srv, cancel: cancel}
 	a.MCPServer = mcpserver.New(eng, srv, brand.Slug, brand.Version)
 	// the MCP server is on by default; HALYARD_MCP_ADDR moves it

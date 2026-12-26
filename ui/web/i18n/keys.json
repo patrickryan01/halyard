@@ -602,5 +602,13 @@
 "{n} unread messages",
 "{n} waiting to send",
 "{x} account",
-"{x}: sign in again to get new mail."
+"{x}: sign in again to get new mail.",
+"Your channels and direct messages are Hearth's own chat, the same ones you see in Hearth, EmberOps and Thoth. Make a token in Hearth (Settings, API tokens), then paste it here with your Hearth address.",
+"Hearth is not reachable. Chat is back the moment Hearth is.",
+"Chat",
+"More from Hearth, Thoth, EmberOps and University",
+"Your channels and direct messages are Hearth's own chat, the same ones you see in Hearth, EmberOps and Thoth. Type your Hearth address and sign in with your Fireball account.",
+"Sign in with Vord",
+"Finish signing in in your browser, then come back here.",
+"Use a Hearth token instead"
 ]

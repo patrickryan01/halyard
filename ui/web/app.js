@@ -198,6 +198,9 @@ function render() {
     '<div class="top"><button class="icon" id="menu" aria-label="Menu">' + IC.menu + '</button><div class="brand"><i></i><span>' + esc(BRAND) + '</span></div>' +
     '<div class="search">' + IC.search + '<input id="q" placeholder="Search mail (from: to: subject: is:unread has:attachment before: larger:)" value="' + esc(S.q) + '" aria-label="Search mail"></div>' +
     '<div class="spacer"></div><span class="synclbl" id="synclbl" role="status" aria-live="polite"></span><button class="icon" id="syncbtn" title="Sync now" aria-label="Sync now"><svg viewBox="0 0 24 24"><path d="M17.650 6.350A8 8 0 1 0 19.730 14h-2.080A6 6 0 1 1 12 6c1.660 0 3.140.69 4.220 1.780L13 11h7V4l-2.350 2.350z"/></svg></button>' +
+    (H.chat && H.chat.connected() ? '<button class="icon en-ab en-ab--bell" id="chatbell" title="Chat" aria-label="Chat' + (H.chat.unread() ? ', ' + H.chat.unread() + ' unread' : '') + '"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg>' + (H.chat.unread() ? '<i class="railbadge">' + (H.chat.unread() > 99 ? '99+' : H.chat.unread()) + '</i>' : '') + '</button>' : '') +
+    '<button class="icon en-ab en-ab--theme" id="moon" title="Switch between the dark and daylight palettes" aria-label="Switch between the dark and daylight palettes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3 7 7 0 0 0 21 12.8z"/></svg></button>' +
+    (H.chat && H.chat.name() ? '<span class="en-ab__who" data-no-i18n>' + esc(H.chat.name()) + '</span>' : '') +
     '<button class="icon" id="settings" aria-label="Settings">' + IC.gear + '</button></div>' +
     '<div class="main"><nav class="side ' + (S.side ? '' : 'closed') + '" aria-label="Folders">' + side + '</nav><section class="content">' + banner + (S.open ? convoHtml() : listHtml()) + '</section></div><button class="fab" id="fab" aria-label="Compose">' + IC.plus + '</button>';
   bindMain();
@@ -243,9 +246,9 @@ function listHtml() {
       '<span class="date">' + esc(fmtDate(t.date)) + '</span>' +
       '<span class="acts"><button class="icon" data-ra="archive" data-i="' + i + '" title="Archive" aria-label="Archive">' + IC.archive + '</button><button class="icon" data-ra="trash" data-i="' + i + '" title="Delete" aria-label="Delete">' + IC.trash + '</button><button class="icon" data-ra="' + (t.unread ? 'read' : 'unread') + '" data-i="' + i + '" title="Mark read or unread" aria-label="Mark read or unread">' + IC.read + '</button><button class="icon" data-ra="snooze" data-i="' + i + '" title="Snooze" aria-label="Snooze">' + IC.clock + '</button></span></div>';
   });
-  if (!rows) rows = '<div class="empty"><div><h2 style="font-weight:500">' + (S.q ? 'No messages match your search' : 'Nothing here') + '</h2><p>' + (S.q ? 'Try fewer words or another operator.' : loading().length ? 'Your mail is still loading. It appears here as it arrives.' : 'This folder is empty.') + '</p></div></div>';
+  if (!rows && !uniHtml()) rows = '<div class="empty"><div><h2 style="font-weight:500">' + (S.q ? 'No messages match your search' : 'Nothing here') + '</h2><p>' + (S.q ? 'Try fewer words or another operator.' : loading().length ? 'Your mail is still loading. It appears here as it arrives.' : 'This folder is empty.') + '</p></div></div>';
   else rows += pagerHtml();
-  return '<div class="toolbar">' + toolbarHtml() + '</div><div id="loadbars">' + loadHtml() + '</div><div class="list" id="list" tabindex="-1">' + rows + '</div>';
+  return '<div class="toolbar">' + toolbarHtml() + '</div><div id="loadbars">' + loadHtml() + '</div><div class="list" id="list" tabindex="-1">' + rows + uniHtml() + '</div>';
 }
 function convoHtml() {
   const o = S.open;
@@ -344,7 +347,19 @@ function mountBodies() {
 
 // ---------- navigation and actions ----------
 function go(folder, acct) { S.folder = folder; S.account = acct || ''; S.q = ''; S.open = null; S.sel.clear(); S.cursor = 0; loadThreads(false).then(render).catch(e => toast(e.message, { err: true })); }
-async function search(q) { S.q = q.trim(); S.open = null; S.sel.clear(); S.cursor = 0; await loadThreads(false); render(); }
+async function search(q) {
+  S.q = q.trim(); S.open = null; S.sel.clear(); S.cursor = 0; S.uni = null;
+  await loadThreads(false); render();
+  // Fireball staff also get what Hearth, Thoth, EmberOps and University hold, under the mail. The core answers nothing to anyone else.
+  if (S.q) { const asked = S.q; try { const r = await api('hearth/unified?q=' + encodeURIComponent(asked)); if (S.q === asked && r.groups && r.groups.length) { S.uni = r; render(); } } catch (e) { /* mail results stand */ } }
+}
+// Results from the company's other apps, drawn under the mail results. Titles carry <mark> around the matching words and nothing else is markup.
+function uniHtml() {
+  if (!S.q || !S.uni || !S.uni.groups.length) return '';
+  const hl = x => { const parts = String(x || '').split(/(<\/?mark>)/); let on = false; return parts.map(p => p === '<mark>' ? (on = true, '<mark>') : p === '</mark>' ? (on = false, '</mark>') : esc(p)).join(''); };
+  return '<div class="unisec"><h3>More from Hearth, Thoth, EmberOps and University</h3>' + S.uni.groups.map(g => '<div class="unigrp"><h4 data-no-i18n>' + esc(g.label) + '</h4>' + g.items.slice(0, 8).map(i =>
+    '<button class="unirow" data-uni="' + esc(i.external ? i.href : S.uni.base + i.href) + '"><span class="unititle" data-no-i18n>' + hl(i.title) + (i.snippet ? ' <span class="unisnip">' + hl(i.snippet) + '</span>' : '') + '</span>' + (i.meta ? '<span class="unimeta" data-no-i18n>' + esc(i.meta) + '</span>' : '') + '</button>').join('') + '</div>').join('') + '</div>';
+}
 async function openThread(id) {
   const msgs = await api('thread?id=' + encodeURIComponent(id));
   if (!msgs.length) return;
@@ -500,6 +515,9 @@ function bindMain() {
   const rs = $('#retrysync'); if (rs) rs.onclick = () => api('sync', {});
   $$('#signinbanner [data-reauth]').forEach(b => b.onclick = () => signInAgain(S.data.accounts.find(x => x.id === b.dataset.reauth)));
   $$('[data-retry]').forEach(b => b.onclick = async () => { await api('outbox/retry', { id: b.dataset.retry }); refreshSoon(); });
+  const cb = $('#chatbell'); if (cb) cb.onclick = () => H.tools.show('chat');
+  const mn = $('#moon'); if (mn) mn.onclick = async () => { const dark = document.documentElement.dataset.theme === 'dark' || (!document.documentElement.dataset.theme && matchMedia('(prefers-color-scheme: dark)').matches); try { await api('settings', { theme: dark ? 'light' : 'dark' }); await refreshState(); render(); } catch (e) { toast(e.message, { err: true }); } };
+  $$('[data-uni]').forEach(b => b.onclick = () => api('open', { url: b.dataset.uni }).catch(e => toast(e.message, { err: true })));
   const q = $('#q'); q.onkeydown = e => { if (e.key === 'Enter') search(q.value); if (e.key === 'Escape') { q.blur(); } };
   if (QKEEP) { q.value = QKEEP.v; q.focus(); try { q.setSelectionRange(QKEEP.a, QKEEP.b); } catch (e) { /* a field that takes no selection */ } QKEEP = null; }
   $('#compose').onclick = () => openComposer({ mode: 'new' });
@@ -1082,6 +1100,10 @@ function handleEvent(ev) {
     case 'synced': case 'accounts': case 'settings': case 'snooze': refreshSoon(); if (ev.type === 'snooze') toast(ev.text); break;
     case 'error': if (ev.subject) toast(ev.text, { err: true }); refreshSoon(); break;
     case 'sent': toast('Message sent.'); refreshSoon(); break;
+    case 'chat':
+      if (H.chat) H.chat.refresh();
+      if (S.data && S.data.settings.notifications === 'true' && !window.__native && window.Notification && Notification.permission === 'granted' && document.hidden) new Notification(ev.from, { body: ev.subject });
+      break;
     case 'new':
       if (S.data && S.data.settings.notifications === 'true' && !window.__native && window.Notification && Notification.permission === 'granted' && document.hidden) new Notification(ev.from, { body: ev.subject });
       break;

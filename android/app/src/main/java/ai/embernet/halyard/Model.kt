@@ -68,7 +68,7 @@ fun whenText(ms: Long): String {
 }
 
 /** The four places on the bottom bar. */
-enum class Section { Mail, Calendar, Contacts, Pdf }
+enum class Section { Mail, Chat, Calendar, Contacts, Pdf }
 
 /** Screens opened from inside a place, with a way back. */
 enum class Sub { None, Files, Scan, Settings }
@@ -110,6 +110,10 @@ class Model : ViewModel() {
     var undoId by mutableStateOf<String?>(null)
     var pdf by mutableStateOf<PdfDoc?>(null)
     var hearth by mutableStateOf<JSONObject?>(null)
+    /** Hearth's own unread count for the one chat, the number on the Chat tab. */
+    var chatUnread by mutableStateOf(0)
+    /** What Hearth, Thoth, EmberOps and University hold for a search, for Fireball staff only; the core answers nothing to anyone else. Each row is group label, title, address. */
+    var uni by mutableStateOf<List<Triple<String, String, String>>>(emptyList())
     /** A message being written when the person went off to scan or sign something for it. */
     var pendingDraft by mutableStateOf<Draft?>(null)
     private var eventSeq = 0
@@ -173,7 +177,19 @@ class Model : ViewModel() {
     fun pickRole(role: String) { page = 0; folderRole = role; folderId = ""; openThread = null; reload() }
     fun pickFolder(f: Folder) { page = 0; folderId = f.id; folderRole = f.role; accountFilter = f.accountId; openThread = null; reload() }
     fun pickAccount(id: String) { page = 0; accountFilter = id; folderId = ""; openThread = null; reload() }
-    fun search(q: String) { page = 0; query = q; reload() }
+    fun search(q: String) {
+        page = 0; query = q; uni = emptyList(); reload()
+        if (q.isBlank()) return
+        viewModelScope.launch {
+            try {
+                val r = Api.getObj("/api/hearth/unified", "q" to q, timeoutMs = 20_000)
+                val base = r.optString("base")
+                val gs = r.optJSONArray("groups")?.objects() ?: emptyList()
+                val rows = gs.flatMap { g -> (g.optJSONArray("items")?.objects() ?: emptyList()).take(8).map { i -> Triple(g.optString("label"), (i.optString("title") + i.optString("snippet").let { if (it.isEmpty()) "" else ": " + it }).replace(Regex("</?mark>"), ""), if (i.optBoolean("external")) i.optString("href") else base + i.optString("href")) } }
+                if (query == q) uni = rows
+            } catch (_: Exception) {}
+        }
+    }
 
     fun syncNow() {
         if (syncing) return
@@ -297,6 +313,7 @@ class Model : ViewModel() {
                     for (e in evs) {
                         when (e.str("type")) {
                             "new", "synced", "syncdone", "accounts", "outbox", "sent", "snooze" -> changed = true
+                            "chat" -> chatRefresh()
                             "syncing" -> syncText = e.str("text")
                             "error" -> if (e.str("text").isNotEmpty()) syncText = e.str("text")
                         }
@@ -334,6 +351,16 @@ class Model : ViewModel() {
 
     fun accountAdded() {
         viewModelScope.launch { refreshState(); addingAccount = false; reload() }
+    }
+
+    // ---- Hearth chat ----
+    fun chatRefresh() {
+        viewModelScope.launch {
+            try {
+                val r = Api.getObj("/api/hearth/chat", timeoutMs = 15_000)
+                if (!r.optBoolean("connected")) chatUnread = 0 else if (!r.optBoolean("offline")) chatUnread = r.optInt("unread", 0)
+            } catch (_: Exception) {}
+        }
     }
 
     // ---- Hearth Files ----

@@ -46,12 +46,14 @@ type Server struct {
 	// MCPURL and MCPToken describe the built in MCP server, shown in Settings.
 	MCPURL, MCPToken string
 
-	mu      sync.Mutex
-	door    *hearthproxy.Door
-	pending map[string]*pendingAuth
-	events  []engine.Event
-	evSeq   int
-	evCond  *sync.Cond
+	mu       sync.Mutex
+	door     *hearthproxy.Door
+	vord     *oauth.Source
+	vordPend map[string]*vordPending
+	pending  map[string]*pendingAuth
+	events   []engine.Event
+	evSeq    int
+	evCond   *sync.Cond
 }
 
 type pendingAuth struct {
@@ -138,6 +140,7 @@ func (s *Server) Handler() http.Handler {
 	})
 	s.features(h)
 	s.hearthRoutes(h)
+	s.vordRoutes(h)
 	s.officeRoutes(h)
 	s.defaultAppRoutes(h)
 	if s.UI != nil {

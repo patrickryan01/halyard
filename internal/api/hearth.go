@@ -10,8 +10,11 @@ import (
 	"strings"
 	"time"
 
+	"github.com/patrickryan01/halyard/internal/engine"
+	"github.com/patrickryan01/halyard/internal/hearthchat"
 	"github.com/patrickryan01/halyard/internal/hearthfiles"
 	"github.com/patrickryan01/halyard/internal/hearthproxy"
+	"github.com/patrickryan01/halyard/internal/oauth"
 )
 
 // hearthCall wraps the work that talks to Hearth: it first sends anything that was waiting, so the window sees the queue shrink as
@@ -38,6 +41,54 @@ func (s *Server) StartHearthSync(ctx context.Context) {
 				c2, cancel := context.WithTimeout(ctx, 5*time.Minute)
 				s.hearthDrain(c2)
 				cancel()
+			}
+		}
+	}()
+}
+
+// StartHearthChat keeps one watch on the signed-in Hearth's live stream and turns each message that should ring into an engine event of
+// type "chat", so it reaches the desktop and phone notification paths the same way new mail does. The watch follows the connection: it
+// is made again when the address or token changes and stops when Hearth is disconnected.
+func (s *Server) StartHearthChat(ctx context.Context) {
+	go func() {
+		var cancel context.CancelFunc
+		cur := ""
+		t := time.NewTicker(5 * time.Second)
+		defer t.Stop()
+		for {
+			key := ""
+			c, err := s.hearth()
+			if err == nil {
+				key = c.Base + "\x00" + s.Eng.St.Setting(hearthVordCfgKey, "") + "\x00" + hearthTokenKind(s)
+			}
+			if key != cur {
+				if cancel != nil {
+					cancel()
+					cancel = nil
+				}
+				cur = key
+				if key != "" {
+					wctx, cf := context.WithCancel(ctx)
+					cancel = cf
+					go func(base string, token func() string) {
+						_ = hearthchat.Watch(wctx, base, token, func(m hearthchat.Chat) {
+							s.Eng.Emit(engine.Event{Type: "chat", ID: m.Channel, From: m.Title(), Subject: m.Body()})
+						}, nil)
+					}(c.Base, func() string {
+						if cc, err := s.hearth(); err == nil {
+							return cc.Token
+						}
+						return ""
+					})
+				}
+			}
+			select {
+			case <-ctx.Done():
+				if cancel != nil {
+					cancel()
+				}
+				return
+			case <-t.C:
 			}
 		}
 	}()
@@ -73,6 +124,20 @@ func (s *Server) hearth() (*hearthfiles.Client, error) {
 	if base == "" {
 		return nil, errors.New("connect Hearth first")
 	}
+	// signed in with Vord: the access token is asked for every time, so a refresh is never a sign-out
+	if src := s.vordSource(); src != nil {
+		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+		defer cancel()
+		tok, err := src.Token(ctx)
+		if err != nil {
+			var re *oauth.RefreshError
+			if errors.As(err, &re) && re.NeedsSignIn() {
+				return nil, errors.New("sign in to Hearth again")
+			}
+			return nil, fmt.Errorf("%w: %v", hearthfiles.ErrUnreachable, err)
+		}
+		return hearthfiles.New(base, tok)
+	}
 	tok, err := s.Eng.Sec.Get(hearthTokenKey)
 	if err != nil {
 		return nil, errors.New("connect Hearth first")
@@ -88,14 +153,19 @@ func (s *Server) editorDoor() (*hearthproxy.Door, error) {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.door != nil && s.door.Same(c.Base, c.Token) {
+	if s.door != nil && s.door.Same(c.Base) {
 		return s.door, nil
 	}
 	if s.door != nil {
 		s.door.Close()
 		s.door = nil
 	}
-	d, err := hearthproxy.Open(c.Base, c.Token)
+	d, err := hearthproxy.OpenFunc(c.Base, func() string {
+		if cc, err := s.hearth(); err == nil {
+			return cc.Token
+		}
+		return ""
+	})
 	if err != nil {
 		return nil, err
 	}
@@ -154,6 +224,64 @@ func (s *Server) hearthRoutes(h func(string, func(http.ResponseWriter, *http.Req
 		}
 		return map[string]bool{"discarded": ok}, nil
 	}))
+	// The one Hearth chat, drawn in the window's Chat tool: the address of the page, and the unread number for the tool's badge.
+	h("GET /api/hearth/chat", func(w http.ResponseWriter, r *http.Request) {
+		c, err := s.hearth()
+		if err != nil {
+			writeJSON(w, map[string]any{"connected": false})
+			return
+		}
+		n, err := hearthchat.Unread(r.Context(), &http.Client{Timeout: 10 * time.Second}, c.Base, c.Token)
+		if errors.Is(err, hearthchat.ErrSignedOut) {
+			writeJSON(w, map[string]any{"connected": false, "url": c.Base, "error": err.Error()})
+			return
+		}
+		out := map[string]any{"connected": true, "url": c.Base, "unread": n, "name": s.Eng.St.Setting("hearth_name", "")}
+		if err != nil {
+			out["offline"] = true
+		}
+		if r.URL.Query().Get("frame") == "1" {
+			d, derr := s.editorDoor()
+			if derr != nil {
+				fail(w, 400, derr)
+				return
+			}
+			out["frame"] = d.URL("/chat")
+		}
+		writeJSON(w, out)
+	})
+	// The unified results under the mail results. They come from the company's own apps, so they are for Fireball staff: this checks with Hearth
+	// who the token belongs to on every ask, and answers nothing to anyone else, so the limit is held here and not only in the window.
+	h("GET /api/hearth/unified", func(w http.ResponseWriter, r *http.Request) {
+		c, err := s.hearth()
+		if err != nil {
+			writeJSON(w, map[string]any{"groups": []any{}})
+			return
+		}
+		who, err := c.Whoami(r.Context())
+		if err != nil || !who.Staff {
+			if err != nil && !hearthfiles.IsUnreachable(err) {
+				fail(w, 400, err)
+				return
+			}
+			writeJSON(w, map[string]any{"groups": []any{}})
+			return
+		}
+		q := strings.TrimSpace(r.URL.Query().Get("q"))
+		if q == "" {
+			writeJSON(w, map[string]any{"groups": []any{}, "base": c.Base})
+			return
+		}
+		g, err := c.Unified(r.Context(), q)
+		if err != nil {
+			writeJSON(w, map[string]any{"groups": []any{}, "error": err.Error()})
+			return
+		}
+		if g == nil {
+			g = []hearthfiles.UnifiedGroup{}
+		}
+		writeJSON(w, map[string]any{"groups": g, "base": c.Base})
+	})
 	h("GET /api/hearth/status", func(w http.ResponseWriter, r *http.Request) {
 		c, err := s.hearth()
 		if err != nil {
@@ -172,7 +300,7 @@ func (s *Server) hearthRoutes(h func(string, func(http.ResponseWriter, *http.Req
 			return
 		}
 		_ = s.Eng.St.SetSetting("hearth_name", who.Name)
-		writeJSON(w, map[string]any{"connected": true, "url": c.Base, "name": who.Name, "queued": s.queued()})
+		writeJSON(w, map[string]any{"connected": true, "url": c.Base, "name": who.Name, "staff": who.Staff, "queued": s.queued()})
 	})
 	h("POST /api/hearth/connect", call(s, func(ctx context.Context, in struct {
 		URL   string `json:"url"`
@@ -189,6 +317,12 @@ func (s *Server) hearthRoutes(h func(string, func(http.ResponseWriter, *http.Req
 		if err := s.Eng.Sec.Put(hearthTokenKey, []byte(c.Token)); err != nil {
 			return nil, err
 		}
+		// a pasted token replaces a Vord sign-in
+		s.Eng.Sec.Delete(hearthVordKey)
+		_ = s.Eng.St.SetSetting(hearthVordCfgKey, "")
+		s.mu.Lock()
+		s.vord = nil
+		s.mu.Unlock()
 		if err := s.Eng.St.SetSetting(hearthURLKey, c.Base); err != nil {
 			return nil, err
 		}
@@ -196,6 +330,11 @@ func (s *Server) hearthRoutes(h func(string, func(http.ResponseWriter, *http.Req
 	}))
 	h("POST /api/hearth/disconnect", call(s, func(ctx context.Context, in struct{}) (any, error) {
 		s.Eng.Sec.Delete(hearthTokenKey)
+		s.Eng.Sec.Delete(hearthVordKey)
+		_ = s.Eng.St.SetSetting(hearthVordCfgKey, "")
+		s.mu.Lock()
+		s.vord = nil
+		s.mu.Unlock()
 		return nil, s.Eng.St.SetSetting(hearthURLKey, "")
 	}))
 	h("GET /api/hearth/tree", func(w http.ResponseWriter, r *http.Request) {
@@ -480,4 +619,13 @@ func (s *Server) queued() int {
 		return 0
 	}
 	return len(s.Offline.Pending())
+}
+
+// hearthTokenKind tells a pasted token from a Vord session in the watcher's key, so signing in the other way restarts the watch, while a
+// refreshed access token does not.
+func hearthTokenKind(s *Server) string {
+	if s.vordSource() != nil {
+		return "vord"
+	}
+	return "token"
 }
