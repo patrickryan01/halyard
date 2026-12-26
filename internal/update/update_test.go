@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -89,10 +90,80 @@ func TestUpdateOnPackageManagerBuilds(t *testing.T) {
 	old := API
 	defer func() { API = old }()
 	API = "http://127.0.0.1:1/never"
+	Marker = filepath.Join(t.TempDir(), "none") // no marker: a distro package
 	for _, goos := range []string{"linux", "darwin"} {
 		in, err := Check(context.Background(), "1.0.0", goos)
 		if err != nil || !in.Managed || in.Newer || !strings.Contains(in.Statement, "package manager") || !strings.Contains(in.Statement, "pacman") || !strings.Contains(in.Statement, "zypper") {
 			t.Fatalf("%s: %+v %v", goos, in, err)
 		}
+	}
+}
+
+// A Linux box set up by Halyard's own installer updates itself: it finds the package for its family, takes the hash from SHA256SUMS, and installs
+// only what matches.
+func TestLinuxInstallerBoxUpdatesItself(t *testing.T) {
+	pkg := []byte("pretend deb")
+	sum := sha256.Sum256(pkg)
+	var srv *httptest.Server
+	srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/latest":
+			fmt.Fprintf(w, `{"tag_name":"v1.2.0","assets":[{"name":"halyard_1.2.0_amd64.deb","browser_download_url":"%s/pkg"},{"name":"halyard-1.2.0-1-x86_64.pkg.tar.zst","browser_download_url":"%s/other"},{"name":"SHA256SUMS","browser_download_url":"%s/sums"}]}`, srv.URL, srv.URL, srv.URL)
+		case "/pkg":
+			w.Write(pkg)
+		case "/sums":
+			fmt.Fprintf(w, "%s  halyard-1.2.0-1-x86_64.pkg.tar.zst\n%s  halyard_1.2.0_amd64.deb\n", strings.Repeat("0", 64), hex.EncodeToString(sum[:]))
+		}
+	}))
+	defer srv.Close()
+	oldAPI, oldMarker := API, Marker
+	defer func() { API, Marker = oldAPI, oldMarker }()
+	API = srv.URL + "/latest"
+	Marker = filepath.Join(t.TempDir(), "installer")
+	os.WriteFile(Marker, []byte("deb\n"), 0o644)
+	in, err := Check(context.Background(), "1.0.0", "linux")
+	if err != nil || in.Managed || !in.Auto || !in.Newer || in.File != "halyard_1.2.0_amd64.deb" || in.SHA256 != hex.EncodeToString(sum[:]) {
+		t.Fatalf("%+v %v", in, err)
+	}
+	// the arch family picks its own package and hash
+	os.WriteFile(Marker, []byte("arch\n"), 0o644)
+	if in, _ := Check(context.Background(), "1.0.0", "linux"); in.File != "halyard-1.2.0-1-x86_64.pkg.tar.zst" || in.SHA256 != strings.Repeat("0", 64) {
+		t.Fatalf("%+v", in)
+	}
+	os.WriteFile(Marker, []byte("deb\n"), 0o644)
+}
+
+// SelfUpdate on Windows installs only an installer that matches the hash and is signed by the pinned certificate.
+func TestSelfUpdateWindowsChecksHashAndSigner(t *testing.T) {
+	exe := []byte("MZ pretend installer")
+	sum := sha256.Sum256(exe)
+	good := feed(t, exe, hex.EncodeToString(sum[:]))
+	oldAPI := API
+	defer func() { API = oldAPI }()
+	API = good.URL + "/latest"
+	signer := "Valid " + Thumbprint
+	var ran []string
+	r := func(name string, args ...string) ([]byte, error) {
+		if name == "powershell" {
+			return []byte(signer + "\n"), nil
+		}
+		ran = append(ran, name+" "+strings.Join(args, " "))
+		return nil, nil
+	}
+	var log strings.Builder
+	v, err := SelfUpdate(context.Background(), "1.0.0", "windows", r, &log)
+	if err != nil || v != "1.2.0" || len(ran) != 1 || !strings.HasSuffix(ran[0], " /S") {
+		t.Fatalf("%q %v %v\n%s", v, err, ran, log.String())
+	}
+	for _, bad := range []string{"HashMismatch " + Thumbprint, "NotSigned none", "Valid 0000000000000000000000000000000000000000"} {
+		signer, ran = bad, nil
+		if v, err := SelfUpdate(context.Background(), "1.0.0", "windows", r, &log); err == nil || v != "" || len(ran) != 0 {
+			t.Fatalf("%s was run: %q %v %v", bad, v, err, ran)
+		}
+	}
+	// the same version does nothing
+	signer, ran = "Valid "+Thumbprint, nil
+	if v, err := SelfUpdate(context.Background(), "1.2.0", "windows", r, &log); err != nil || v != "" || len(ran) != 0 {
+		t.Fatalf("%q %v %v", v, err, ran)
 	}
 }

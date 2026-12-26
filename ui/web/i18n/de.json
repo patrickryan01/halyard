@@ -578,5 +578,7 @@
 "Halyard is the default for these files.": "Halyard ist die Standard-App für diese Dateien.",
 "Halyard is not the default for every one of these files yet.": "Halyard ist noch nicht für alle diese Dateien die Standard-App.",
 "Windows asks you to confirm each file type on its Default apps page.": "Windows bittet Sie, jeden Dateityp auf der Seite Standard-Apps zu bestätigen.",
-"Not now": "Nicht jetzt"
+"Not now": "Nicht jetzt",
+"Halyard installs updates in the background and switches to the new version the next time you open it.": "Halyard installiert Updates im Hintergrund und wechselt beim nächsten Öffnen zur neuen Version.",
+"Version {x} is out. Halyard installs it in the background and uses it the next time you open Halyard.": "Version {x} ist da. Halyard installiert sie im Hintergrund und nutzt sie beim nächsten Öffnen von Halyard."
 }

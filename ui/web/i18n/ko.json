@@ -578,5 +578,7 @@
 "Halyard is the default for these files.": "Halyard가 이 파일들의 기본 앱입니다.",
 "Halyard is not the default for every one of these files yet.": "Halyard가 아직 이 파일 모두의 기본 앱은 아닙니다.",
 "Windows asks you to confirm each file type on its Default apps page.": "Windows는 기본 앱 페이지에서 각 파일 형식을 확인하도록 요청합니다.",
-"Not now": "나중에"
+"Not now": "나중에",
+"Halyard installs updates in the background and switches to the new version the next time you open it.": "Halyard는 업데이트를 백그라운드에서 설치하고 다음에 열 때 새 버전으로 전환합니다.",
+"Version {x} is out. Halyard installs it in the background and uses it the next time you open Halyard.": "버전 {x}이(가) 나왔습니다. Halyard가 백그라운드에서 설치하고 다음에 Halyard를 열 때 사용합니다."
 }

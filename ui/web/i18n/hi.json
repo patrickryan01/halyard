@@ -578,5 +578,7 @@
 "Halyard is the default for these files.": "Halyard इन फ़ाइलों के लिए डिफ़ॉल्ट ऐप है।",
 "Halyard is not the default for every one of these files yet.": "Halyard अभी इन सभी फ़ाइलों के लिए डिफ़ॉल्ट ऐप नहीं है।",
 "Windows asks you to confirm each file type on its Default apps page.": "Windows आपसे इसके डिफ़ॉल्ट ऐप पेज पर हर फ़ाइल प्रकार की पुष्टि करने को कहता है।",
-"Not now": "अभी नहीं"
+"Not now": "अभी नहीं",
+"Halyard installs updates in the background and switches to the new version the next time you open it.": "Halyard अपडेट को बैकग्राउंड में इंस्टॉल करता है और अगली बार खोलने पर नए संस्करण पर चला जाता है।",
+"Version {x} is out. Halyard installs it in the background and uses it the next time you open Halyard.": "संस्करण {x} आ गया है। Halyard इसे बैकग्राउंड में इंस्टॉल करता है और अगली बार Halyard खोलने पर इस्तेमाल करता है।"
 }

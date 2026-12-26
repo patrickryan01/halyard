@@ -69,3 +69,19 @@ func TestEveryOpenedTypeIsRegistered(t *testing.T) {
 		}
 	}
 }
+
+// Updates install themselves: Windows through a scheduled task that runs as the system, Linux through a systemd timer that the installer script turns on.
+func TestBackgroundUpdatesAreInstalled(t *testing.T) {
+	n := read(t, "windows/halyard.nsi")
+	for _, want := range []string{`schtasks /Create /F /TN "Halyard Update"`, `/RU SYSTEM`, `halyardctl.exe\" self-update`, `schtasks /Delete /F /TN "Halyard Update"`, `StepAside "halyard.exe"`} {
+		if !strings.Contains(n, want) {
+			t.Errorf("the Windows installer does not carry %q", want)
+		}
+	}
+	s := read(t, "install.sh")
+	for _, want := range []string{"/usr/share/halyard/installer", "halyard-update.timer", "ExecStart=/usr/bin/halyardctl self-update", "systemctl enable --now halyard-update.timer"} {
+		if !strings.Contains(s, want) {
+			t.Errorf("install.sh does not carry %q", want)
+		}
+	}
+}

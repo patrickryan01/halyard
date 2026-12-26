@@ -578,5 +578,7 @@
 "Halyard is the default for these files.": "Halyard là ứng dụng mặc định cho các tệp này.",
 "Halyard is not the default for every one of these files yet.": "Halyard chưa là ứng dụng mặc định cho tất cả các tệp này.",
 "Windows asks you to confirm each file type on its Default apps page.": "Windows yêu cầu bạn xác nhận từng loại tệp trên trang Ứng dụng mặc định.",
-"Not now": "Để sau"
+"Not now": "Để sau",
+"Halyard installs updates in the background and switches to the new version the next time you open it.": "Halyard cài đặt bản cập nhật ở chế độ nền và chuyển sang phiên bản mới vào lần mở tiếp theo.",
+"Version {x} is out. Halyard installs it in the background and uses it the next time you open Halyard.": "Phiên bản {x} đã có. Halyard cài đặt ở chế độ nền và dùng nó vào lần mở Halyard tiếp theo."
 }

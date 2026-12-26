@@ -578,5 +578,7 @@
 "Halyard is the default for these files.": "Halyard هو التطبيق الافتراضي لهذه الملفات.",
 "Halyard is not the default for every one of these files yet.": "Halyard ليس التطبيق الافتراضي لكل هذه الملفات بعد.",
 "Windows asks you to confirm each file type on its Default apps page.": "يطلب منك Windows تأكيد كل نوع ملف في صفحة التطبيقات الافتراضية.",
-"Not now": "ليس الآن"
+"Not now": "ليس الآن",
+"Halyard installs updates in the background and switches to the new version the next time you open it.": "يثبّت Halyard التحديثات في الخلفية وينتقل إلى الإصدار الجديد عند فتحه في المرة القادمة.",
+"Version {x} is out. Halyard installs it in the background and uses it the next time you open Halyard.": "الإصدار {x} متاح. يثبّته Halyard في الخلفية ويستخدمه عند فتح Halyard في المرة القادمة."
 }

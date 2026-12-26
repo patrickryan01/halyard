@@ -578,5 +578,7 @@
 "Halyard is the default for these files.": "Halyard er standardappen for disse filene.",
 "Halyard is not the default for every one of these files yet.": "Halyard er ikke standardappen for alle disse filene ennå.",
 "Windows asks you to confirm each file type on its Default apps page.": "Windows ber deg bekrefte hver filtype på siden Standardapper.",
-"Not now": "Ikke nå"
+"Not now": "Ikke nå",
+"Halyard installs updates in the background and switches to the new version the next time you open it.": "Halyard installerer oppdateringer i bakgrunnen og bytter til den nye versjonen neste gang du åpner det.",
+"Version {x} is out. Halyard installs it in the background and uses it the next time you open Halyard.": "Versjon {x} er ute. Halyard installerer den i bakgrunnen og bruker den neste gang du åpner Halyard."
 }

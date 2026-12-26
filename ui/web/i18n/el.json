@@ -578,5 +578,7 @@
 "Halyard is the default for these files.": "Το Halyard είναι η προεπιλεγμένη εφαρμογή για αυτά τα αρχεία.",
 "Halyard is not the default for every one of these files yet.": "Το Halyard δεν είναι ακόμη η προεπιλεγμένη εφαρμογή για όλα αυτά τα αρχεία.",
 "Windows asks you to confirm each file type on its Default apps page.": "Τα Windows σάς ζητούν να επιβεβαιώσετε κάθε τύπο αρχείου στη σελίδα Προεπιλεγμένες εφαρμογές.",
-"Not now": "Όχι τώρα"
+"Not now": "Όχι τώρα",
+"Halyard installs updates in the background and switches to the new version the next time you open it.": "Το Halyard εγκαθιστά τις ενημερώσεις στο παρασκήνιο και περνά στη νέα έκδοση την επόμενη φορά που θα το ανοίξετε.",
+"Version {x} is out. Halyard installs it in the background and uses it the next time you open Halyard.": "Η έκδοση {x} είναι διαθέσιμη. Το Halyard την εγκαθιστά στο παρασκήνιο και τη χρησιμοποιεί την επόμενη φορά που θα ανοίξετε το Halyard."
 }

@@ -59,6 +59,7 @@ if [ $DRY = yes ]; then
   say "would download $BASE/$PKG"
   say "would download $BASE/SHA256SUMS and check the package against it"
   say "would run: $INSTALL <the checked package>"
+  say "would turn on background updates (halyard-update.timer runs halyardctl self-update every six hours)"
   exit 0
 fi
 
@@ -74,5 +75,34 @@ say "checksum ok"
 chmod 644 "$T/$PKG"
 # the package manager runs as another user in places, so it gets a path it can always read
 $INSTALL "$T/$PKG"
+# Updates: this box got Halyard from this script, so Halyard keeps itself current. A systemd timer runs "halyardctl self-update" as root every six
+# hours. It downloads the newest release, checks it against the release's SHA256SUMS and installs it, and the next launch is the new version. The marker
+# says which package family this was; a box with no marker got a distro package and its package manager does the updates.
+$SUDO mkdir -p /usr/share/halyard
+printf '%s\n' "$FAMILY" | $SUDO tee /usr/share/halyard/installer >/dev/null
+if command -v systemctl >/dev/null 2>&1 && [ -d /run/systemd/system ]; then
+  $SUDO tee /etc/systemd/system/halyard-update.service >/dev/null <<'UNIT'
+[Unit]
+Description=Install the newest Halyard release
+After=network-online.target
+Wants=network-online.target
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/halyardctl self-update
+UNIT
+  $SUDO tee /etc/systemd/system/halyard-update.timer >/dev/null <<'UNIT'
+[Unit]
+Description=Check for a newer Halyard every six hours
+[Timer]
+OnBootSec=10min
+OnUnitActiveSec=6h
+RandomizedDelaySec=30min
+Persistent=true
+[Install]
+WantedBy=timers.target
+UNIT
+  $SUDO systemctl daemon-reload
+  $SUDO systemctl enable --now halyard-update.timer >/dev/null 2>&1 || say "Could not start the update timer; run: systemctl enable --now halyard-update.timer"
+fi
 say "Halyard $VERSION is installed. Open it from your application menu, or run: halyard"
 [ -z "${NOTE:-}" ] || say "$NOTE"

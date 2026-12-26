@@ -578,5 +578,7 @@
 "Halyard is the default for these files.",
 "Halyard is not the default for every one of these files yet.",
 "Windows asks you to confirm each file type on its Default apps page.",
-"Not now"
+"Not now",
+"Halyard installs updates in the background and switches to the new version the next time you open it.",
+"Version {x} is out. Halyard installs it in the background and uses it the next time you open Halyard."
 ]

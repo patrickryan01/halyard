@@ -82,9 +82,9 @@ fun Root(m: Model) {
     DefaultAppOffer(m)
     if (!m.ready) { Box(Modifier.fillMaxSize(), contentAlignment = androidx.compose.ui.Alignment.Center) { CircularProgressIndicator() }; return }
     when {
+        m.pdf != null -> PdfScreen(m, m.pdf!!)
         m.addingAccount -> AddAccountScreen(m, firstRun = m.accounts.isEmpty())
         m.draft != null -> ComposeScreen(m, m.draft!!)
-        m.pdf != null -> PdfScreen(m, m.pdf!!)
         m.sub != Sub.None -> {
             BackHandler { m.sub = Sub.None }
             when (m.sub) { Sub.Files -> FilesScreen(m); Sub.Scan -> ScanScreen(m); else -> SettingsScreen(m) }

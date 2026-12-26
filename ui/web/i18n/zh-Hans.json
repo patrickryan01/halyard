@@ -578,5 +578,7 @@
 "Halyard is the default for these files.": "Halyard 是这些文件的默认应用。",
 "Halyard is not the default for every one of these files yet.": "Halyard 还不是所有这些文件的默认应用。",
 "Windows asks you to confirm each file type on its Default apps page.": "Windows 会在“默认应用”页面请你确认每种文件类型。",
-"Not now": "暂不"
+"Not now": "暂不",
+"Halyard installs updates in the background and switches to the new version the next time you open it.": "Halyard 会在后台安装更新，并在你下次打开时切换到新版本。",
+"Version {x} is out. Halyard installs it in the background and uses it the next time you open Halyard.": "版本 {x} 已发布。Halyard 会在后台安装它，并在你下次打开 Halyard 时使用。"
 }
