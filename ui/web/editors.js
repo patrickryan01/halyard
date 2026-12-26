@@ -10,6 +10,8 @@
     sheet: '<svg viewBox="0 0 24 24"><path d="M4 3h16a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zm1 2v4h6V5H5zm8 0v4h6V5h-6zM5 11v3h6v-3H5zm8 0v3h6v-3h-6zM5 16v3h6v-3H5zm8 0v3h6v-3h-6z"/></svg>',
     deck: '<svg viewBox="0 0 24 24"><path d="M3 4h18a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1h-8v2h3v2H8v-2h3v-2H3a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zm1 2v9h16V6H4z"/></svg>',
   };
+  // The files that closing would lose something from, as the server sees them. It writes every changed file that has a place first, so only new files and failed writes come back.
+  const unsaved = async () => { const r = await api('office/unsaved', {}); return Array.isArray(r) ? r : []; };
   // Asks what to do about unsaved files: 'save', 'discard' or 'cancel'.
   function askSave(names) {
     return new Promise(res => {
@@ -73,8 +75,12 @@
             if (!entry.local) load();
           }
           async function closeEntry() {
-            if (entry.local && entry.dirty) {
-              const a = await askSave([entry.title]);
+            // the server knows whether this file has edits that are not on disk (the tab's flag can be a step behind), and writes the ones that have a place
+            const left = entry.local ? await unsaved().catch(() => entry.dirty ? [{ id: entry.id }] : []) : [];
+            const mine = left.find(x => x.id === entry.id);
+            if (mine) {
+              entry.dirty = true;
+              const a = await askSave([mine.title || entry.title]);
               if (a === 'cancel') return false;
               if (a === 'save' && !(await saveEntry(entry))) return false;
             }
@@ -152,7 +158,9 @@
     window.runtime.EventsOn('beforeclose', async () => {
       // a file made in Hearth from here and left empty is archived there before the window goes (a local one was never on disk)
       const sweep = () => Promise.all(['doc', 'sheet', 'deck'].flatMap(k => ((tools[k] && tools[k].entries) || []).filter(o => !o.local && o.discardEmpty).map(o => o.discardEmpty())));
-      const dirty = ['doc', 'sheet', 'deck'].flatMap(k => ((tools[k] && tools[k].entries) || []).map(o => ({ o, k }))).filter(x => x.o.local && x.o.dirty).map(x => ({ ...x.o, kind: x.k }));
+      // the server lists what is still unsaved after writing every changed file that has a place; a tab's own flag is never trusted
+      let left; try { left = await unsaved(); } catch (e) { left = null; }
+      const dirty = ['doc', 'sheet', 'deck'].flatMap(k => ((tools[k] && tools[k].entries) || []).map(o => ({ o, k }))).filter(x => x.o.local && (left ? left.some(l => l.id === x.o.id) : x.o.dirty)).map(x => ({ ...x.o, kind: x.k }));
       if (!dirty.length) { await sweep().catch(() => {}); return api('office/quit', {}).catch(() => {}); }
       const a = await askSave(dirty.map(o => o.title));
       if (a === 'cancel') return;

@@ -42,20 +42,21 @@ type Logged struct {
 
 // Doc is one open file.
 type Doc struct {
-	mu      sync.Mutex
-	ID      string
-	Kind    string
-	Path    string // where it is saved; empty until a new document is saved for the first time
-	Title   string
-	Body    string // the rich body: a ProseMirror document as JSON
-	Rev     int64
-	Version int64
-	Dirty   bool
-	saved   any // the body as last read from or written to the file, to tell an edit from the editor tidying the document as it opens
-	Edited  time.Time
-	files   map[string]File
-	log     []Logged
-	svc     *scriptSvc // the scripts of this file, set when the window opens it
+	mu       sync.Mutex
+	ID       string
+	Kind     string
+	Path     string // where it is saved; empty until a new document is saved for the first time
+	Title    string
+	Body     string // the rich body: a ProseMirror document as JSON
+	Rev      int64
+	Version  int64
+	Dirty    bool
+	saved    any // the body as last read from or written to the file, to tell an edit from the editor tidying the document as it opens
+	Edited   time.Time
+	files    map[string]File
+	log      []Logged
+	autosave *time.Timer // set while an edit waits to be written to the file
+	svc      *scriptSvc  // the scripts of this file, set when the window opens it
 }
 
 // Info is what the window shows about an open file.

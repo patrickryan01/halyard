@@ -153,6 +153,7 @@ func (v *scriptSvc) commitSheet(d *Doc, base int64, ops []sheets.Op) (int, error
 	}
 	if applied > 0 {
 		d.Dirty = !equalBody(d)
+		v.s.armAutosave(d)
 	}
 	return applied, nil
 }
@@ -193,6 +194,7 @@ func (v *scriptSvc) commitDoc(d *Doc, base int64, ops []json.RawMessage) (int, e
 		applied++
 	}
 	d.Dirty = !equalBody(d)
+	v.s.armAutosave(d)
 	return applied, nil
 }
 

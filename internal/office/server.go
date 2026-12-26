@@ -47,6 +47,8 @@ type Server struct {
 	Dialogs Dialogs
 	// Debug names a file that every request the editors make is written to, one line each (used to learn what an editor asks for).
 	Debug string
+	// AutosaveDelay is how long an edit to a file on disk waits before it is saved (a minute when zero).
+	AutosaveDelay time.Duration
 
 	prefs   *prefs
 	scripts *scriptSvc
@@ -75,6 +77,9 @@ func Start(dir string) (*Server, error) {
 // Close stops the listener.
 func (s *Server) Close() error {
 	s.scripts.close()
+	for _, d := range s.openDocs() {
+		d.stopAutosave()
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
 	return s.srv.Shutdown(ctx)
@@ -128,8 +133,12 @@ func (s *Server) New(kind, title string) (Info, error) {
 // Close ends an open document in the window; its file is untouched.
 func (s *Server) Forget(id string) {
 	s.mu.Lock()
+	d := s.docs[id]
 	delete(s.docs, id)
 	s.mu.Unlock()
+	if d != nil {
+		d.stopAutosave()
+	}
 }
 
 func (s *Server) doc(id string) *Doc {
@@ -565,6 +574,7 @@ func (s *Server) collabSubmit(w http.ResponseWriter, r *http.Request) {
 	d.Rev++
 	d.Version++
 	d.Dirty = !reflect.DeepEqual(parseBody(d.Body), d.saved)
+	s.armAutosave(d)
 	s.debugf("submit rev=%d changed=%v steps=%.300s", d.Rev, d.Dirty, string(in.Op))
 	d.Edited = time.Now()
 	kept, _ := json.Marshal(struct {
