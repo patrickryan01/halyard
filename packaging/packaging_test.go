@@ -121,3 +121,21 @@ func TestLinuxLauncherMatchesTheWindow(t *testing.T) {
 		}
 	}
 }
+
+// The tag workflow builds the Windows programs itself, so it has to write the icon and version resources before it compiles them, exactly as
+// packaging/build.sh does. Releases 1.0.16 to 1.0.19 left this step out and shipped programs with no icon and no file description.
+func TestReleaseWorkflowWritesTheWindowsResources(t *testing.T) {
+	b, err := os.ReadFile("../.github/workflows/release.yml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	w := string(b)
+	res := strings.Index(w, `sh packaging/windows/winres.sh "$V"`)
+	build := strings.Index(w, "-o bin-win/halyard.exe")
+	if res < 0 {
+		t.Fatal("release.yml never runs packaging/windows/winres.sh, so the Windows programs ship with no icon and no file description")
+	}
+	if build < 0 || res > build {
+		t.Error("release.yml must run winres.sh before it compiles bin-win/halyard.exe, or the resources are not linked in")
+	}
+}
