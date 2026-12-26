@@ -68,7 +68,7 @@ func main() {
 	var ctx context.Context
 	startMailto := mailtoArg(os.Args[1:])
 	a.API.OnEvent(func(ev engine.Event) {
-		if ev.Type != "new" || a.Store.Setting("notifications", "true") != "true" {
+		if (ev.Type != "new" && ev.Type != "chat") || a.Store.Setting("notifications", "true") != "true" {
 			return
 		}
 		if err := platform.Notify(ev.From, ev.Subject); err != nil {

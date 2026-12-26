@@ -602,5 +602,13 @@
 "{n} unread messages": "{n} thư chưa đọc",
 "{n} waiting to send": "{n} đang chờ gửi",
 "{x} account": "Tài khoản {x}",
-"{x}: sign in again to get new mail.": "{x}: hãy đăng nhập lại để nhận thư mới."
+"{x}: sign in again to get new mail.": "{x}: hãy đăng nhập lại để nhận thư mới.",
+"Your channels and direct messages are Hearth's own chat, the same ones you see in Hearth, EmberOps and Thoth. Make a token in Hearth (Settings, API tokens), then paste it here with your Hearth address.": "Các kênh và tin nhắn trực tiếp của bạn là cuộc trò chuyện của Hearth, giống hệt những gì bạn thấy trong Hearth, EmberOps và Thoth. Hãy tạo một token trong Hearth (Cài đặt, token API) rồi dán vào đây cùng địa chỉ Hearth của bạn.",
+"Hearth is not reachable. Chat is back the moment Hearth is.": "Không kết nối được Hearth. Trò chuyện sẽ trở lại ngay khi Hearth trở lại.",
+"Chat": "Trò chuyện",
+"More from Hearth, Thoth, EmberOps and University": "Thêm từ Hearth, Thoth, EmberOps và University",
+"Your channels and direct messages are Hearth's own chat, the same ones you see in Hearth, EmberOps and Thoth. Type your Hearth address and sign in with your Fireball account.": "Các kênh và tin nhắn trực tiếp của bạn là cuộc trò chuyện của Hearth, giống hệt những gì bạn thấy trong Hearth, EmberOps và Thoth. Nhập địa chỉ Hearth của bạn và đăng nhập bằng tài khoản Fireball.",
+"Sign in with Vord": "Đăng nhập bằng Vord",
+"Finish signing in in your browser, then come back here.": "Hoàn tất đăng nhập trong trình duyệt rồi quay lại đây.",
+"Use a Hearth token instead": "Dùng token Hearth thay thế"
 }

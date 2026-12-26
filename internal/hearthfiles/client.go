@@ -55,6 +55,46 @@ type Who struct {
 	PrincipalID string `json:"principal_id"`
 	Name        string `json:"name"`
 	OrgID       string `json:"org_id"`
+	// Staff is true for a person who signs in to Hearth with a Fireball address.
+	Staff bool `json:"staff"`
+}
+
+// Unified is Hearth's one search across its own apps and the company's others (Thoth, EmberOps, University), as the person: the groups of
+// results, in the order Hearth answers them.
+type UnifiedGroup struct {
+	Key    string        `json:"key"`
+	Label  string        `json:"label"`
+	System string        `json:"system"`
+	Items  []UnifiedItem `json:"items"`
+}
+
+// UnifiedItem is one result. Title and Snippet are escaped text with the matching words in <mark>.
+type UnifiedItem struct {
+	ID       string `json:"id"`
+	Title    string `json:"title"`
+	Snippet  string `json:"snippet,omitempty"`
+	Meta     string `json:"meta,omitempty"`
+	Href     string `json:"href"`
+	External bool   `json:"external,omitempty"`
+	App      string `json:"app,omitempty"`
+	Type     string `json:"type,omitempty"`
+}
+
+// Unified runs Hearth's unified search.
+func (c *Client) Unified(ctx context.Context, q string) ([]UnifiedGroup, error) {
+	var out struct {
+		Events []struct {
+			Groups []UnifiedGroup `json:"groups"`
+		} `json:"events"`
+	}
+	if err := c.getJSON(ctx, "/search/unified?q="+url.QueryEscape(q), &out); err != nil {
+		return nil, err
+	}
+	var all []UnifiedGroup
+	for _, e := range out.Events {
+		all = append(all, e.Groups...)
+	}
+	return all, nil
 }
 
 // ErrUnreachable is a Hearth that did not answer (no network, or the server was down). Work done while it is true is kept and sent later.

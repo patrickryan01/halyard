@@ -13,6 +13,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Chat
+import kotlinx.coroutines.delay
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -43,6 +45,8 @@ class MainActivity : ComponentActivity() {
 
     private fun handleIntent(i: Intent?) {
         i ?: return
+        // a chat notification opens the Chat tab
+        if (i.getStringExtra("open") == "chat") { model.sub = Sub.None; model.tab = Section.Chat; i.removeExtra("open") }
         when (i.action) {
             Intent.ACTION_SENDTO, Intent.ACTION_VIEW -> {
                 val d = i.data
@@ -81,6 +85,7 @@ fun Root(m: Model) {
     }
     DefaultAppOffer(m)
     ReauthDialog(m)
+    LaunchedEffect(Unit) { while (true) { m.chatRefresh(); delay(60_000) } }
     if (!m.ready) { Box(Modifier.fillMaxSize(), contentAlignment = androidx.compose.ui.Alignment.Center) { CircularProgressIndicator() }; return }
     when {
         m.addingAccount -> AddAccountScreen(m, firstRun = m.accounts.isEmpty())
@@ -98,7 +103,7 @@ fun Root(m: Model) {
                 bottomBar = {
                     if (!wide) NavigationBar {
                         for ((tb, ic, label) in tabs()) NavigationBarItem(selected = m.tab == tb, onClick = { m.tab = tb },
-                            icon = { BadgedBox(badge = { if (tb == Section.Mail && unread > 0) Badge { Text(if (unread > 99) "99+" else unread.toString()) } }) { Icon(ic, label) } }, label = { Text(label, maxLines = 1) })
+                            icon = { BadgedBox(badge = { val n = if (tb == Section.Mail) unread else if (tb == Section.Chat) m.chatUnread else 0; if (n > 0) Badge { Text(if (n > 99) "99+" else n.toString()) } }) { Icon(ic, label) } }, label = { Text(label, maxLines = 1) })
                     }
                 },
             ) { pad ->
@@ -106,11 +111,12 @@ fun Root(m: Model) {
                     if (wide) NavigationRail {
                         Spacer(Modifier.height(8.dp))
                         for ((tb, ic, label) in tabs()) NavigationRailItem(selected = m.tab == tb, onClick = { m.tab = tb },
-                            icon = { BadgedBox(badge = { if (tb == Section.Mail && unread > 0) Badge { Text(if (unread > 99) "99+" else unread.toString()) } }) { Icon(ic, label) } }, label = { Text(label) })
+                            icon = { BadgedBox(badge = { val n = if (tb == Section.Mail) unread else if (tb == Section.Chat) m.chatUnread else 0; if (n > 0) Badge { Text(if (n > 99) "99+" else n.toString()) } }) { Icon(ic, label) } }, label = { Text(label) })
                     }
                     Box(Modifier.weight(1f).fillMaxHeight().clipToBounds()) {
                         when (m.tab) {
                             Section.Mail -> MailScreen(m, wide)
+                            Section.Chat -> ChatScreen(m)
                             Section.Calendar -> CalendarScreen(m)
                             Section.Contacts -> ContactsScreen(m)
                             Section.Pdf -> PdfHome(m)
@@ -125,6 +131,7 @@ fun Root(m: Model) {
 @Composable
 private fun tabs() = listOf(
     Triple(Section.Mail, Icons.Filled.Mail, t("Mail")),
+    Triple(Section.Chat, Icons.AutoMirrored.Filled.Chat, t("Chat")),
     Triple(Section.Calendar, Icons.Filled.CalendarMonth, t("Calendar")),
     Triple(Section.Contacts, Icons.Filled.Contacts, t("Contacts")),
     Triple(Section.Pdf, Icons.Filled.PictureAsPdf, "PDF"),

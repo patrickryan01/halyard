@@ -602,5 +602,13 @@
 "{n} unread messages": "{n} 封未读邮件",
 "{n} waiting to send": "{n} 项等待发送",
 "{x} account": "{x} 账户",
-"{x}: sign in again to get new mail.": "{x}：请重新登录以接收新邮件。"
+"{x}: sign in again to get new mail.": "{x}：请重新登录以接收新邮件。",
+"Your channels and direct messages are Hearth's own chat, the same ones you see in Hearth, EmberOps and Thoth. Make a token in Hearth (Settings, API tokens), then paste it here with your Hearth address.": "您的频道和私信就是 Hearth 的聊天，与您在 Hearth、EmberOps 和 Thoth 中看到的相同。在 Hearth 中创建令牌(设置，API 令牌)，然后连同您的 Hearth 地址粘贴到这里。",
+"Hearth is not reachable. Chat is back the moment Hearth is.": "无法连接 Hearth。Hearth 一恢复，聊天就会恢复。",
+"Chat": "聊天",
+"More from Hearth, Thoth, EmberOps and University": "来自 Hearth、Thoth、EmberOps 和 University 的更多结果",
+"Your channels and direct messages are Hearth's own chat, the same ones you see in Hearth, EmberOps and Thoth. Type your Hearth address and sign in with your Fireball account.": "您的频道和私信就是 Hearth 的聊天，与您在 Hearth、EmberOps 和 Thoth 中看到的相同。输入您的 Hearth 地址，并用您的 Fireball 账号登录。",
+"Sign in with Vord": "使用 Vord 登录",
+"Finish signing in in your browser, then come back here.": "在浏览器中完成登录，然后回到这里。",
+"Use a Hearth token instead": "改用 Hearth 令牌"
 }

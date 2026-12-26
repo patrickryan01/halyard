@@ -40,7 +40,10 @@ class SyncService : Service() {
                     val r = Api.getObj("/api/events", "since" to seq, timeoutMs = 40_000)
                     val first = seq == 0
                     seq = r.optInt("seq", seq)
-                    if (on && !first) for (e in r.optJSONArray("events")?.objects() ?: emptyList()) if (e.str("type") == "new") notifyMail(e.str("from"), e.str("subject"), e.str("id"))
+                    if (on && !first) for (e in r.optJSONArray("events")?.objects() ?: emptyList()) when (e.str("type")) {
+                        "new" -> notifyMail(e.str("from"), e.str("subject"), e.str("id"))
+                        "chat" -> notifyChat(e.str("from"), e.str("subject"), e.str("id"))
+                    }
                 } catch (_: Exception) { delay(3000) }
             }
         }
@@ -52,6 +55,14 @@ class SyncService : Service() {
         val n = NotificationCompat.Builder(this, "mail").setSmallIcon(android.R.drawable.ic_dialog_email).setContentTitle(from.ifEmpty { "Halyard" })
             .setContentText(subject).setAutoCancel(true).setContentIntent(open).build()
         getSystemService(NotificationManager::class.java).notify(("m" + id).hashCode(), n)
+    }
+
+    /** One notification per conversation: a newer message in it replaces the one before, as Hearth's own push does. */
+    private fun notifyChat(title: String, body: String, channel: String) {
+        val open = PendingIntent.getActivity(this, 1, Intent(this, MainActivity::class.java).putExtra("open", "chat").addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        val n = NotificationCompat.Builder(this, "chat").setSmallIcon(android.R.drawable.stat_notify_chat).setContentTitle(title.ifEmpty { "Halyard" })
+            .setContentText(body).setAutoCancel(true).setContentIntent(open).setPriority(NotificationCompat.PRIORITY_HIGH).build()
+        getSystemService(NotificationManager::class.java).notify(("c" + channel).hashCode(), n)
     }
 
     override fun onDestroy() { scope.cancel(); super.onDestroy() }
