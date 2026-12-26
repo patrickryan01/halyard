@@ -610,5 +610,21 @@
 "Your channels and direct messages are Hearth's own chat, the same ones you see in Hearth, EmberOps and Thoth. Type your Hearth address and sign in with your Fireball account.": "Kanalene og direktemeldingene dine er Hearths egen chat, de samme som du ser i Hearth, EmberOps og Thoth. Skriv adressen til Hearth og logg inn med Fireball-kontoen din.",
 "Sign in with Vord": "Logg inn med Vord",
 "Finish signing in in your browser, then come back here.": "Fullfør innloggingen i nettleseren, og kom tilbake hit.",
-"Use a Hearth token instead": "Bruk et Hearth-token i stedet"
+"Use a Hearth token instead": "Bruk et Hearth-token i stedet",
+"Back to Settings": "Tilbake til Innstillinger",
+"The addresses you send from, and the signature each one adds.": "Adressene du sender fra, og signaturen hver av dem legger til.",
+"Sort, label or archive mail as it arrives.": "Sorter, merk eller arkiver e-post når den kommer inn.",
+"Canned replies you insert with a click.": "Ferdige svar du setter inn med ett klikk.",
+"Answer mail for you while you are away.": "Svarer på e-post for deg mens du er borte.",
+"Filters that run on the mail server, even when this app is closed.": "Filtre som kjører på e-postserveren, selv når denne appen er lukket.",
+"OpenPGP and S/MIME keys for signing and encrypting mail.": "OpenPGP- og S/MIME-nøkler for å signere og kryptere e-post.",
+"Keep your calendar and contacts in step with a server.": "Hold kalenderen og kontaktene dine i takt med en server.",
+"Bring in mail from an mbox file or a Thunderbird profile.": "Hent inn e-post fra en mbox-fil eller en Thunderbird-profil.",
+"Your address book.": "Adresseboken din.",
+"Your events and invitations.": "Hendelsene og invitasjonene dine.",
+"Language, read receipts, spelling, encryption defaults and updates.": "Språk, lesekvitteringer, stavekontroll, standard kryptering og oppdateringer.",
+"Sign in again, sign out, remove or add an account.": "Logg på igjen, logg av, fjern eller legg til en konto.",
+"Notifications, conversations, images and archiving after a reply.": "Varsler, samtaler, bilder og arkivering etter et svar.",
+"Keep Halyard connected so new mail arrives on time.": "Hold Halyard tilkoblet så ny e-post kommer fram i tide.",
+"Open PDFs in Halyard by default.": "Åpne PDF-er i Halyard som standard."
 }

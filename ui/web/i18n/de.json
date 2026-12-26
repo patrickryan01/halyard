@@ -610,5 +610,21 @@
 "Your channels and direct messages are Hearth's own chat, the same ones you see in Hearth, EmberOps and Thoth. Type your Hearth address and sign in with your Fireball account.": "Ihre Kanäle und Direktnachrichten sind der Chat von Hearth, dieselben wie in Hearth, EmberOps und Thoth. Geben Sie die Adresse Ihres Hearth ein und melden Sie sich mit Ihrem Fireball-Konto an.",
 "Sign in with Vord": "Mit Vord anmelden",
 "Finish signing in in your browser, then come back here.": "Schließen Sie die Anmeldung im Browser ab und kehren Sie hierher zurück.",
-"Use a Hearth token instead": "Stattdessen ein Hearth-Token verwenden"
+"Use a Hearth token instead": "Stattdessen ein Hearth-Token verwenden",
+"Back to Settings": "Zurück zu den Einstellungen",
+"The addresses you send from, and the signature each one adds.": "Die Adressen, von denen Sie senden, und die Signatur jeder Adresse.",
+"Sort, label or archive mail as it arrives.": "Post beim Eintreffen sortieren, kennzeichnen oder archivieren.",
+"Canned replies you insert with a click.": "Fertige Antworten, die Sie mit einem Klick einfügen.",
+"Answer mail for you while you are away.": "Beantwortet Post für Sie, während Sie nicht da sind.",
+"Filters that run on the mail server, even when this app is closed.": "Filter, die auf dem Mailserver laufen, auch wenn diese App geschlossen ist.",
+"OpenPGP and S/MIME keys for signing and encrypting mail.": "OpenPGP- und S/MIME-Schlüssel zum Signieren und Verschlüsseln von Post.",
+"Keep your calendar and contacts in step with a server.": "Halten Sie Kalender und Kontakte mit einem Server abgeglichen.",
+"Bring in mail from an mbox file or a Thunderbird profile.": "Post aus einer mbox-Datei oder einem Thunderbird-Profil übernehmen.",
+"Your address book.": "Ihr Adressbuch.",
+"Your events and invitations.": "Ihre Termine und Einladungen.",
+"Language, read receipts, spelling, encryption defaults and updates.": "Sprache, Lesebestätigungen, Rechtschreibung, Verschlüsselungsstandards und Updates.",
+"Sign in again, sign out, remove or add an account.": "Erneut anmelden, abmelden, ein Konto entfernen oder hinzufügen.",
+"Notifications, conversations, images and archiving after a reply.": "Benachrichtigungen, Unterhaltungen, Bilder und Archivieren nach einer Antwort.",
+"Keep Halyard connected so new mail arrives on time.": "Halyard verbunden halten, damit neue Post pünktlich ankommt.",
+"Open PDFs in Halyard by default.": "PDFs standardmäßig in Halyard öffnen."
 }

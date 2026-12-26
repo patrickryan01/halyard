@@ -571,7 +571,7 @@ let gTimer = null;
 function onKey(e) {
   if (window.H && H.key) { H.key(e); return; }
   if (e.ctrlKey || e.metaKey || e.altKey) return;
-  if (e.key === 'Escape') { closePop(); const d = $('.scrim'); if (d && !d.dataset.sticky) { d.remove(); return; } if (S.open && !typing(e)) { S.open = null; render(); } return; }
+  if (e.key === 'Escape') { closePop(); if (closeTopDialog()) return; if (S.open && !typing(e)) { S.open = null; render(); } return; }
   if (typing(e) || $('.scrim')) return;
   const k = e.key;
   if (S.gmode) {
@@ -628,8 +628,10 @@ function helpDialog() {
 function dialog(html, bind, sticky) {
   const el = document.createElement('div'); el.className = 'scrim'; if (sticky) el.dataset.sticky = '1';
   el.innerHTML = '<div class="dialog" role="dialog" aria-modal="true">' + html + '</div>';
+  const trail = S.trail && !sticky ? S.trail : null; if (trail) S.trail = null;
   el.addEventListener('mousedown', e => { if (e.target === el && !sticky) el.remove(); });
   $$('[data-close]', el).forEach(b => b.onclick = () => el.remove());
+  if (trail) settingsTrail(el, trail);
   document.body.appendChild(el);
   if (bind) bind(el);
   return el;
@@ -782,27 +784,64 @@ async function signInAgain(a) {
 }
 
 // ---------- settings ----------
-function settingsDialog() {
+// Settings is one dialog with a row of tabs, a section to a tab, the same shape as Hearth's Settings page. The Mail tools tab is a plain list of
+// rows with a title and a one line note, and each row opens its own page with a way back: an arrow, "Settings > Mail tools > Identities and
+// signatures" as a breadcrumb, and Escape.
+const SETTAB_LIST = [['accounts', 'Accounts'], ['appearance', 'Appearance'], ['behavior', 'Behavior'], ['defaultapp', 'Default app'], ['mcp', 'MCP server'], ['tools', 'Mail tools'], ['signin', 'Advanced: sign-in apps']];
+const MAIL_TOOLS = [
+  ['identities', 'Identities and signatures', 'The addresses you send from, and the signature each one adds.'],
+  ['rules', 'Filters', 'Sort, label or archive mail as it arrives.'],
+  ['templates', 'Templates', 'Canned replies you insert with a click.'],
+  ['vacation', 'Vacation reply', 'Answer mail for you while you are away.'],
+  ['sieve', 'Server filters', 'Filters that run on the mail server, even when this app is closed.'],
+  ['security', 'Encryption keys', 'OpenPGP and S/MIME keys for signing and encrypting mail.'],
+  ['dav', 'Calendar and contacts server', 'Keep your calendar and contacts in step with a server.'],
+  ['importExport', 'Import mail', 'Bring in mail from an mbox file or a Thunderbird profile.'],
+  ['contacts', 'Contacts', 'Your address book.'],
+  ['calendar', 'Calendar', 'Your events and invitations.'],
+  ['general', 'More settings', 'Language, read receipts, spelling, encryption defaults and updates.']];
+function settingsDialog(tab) {
   const d = S.data, s = d.settings;
   s.signInApps = d.signInApps;
+  tab = SETTAB_LIST.some(x => x[0] === tab) ? tab : 'accounts';
   const accts = d.accounts.map(a => '<div style="border:1px solid var(--line);border-radius:10px;padding:12px;margin:8px 0"><div style="display:flex;align-items:center;gap:8px"><span class="dot" style="width:10px;height:10px;border-radius:50%;background:' + esc(a.color) + '"></span><b>' + esc(a.email) + '</b><span class="pill">' + esc(a.kind) + '</span><span class="spacer"></span>' +
     (a.needsSignIn ? '<button class="btn primary" data-reauth="' + esc(a.id) + '">Sign in again</button>' : '<button class="btn" data-reauth="' + esc(a.id) + '">Sign in again</button>') +
     (a.needsSignIn && /^signed out/i.test(a.lastError || '') ? '' : '<button class="btn" data-signout="' + esc(a.id) + '">Sign out</button>') +
     '<button class="btn danger" data-rm="' + esc(a.id) + '">Remove</button></div>' +
     (a.needsSignIn ? '<div class="pill signin-need" style="color:var(--danger);margin-top:6px">' + esc(t('{x}: sign in again to get new mail.', { x: a.email })) + '</div>' : '') +
     '<label class="l" style="margin-top:8px">Name on sent mail</label><input data-name="' + esc(a.id) + '" value="' + esc(a.name) + '"><label class="l" style="margin-top:8px">Signature</label><textarea rows="3" data-sig="' + esc(a.id) + '">' + esc(a.signature) + '</textarea></div>').join('');
-  const el = dialog('<h2>Settings</h2><h3>Accounts</h3>' + accts + '<button class="btn" id="addacct">Add an account</button>' +
-    '<h3>Appearance</h3><div class="grid2" style="grid-template-columns:1fr 1fr"><div><label class="l">Theme</label><select id="theme"><option value="auto">Match system</option><option value="light">Light</option><option value="dark">Dark</option></select></div><div><label class="l">Density</label><select id="density"><option value="comfortable">Comfortable</option><option value="compact">Compact</option></select></div></div>' +
-    '<h3>Behavior</h3><div class="row2"><div><label class="l">Undo send delay</label><select id="undo"><option value="0">Off</option><option>5</option><option>10</option><option>20</option><option>30</option></select></div>' +
-    '<label><input type="checkbox" id="imgs" style="width:auto"> Always load remote images (they can tell the sender you read the message)</label><label><input type="checkbox" id="notif" style="width:auto"> Desktop notifications for new mail</label></div>' +
-    '<h3>Default app</h3><div class="row2"><label><input type="checkbox" id="defapp" style="width:auto"> Make Halyard the default app for documents, spreadsheets, presentations and PDFs</label><div class="pill" id="defstat" hidden></div><div><button class="btn" id="defnow" hidden>Make Halyard the default now</button></div></div>' +
-    '<details id="signinapps"><summary><b>Advanced: sign-in apps</b></summary><div class="row2"><div class="pill">Only for an organization that gave you its own Google or Microsoft app. Leave empty to use the one built into this copy of the app.</div>' +
-    '<label class="l">Google client ID</label><input id="sg_id" autocomplete="off"><label class="l">Google client secret</label><input id="sg_sec" type="password" autocomplete="off" placeholder="' + ((s.signInApps || {}).google && s.signInApps.google.hasSecret ? 'saved, leave empty to keep it' : '') + '">' +
-    '<label class="l">Microsoft application (client) ID</label><input id="sm_id" autocomplete="off"><label class="l">Microsoft directory (tenant)</label><input id="sm_ten" placeholder="common"></div></details>' +
-    '<h3>MCP server</h3><div class="row2"><div class="pill">The app runs a read and write MCP server on this computer so other programs can use your mail. It signs in as you and reaches every account above.</div><div id="mcpbox" class="pill">Loading...</div></div>' +
-    '<h3>Mail tools</h3><div class="toolgrid">' + [['identities', 'Identities and signatures'], ['rules', 'Filters'], ['templates', 'Templates'], ['vacation', 'Vacation reply'], ['sieve', 'Server filters'], ['security', 'Encryption keys'], ['dav', 'Calendar and contacts server'], ['importExport', 'Import mail'], ['contacts', 'Contacts'], ['calendar', 'Calendar'], ['general', 'More settings']].map(t => '<button class="btn" data-tool="' + t[0] + '">' + t[1] + '</button>').join('') + '</div>' +
+  const panel = (id, inner) => '<div class="setpanel" role="tabpanel" id="setpanel-' + id + '" aria-labelledby="settab-' + id + '"' + (id === tab ? '' : ' hidden') + '>' + inner + '</div>';
+  const el = dialog('<h2>Settings</h2>' +
+    '<div class="en-tabs settabs" role="tablist" aria-label="Settings sections">' + SETTAB_LIST.map(x => '<button type="button" class="en-tab" role="tab" id="settab-' + x[0] + '" data-settab="' + x[0] + '" aria-controls="setpanel-' + x[0] + '" aria-selected="' + (x[0] === tab) + '" tabindex="' + (x[0] === tab ? 0 : -1) + '">' + x[1] + '</button>').join('') + '</div>' +
+    panel('accounts', '<h3>Accounts</h3>' + accts + '<button class="btn" id="addacct">Add an account</button>') +
+    panel('appearance', '<h3>Appearance</h3><div class="grid2" style="grid-template-columns:1fr 1fr"><div><label class="l">Theme</label><select id="theme"><option value="auto">Match system</option><option value="light">Light</option><option value="dark">Dark</option></select></div><div><label class="l">Density</label><select id="density"><option value="comfortable">Comfortable</option><option value="compact">Compact</option></select></div></div>') +
+    panel('behavior', '<h3>Behavior</h3><div class="row2"><div><label class="l">Undo send delay</label><select id="undo"><option value="0">Off</option><option>5</option><option>10</option><option>20</option><option>30</option></select></div>' +
+      '<label><input type="checkbox" id="imgs" style="width:auto"> Always load remote images (they can tell the sender you read the message)</label><label><input type="checkbox" id="notif" style="width:auto"> Desktop notifications for new mail</label></div>') +
+    panel('defaultapp', '<h3>Default app</h3><div class="row2"><label><input type="checkbox" id="defapp" style="width:auto"> Make Halyard the default app for documents, spreadsheets, presentations and PDFs</label><div class="pill" id="defstat" hidden></div><div><button class="btn" id="defnow" hidden>Make Halyard the default now</button></div></div>') +
+    panel('mcp', '<h3>MCP server</h3><div class="row2"><div class="pill">The app runs a read and write MCP server on this computer so other programs can use your mail. It signs in as you and reaches every account above.</div><div id="mcpbox" class="pill">Loading...</div></div>') +
+    panel('tools', '<h3>Mail tools</h3><div class="setlist">' + MAIL_TOOLS.map(x => '<button type="button" class="setlink" data-tool="' + x[0] + '"><span class="sl-title">' + x[1] + '</span><span class="sl-note">' + x[2] + '</span></button>').join('') + '</div>') +
+    panel('signin', '<h3>Advanced: sign-in apps</h3><div class="row2"><div class="pill">Only for an organization that gave you its own Google or Microsoft app. Leave empty to use the one built into this copy of the app.</div>' +
+      '<label class="l">Google client ID</label><input id="sg_id" autocomplete="off"><label class="l">Google client secret</label><input id="sg_sec" type="password" autocomplete="off" placeholder="' + ((s.signInApps || {}).google && s.signInApps.google.hasSecret ? 'saved, leave empty to keep it' : '') + '">' +
+      '<label class="l">Microsoft application (client) ID</label><input id="sm_id" autocomplete="off"><label class="l">Microsoft directory (tenant)</label><input id="sm_ten" placeholder="common"></div>') +
     '<div class="btns"><button class="btn" id="keys">Keyboard shortcuts</button><button class="btn primary" id="save">Save</button></div>');
-  $$('[data-tool]', el).forEach(b => b.onclick = () => { el.remove(); const c = H.commands.find(c => c.id === b.dataset.tool); if (c) c.run(); });
+  el.dataset.settings = '1'; el.querySelector('.dialog').classList.add('settingsdlg');
+  const cur = () => (el.querySelector('.en-tab[aria-selected="true"]') || {}).dataset.settab;
+  const pick = (id, focus) => {
+    S.settab = id;
+    $$('.en-tab', el).forEach(b => { const on = b.dataset.settab === id; b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1; if (on && focus) b.focus(); });
+    $$('.setpanel', el).forEach(p => { p.hidden = p.id !== 'setpanel-' + id; });
+  };
+  $$('.en-tab', el).forEach(b => {
+    b.onclick = () => pick(b.dataset.settab);
+    b.onkeydown = ev => {
+      const ids = SETTAB_LIST.map(x => x[0]), at = ids.indexOf(b.dataset.settab);
+      const to = ev.key === 'ArrowRight' ? (at + 1) % ids.length : ev.key === 'ArrowLeft' ? (at - 1 + ids.length) % ids.length : ev.key === 'Home' ? 0 : ev.key === 'End' ? ids.length - 1 : -1;
+      if (to < 0) return; ev.preventDefault(); pick(ids[to], true);
+    };
+  });
+  S.settab = tab;
+  const on = el.querySelector('.en-tab[aria-selected="true"]'); if (on && on.scrollIntoView) on.scrollIntoView({ inline: 'nearest', block: 'nearest' });
+  $$('[data-tool]', el).forEach(b => b.onclick = () => { const c = H.commands.find(c => c.id === b.dataset.tool); if (!c) return; el.remove(); openFromSettings(b.querySelector('.sl-title').textContent, cur(), () => c.run()); });
   api('mcp').then(m => {
     const b = $('#mcpbox', el); if (!b) return;
     if (!m.enabled) { b.textContent = 'The MCP server is not running in this session.'; return; }
@@ -822,8 +861,8 @@ function settingsDialog() {
   $('#theme', el).value = s.theme; $('#density', el).value = s.density; $('#undo', el).value = s.undoSeconds; $('#imgs', el).checked = s.loadImages === 'true'; $('#notif', el).checked = s.notifications === 'true';
   const sia = d.signInApps || {};
   $('#sg_id', el).value = (sia.google || {}).clientId || ''; $('#sm_id', el).value = (sia.microsoft || {}).clientId || ''; $('#sm_ten', el).value = (sia.microsoft || {}).tenant || '';
-  $('#addacct', el).onclick = () => { el.remove(); addAccountDialog(); };
-  $('#keys', el).onclick = () => { el.remove(); helpDialog(); };
+  $('#addacct', el).onclick = () => { el.remove(); openFromSettings('Add an account', cur(), addAccountDialog); };
+  $('#keys', el).onclick = () => { const at = cur(); el.remove(); openFromSettings('Keyboard shortcuts', at, helpDialog); };
   $$('[data-reauth]', el).forEach(b => b.onclick = () => { const a = d.accounts.find(x => x.id === b.dataset.reauth); el.remove(); signInAgain(a); });
   $$('[data-signout]', el).forEach(b => b.onclick = async () => { const a = d.accounts.find(x => x.id === b.dataset.signout); if (confirm(t('Sign out of this account? Its mail stays on this computer, and you can sign in again later.'))) { try { await api('accounts/signout', { id: a.id }); toast(t('Signed out of {x}', { x: a.email })); } catch (e) { toast(e.message, { err: true }); } el.remove(); await refreshState(); render(); } });
   $$('[data-rm]', el).forEach(b => b.onclick = async () => { if (confirm(t('Remove this account and its saved mail from this computer? Mail on the server is not touched.'))) { await api('accounts/remove', { id: b.dataset.rm }); el.remove(); await refreshState(); go('role:inbox'); } });
@@ -835,6 +874,35 @@ function settingsDialog() {
     if ($('#notif', el).checked && window.Notification && Notification.permission === 'default') Notification.requestPermission();
     await refreshState(); el.remove(); render(); toast('Saved');
   };
+}
+
+// A page opened from Settings: the next dialog drawn (some tools fetch first, so it waits a few seconds for one) carries a back arrow and
+// the trail "Settings > <tab> > <page>". The arrow, the trail's Settings and Escape all go back to the tab it came from.
+function openFromSettings(title, tab, run) {
+  const mine = S.trail = { title, tab };
+  // A tool that cannot open (Server filters with no IMAP account says so in a toast) leaves the person where they were, in Settings.
+  setTimeout(() => { if (S.trail === mine) { S.trail = null; if (!$('.scrim')) settingsDialog(tab); } }, 2500);
+  run();
+}
+function settingsTrail(scrim, tr) {
+  scrim.dataset.trail = tr.tab;
+  const tabName = (SETTAB_LIST.find(x => x[0] === tr.tab) || SETTAB_LIST[0])[1];
+  const box = scrim.querySelector('.dialog'); box.classList.add('subpage');
+  const bar = document.createElement('div'); bar.className = 'settrail';
+  bar.innerHTML = '<button type="button" class="icon" data-settingsback aria-label="Back to Settings" title="Back to Settings">' + IC.back + '</button>' +
+    '<nav class="en-crumbs" aria-label="Breadcrumb"><ol><li><button type="button" class="crumblink" data-settingsback>' + esc(t('Settings')) + '</button></li><li><button type="button" class="crumblink" data-settingsback>' + esc(t(tabName)) + '</button></li><li><span aria-current="page">' + esc(t(tr.title)) + '</span></li></ol></nav>';
+  box.insertBefore(bar, box.firstChild);
+  bar.querySelectorAll('[data-settingsback]').forEach(b => b.onclick = () => backToSettings(scrim));
+  // Done and Cancel on a page opened from Settings go back to Settings too.
+  scrim.querySelectorAll('[data-close]').forEach(b => b.onclick = () => backToSettings(scrim));
+}
+function backToSettings(scrim) { const tab = scrim.dataset.trail; scrim.remove(); settingsDialog(tab); }
+// Escape closes the top dialog. A page opened from Settings goes back to Settings instead of away from it.
+function closeTopDialog() {
+  const all = $$('.scrim'), d = all[all.length - 1];
+  if (!d || d.dataset.sticky) return false;
+  if (d.dataset.trail) backToSettings(d); else d.remove();
+  return true;
 }
 
 // ---------- default app for office files and PDFs ----------

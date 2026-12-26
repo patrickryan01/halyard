@@ -610,5 +610,21 @@
 "Your channels and direct messages are Hearth's own chat, the same ones you see in Hearth, EmberOps and Thoth. Type your Hearth address and sign in with your Fireball account.": "قنواتك ورسائلك المباشرة هي دردشة Hearth نفسها، وهي ذاتها التي تراها في Hearth وEmberOps وThoth. اكتب عنوان Hearth الخاص بك وسجّل الدخول بحساب Fireball.",
 "Sign in with Vord": "تسجيل الدخول باستخدام Vord",
 "Finish signing in in your browser, then come back here.": "أكمل تسجيل الدخول في المتصفح ثم عد إلى هنا.",
-"Use a Hearth token instead": "استخدم رمز Hearth بدلاً من ذلك"
+"Use a Hearth token instead": "استخدم رمز Hearth بدلاً من ذلك",
+"Back to Settings": "العودة إلى الإعدادات",
+"The addresses you send from, and the signature each one adds.": "العناوين التي ترسل منها، والتوقيع الذي يضيفه كل عنوان.",
+"Sort, label or archive mail as it arrives.": "رتّب البريد أو ضع عليه وسومًا أو أرشفه فور وصوله.",
+"Canned replies you insert with a click.": "ردود جاهزة تدرجها بنقرة واحدة.",
+"Answer mail for you while you are away.": "يرد على البريد نيابةً عنك أثناء غيابك.",
+"Filters that run on the mail server, even when this app is closed.": "مرشحات تعمل على خادم البريد حتى عندما يكون هذا التطبيق مغلقًا.",
+"OpenPGP and S/MIME keys for signing and encrypting mail.": "مفاتيح OpenPGP وS/MIME لتوقيع البريد وتشفيره.",
+"Keep your calendar and contacts in step with a server.": "أبقِ تقويمك وجهات اتصالك متزامنة مع خادم.",
+"Bring in mail from an mbox file or a Thunderbird profile.": "استورد البريد من ملف mbox أو من ملف تعريف Thunderbird.",
+"Your address book.": "دفتر عناوينك.",
+"Your events and invitations.": "أحداثك ودعواتك.",
+"Language, read receipts, spelling, encryption defaults and updates.": "اللغة وإيصالات القراءة والتدقيق الإملائي وإعدادات التشفير الافتراضية والتحديثات.",
+"Sign in again, sign out, remove or add an account.": "سجّل الدخول من جديد أو سجّل الخروج أو أزل حسابًا أو أضف حسابًا.",
+"Notifications, conversations, images and archiving after a reply.": "الإشعارات والمحادثات والصور والأرشفة بعد الرد.",
+"Keep Halyard connected so new mail arrives on time.": "أبقِ Halyard متصلًا ليصل البريد الجديد في وقته.",
+"Open PDFs in Halyard by default.": "افتح ملفات PDF في Halyard افتراضيًا."
 }

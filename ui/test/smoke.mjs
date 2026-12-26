@@ -49,10 +49,10 @@ await pg.click('[data-draft]'); await pg.waitForSelector('.composer');
 must((await pg.locator('.composer .cfiles .att').count()) === 1, 'reopened draft shows its attachment');
 await pg.click('.composer [data-x]'); await idle(pg);
 // settings shows the MCP endpoint
-await pg.click('#settings'); await pg.waitForSelector('.dialog'); await idle(pg);
+await pg.click('#settings'); await pg.waitForSelector('.dialog'); await pg.click('[data-settab="mcp"]'); await idle(pg);
 must((await pg.locator('#mcpbox').innerText()).includes('/mcp'), 'settings shows the MCP endpoint');
 // add account: type an address, the provider is found. Gmail with no built-in client walks through an app password
-await pg.click('#addacct'); await pg.waitForSelector('#em');
+await pg.click('[data-settab="accounts"]'); await pg.click('#addacct'); await pg.waitForSelector('#em');
 await pg.fill('#em', 'someone@gmail.com'); await pg.click('#go'); await pg.waitForSelector('#pw');
 must((await pg.locator('#step').innerText()).includes('app password'), 'a Gmail address shows the app password steps');
 must((await pg.inputValue('#ih')) === 'imap.gmail.com' && (await pg.inputValue('#sh')) === 'smtp.gmail.com', 'Gmail servers are filled in');
@@ -62,7 +62,7 @@ must((await pg.locator('#oauth').innerText()).includes('Microsoft') && !(await p
 await pg.keyboard.press('Escape'); await pg.waitForSelector('#addacct', { state: 'detached' }).catch(() => {});
 await pg.click('#settings').catch(() => {}); await pg.waitForSelector('.dialog'); await idle(pg);
 // a customer's own Google sign-in app is set up in the app and kept
-await pg.click('#signinapps summary'); await pg.fill('#sg_id', 'smoke-id.apps.googleusercontent.com'); await pg.fill('#sg_sec', 'smoke-secret');
+await pg.click('[data-settab="signin"]'); await pg.fill('#sg_id', 'smoke-id.apps.googleusercontent.com'); await pg.fill('#sg_sec', 'smoke-secret');
 await pg.click('#save'); await idle(pg);
 const st = await (await fetch(url.replace(/\/\?.*/, '/api/state'), { headers: { 'X-Token': new URL(url).searchParams.get('token') } })).json();
 must(st.signInApps.google.clientId === 'smoke-id.apps.googleusercontent.com' && st.signInApps.google.hasSecret === true, 'the Google sign-in app is saved from Settings');
@@ -70,7 +70,7 @@ must(JSON.stringify(st).indexOf('smoke-secret') < 0, 'the saved secret never com
 await pg.click('#settings'); await pg.waitForSelector('.dialog'); await pg.click('#addacct'); await pg.waitForSelector('#em');
 await pg.fill('#em', 'someone@gmail.com'); await pg.click('#go'); await pg.waitForSelector('#oauth'); await pg.click('#adv summary'); await pg.waitForSelector('#cid');
 must((await pg.inputValue('#cid')) === 'smoke-id.apps.googleusercontent.com', 'account setup shows the saved Google client ID');
-await pg.keyboard.press('Escape');
+await pg.keyboard.press('Escape'); await pg.waitForSelector('.dialog.settingsdlg'); await pg.keyboard.press('Escape'); // the first Escape goes back to Settings, the second closes it
 // a theme change made elsewhere (the MCP server does this) reaches the open window without a reload
 const tk = new URL(url).searchParams.get('token');
 await fetch(url.replace(/\/\?.*/, '/api/settings'), { method: 'POST', headers: { 'X-Token': tk, 'Content-Type': 'application/json' }, body: JSON.stringify({ theme: 'dark' }) });

@@ -610,5 +610,21 @@
 "Your channels and direct messages are Hearth's own chat, the same ones you see in Hearth, EmberOps and Thoth. Type your Hearth address and sign in with your Fireball account.": "您的频道和私信就是 Hearth 的聊天，与您在 Hearth、EmberOps 和 Thoth 中看到的相同。输入您的 Hearth 地址，并用您的 Fireball 账号登录。",
 "Sign in with Vord": "使用 Vord 登录",
 "Finish signing in in your browser, then come back here.": "在浏览器中完成登录，然后回到这里。",
-"Use a Hearth token instead": "改用 Hearth 令牌"
+"Use a Hearth token instead": "改用 Hearth 令牌",
+"Back to Settings": "返回设置",
+"The addresses you send from, and the signature each one adds.": "你用来发信的地址，以及每个地址附加的签名。",
+"Sort, label or archive mail as it arrives.": "邮件到达时自动分类、加标签或归档。",
+"Canned replies you insert with a click.": "一键插入的预设回复。",
+"Answer mail for you while you are away.": "你不在时代你回复邮件。",
+"Filters that run on the mail server, even when this app is closed.": "在邮件服务器上运行的过滤器，即使此应用已关闭也有效。",
+"OpenPGP and S/MIME keys for signing and encrypting mail.": "用于签名和加密邮件的 OpenPGP 与 S/MIME 密钥。",
+"Keep your calendar and contacts in step with a server.": "让你的日历和联系人与服务器保持同步。",
+"Bring in mail from an mbox file or a Thunderbird profile.": "从 mbox 文件或 Thunderbird 配置文件导入邮件。",
+"Your address book.": "你的通讯录。",
+"Your events and invitations.": "你的日程和邀请。",
+"Language, read receipts, spelling, encryption defaults and updates.": "语言、已读回执、拼写检查、默认加密和更新。",
+"Sign in again, sign out, remove or add an account.": "重新登录、退出登录、移除或添加账户。",
+"Notifications, conversations, images and archiving after a reply.": "通知、对话、图片，以及回复后归档。",
+"Keep Halyard connected so new mail arrives on time.": "让 Halyard 保持连接，新邮件才能及时送达。",
+"Open PDFs in Halyard by default.": "默认用 Halyard 打开 PDF。"
 }
