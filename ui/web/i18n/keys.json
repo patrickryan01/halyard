@@ -571,5 +571,10 @@
 "{n} unread messages",
 "{n} waiting to send",
 "{x} account",
-"Join the meeting"
+"Join the meeting",
+"Loading mail: {done} of {total}",
+"Loading mail: {done}",
+"Loading {email}, now {folder}: {done} of {total} messages, {fd} of {ft} folders",
+"Loading {email}, now {folder}: {done} messages, {fd} of {ft} folders",
+"Your mail is still loading. It appears here as it arrives."
 ]

@@ -91,6 +91,8 @@ class Model : ViewModel() {
     var loading by mutableStateOf(false)
     var syncing by mutableStateOf(false)
     var syncText by mutableStateOf("")
+    /** While an account loads its mail page by page (a first sync of a big mailbox), how far it has got; empty otherwise. */
+    var loadText by mutableStateOf("")
     var openThread by mutableStateOf<Thr?>(null)
     var messages by mutableStateOf<List<Msg>>(emptyList())
     var draft by mutableStateOf<Draft?>(null)
@@ -250,6 +252,24 @@ class Model : ViewModel() {
         }
     }
 
+    private suspend fun loadLine(): String = try {
+        var done = 0
+        var total = 0
+        var any = false
+        for (a in Api.getObj("/api/syncstatus").optJSONArray("accounts")?.objects() ?: emptyList()) {
+            val g = a.optJSONObject("progress") ?: continue
+            if (!a.optBoolean("syncing")) continue
+            any = true
+            done += g.optInt("messages")
+            total += g.optInt("messagesTotal")
+        }
+        when {
+            !any -> ""
+            total > done -> t("Loading mail: {done} of {total}").replace("{done}", "%,d".format(done)).replace("{total}", "%,d".format(total))
+            else -> t("Loading mail: {done}").replace("{done}", "%,d".format(done))
+        }
+    } catch (_: Exception) { "" }
+
     private fun pollEvents() {
         poller?.cancel()
         poller = viewModelScope.launch {
@@ -266,6 +286,7 @@ class Model : ViewModel() {
                             "error" -> if (e.str("text").isNotEmpty()) syncText = e.str("text")
                         }
                     }
+                    if (evs.any { it.str("type") in setOf("syncing", "synced", "syncdone") }) loadText = loadLine()
                     if (changed) { refreshState(); if (openThread == null) reload() }
                 } catch (_: Exception) { delay(3000) }
             }

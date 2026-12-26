@@ -205,6 +205,7 @@
 "Italic": "Kursiv",
 "JMAP server": "JMAP-Server",
 "JMAP server address": "Adresse des JMAP-Servers",
+"Join the meeting": "An der Besprechung teilnehmen",
 "Keep an icon in the notification area, and keep running when the window is closed": "Symbol im Infobereich behalten und weiterlaufen, wenn das Fenster geschlossen wird",
 "Keep this key": "Diesen Schlüssel behalten",
 "Key saved.": "Schlüssel gespeichert.",
@@ -222,6 +223,10 @@
 "List each message on its own": "Jede Nachricht einzeln auflisten",
 "Load images": "Bilder laden",
 "Load more": "Mehr laden",
+"Loading mail: {done}": "Post wird geladen: {done}",
+"Loading mail: {done} of {total}": "Post wird geladen: {done} von {total}",
+"Loading {email}, now {folder}: {done} messages, {fd} of {ft} folders": "{email} wird geladen, jetzt {folder}: {done} Nachrichten, {fd} von {ft} Ordnern",
+"Loading {email}, now {folder}: {done} of {total} messages, {fd} of {ft} folders": "{email} wird geladen, jetzt {folder}: {done} von {total} Nachrichten, {fd} von {ft} Ordnern",
 "Loading...": "Lädt ...",
 "MCP server": "MCP-Server",
 "Mail": "Post",
@@ -541,6 +546,7 @@
 "You mentioned an attachment but none is attached. Send anyway?": "Sie haben einen Anhang erwähnt, aber keiner ist angehängt. Trotzdem senden?",
 "Your answer was sent to {x}.": "Ihre Antwort wurde an {x} gesendet.",
 "Your files stay in Hearth, organized by department and folder. Make a token in Hearth (Settings, API tokens), then paste it here with your Hearth address.": "Ihre Dateien bleiben in Hearth, geordnet nach Abteilung und Ordner. Erstellen Sie in Hearth ein Token (Einstellungen, API-Tokens) und fügen Sie es hier mit der Hearth-Adresse ein.",
+"Your mail is still loading. It appears here as it arrives.": "Ihre Post wird noch geladen. Sie erscheint hier, sobald sie ankommt.",
 "Your name": "Ihr Name",
 "all": "alle",
 "any": "mindestens eine",
@@ -570,6 +576,5 @@
 "{n} selected": "{n} ausgewählt",
 "{n} unread messages": "{n} ungelesene Nachrichten",
 "{n} waiting to send": "{n} warten auf das Senden",
-"{x} account": "{x}-Konto",
-"Join the meeting": "An der Besprechung teilnehmen"
+"{x} account": "{x}-Konto"
 }

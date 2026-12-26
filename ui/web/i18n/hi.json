@@ -205,6 +205,7 @@
 "Italic": "तिरछा",
 "JMAP server": "JMAP सर्वर",
 "JMAP server address": "JMAP सर्वर का पता",
+"Join the meeting": "मीटिंग में शामिल हों",
 "Keep an icon in the notification area, and keep running when the window is closed": "सूचना क्षेत्र में आइकन रखें और विंडो बंद होने पर भी चलते रहें",
 "Keep this key": "यह कुंजी रखें",
 "Key saved.": "कुंजी सहेजी गई।",
@@ -222,6 +223,10 @@
 "List each message on its own": "हर संदेश अलग सूचीबद्ध करें",
 "Load images": "चित्र लोड करें",
 "Load more": "और लोड करें",
+"Loading mail: {done}": "मेल लोड हो रहा है: {done}",
+"Loading mail: {done} of {total}": "मेल लोड हो रहा है: {total} में से {done}",
+"Loading {email}, now {folder}: {done} messages, {fd} of {ft} folders": "{email} लोड हो रहा है, अभी {folder}: {done} संदेश, {ft} में से {fd} फ़ोल्डर",
+"Loading {email}, now {folder}: {done} of {total} messages, {fd} of {ft} folders": "{email} लोड हो रहा है, अभी {folder}: {total} में से {done} संदेश, {ft} में से {fd} फ़ोल्डर",
 "Loading...": "लोड हो रहा है...",
 "MCP server": "MCP सर्वर",
 "Mail": "मेल",
@@ -541,6 +546,7 @@
 "You mentioned an attachment but none is attached. Send anyway?": "आपने संलग्न फ़ाइल का ज़िक्र किया, पर कुछ संलग्न नहीं है। फिर भी भेजें?",
 "Your answer was sent to {x}.": "आपका उत्तर {x} को भेज दिया गया।",
 "Your files stay in Hearth, organized by department and folder. Make a token in Hearth (Settings, API tokens), then paste it here with your Hearth address.": "आपकी फ़ाइलें विभाग और फ़ोल्डर के अनुसार व्यवस्थित होकर Hearth में ही रहती हैं। Hearth में टोकन बनाएँ (सेटिंग, API टोकन) और उसे Hearth के पते के साथ यहाँ चिपकाएँ।",
+"Your mail is still loading. It appears here as it arrives.": "आपका मेल अभी लोड हो रहा है। जैसे-जैसे आता है, यहाँ दिखता जाता है।",
 "Your name": "आपका नाम",
 "all": "सभी",
 "any": "कोई एक",
@@ -570,6 +576,5 @@
 "{n} selected": "{n} चुने गए",
 "{n} unread messages": "{n} अपठित संदेश",
 "{n} waiting to send": "{n} भेजे जाने की प्रतीक्षा में",
-"{x} account": "{x} खाता",
-"Join the meeting": "मीटिंग में शामिल हों"
+"{x} account": "{x} खाता"
 }

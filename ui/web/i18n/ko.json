@@ -205,6 +205,7 @@
 "Italic": "기울임",
 "JMAP server": "JMAP 서버",
 "JMAP server address": "JMAP 서버 주소",
+"Join the meeting": "회의 참가",
 "Keep an icon in the notification area, and keep running when the window is closed": "알림 영역에 아이콘을 두고, 창을 닫아도 계속 실행",
 "Keep this key": "이 키 보관",
 "Key saved.": "키를 저장했습니다.",
@@ -222,6 +223,10 @@
 "List each message on its own": "메시지를 하나씩 따로 표시",
 "Load images": "이미지 불러오기",
 "Load more": "더 불러오기",
+"Loading mail: {done}": "메일 불러오는 중: {done}개",
+"Loading mail: {done} of {total}": "메일 불러오는 중: {total}개 중 {done}개",
+"Loading {email}, now {folder}: {done} messages, {fd} of {ft} folders": "{email} 불러오는 중, 현재 {folder}: 메시지 {done}개, 폴더 {ft}개 중 {fd}개",
+"Loading {email}, now {folder}: {done} of {total} messages, {fd} of {ft} folders": "{email} 불러오는 중, 현재 {folder}: 메시지 {total}개 중 {done}개, 폴더 {ft}개 중 {fd}개",
 "Loading...": "불러오는 중...",
 "MCP server": "MCP 서버",
 "Mail": "메일",
@@ -541,6 +546,7 @@
 "You mentioned an attachment but none is attached. Send anyway?": "첨부 파일을 언급했지만 첨부된 것이 없습니다. 그래도 보낼까요?",
 "Your answer was sent to {x}.": "내 답변을 {x}에게 보냈습니다.",
 "Your files stay in Hearth, organized by department and folder. Make a token in Hearth (Settings, API tokens), then paste it here with your Hearth address.": "파일은 부서와 폴더별로 정리되어 Hearth에 그대로 남습니다. Hearth(설정, API 토큰)에서 토큰을 만들고 Hearth 주소와 함께 여기에 붙여 넣으세요.",
+"Your mail is still loading. It appears here as it arrives.": "메일을 아직 불러오는 중입니다. 도착하는 대로 여기에 표시됩니다.",
 "Your name": "내 이름",
 "all": "모두",
 "any": "하나라도",
@@ -570,6 +576,5 @@
 "{n} selected": "{n}개 선택됨",
 "{n} unread messages": "읽지 않은 메시지 {n}개",
 "{n} waiting to send": "{n}개 전송 대기 중",
-"{x} account": "{x} 계정",
-"Join the meeting": "회의 참가"
+"{x} account": "{x} 계정"
 }

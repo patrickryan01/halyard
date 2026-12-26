@@ -22,6 +22,9 @@ a{color:var(--accent)}
 #syncbtn.spin svg{animation:syncspin 1s linear infinite;fill:var(--accent,var(--text))}
 @keyframes syncspin{to{transform:rotate(-360deg)}}
 @media (max-width:620px){.synclbl{display:none}}
+.loadbar{display:flex;flex-direction:column;gap:6px;padding:8px 16px;font-size:12px;color:var(--muted);border-bottom:1px solid var(--line)}
+.loadbar i{display:block;height:3px;border-radius:2px;background:var(--line);overflow:hidden}
+.loadbar b{display:block;height:100%;background:var(--accent,var(--text));transition:width .4s}
 .main{flex:1;display:flex;min-height:0}
 .side{width:248px;flex:none;padding:6px 8px 14px;overflow:auto}
 .compose-btn{display:flex;align-items:center;gap:12px;background:var(--accent-soft);color:var(--text);font-weight:600;border-radius:16px;padding:14px 22px;margin:4px 0 14px;box-shadow:0 1px 3px rgba(0,0,0,.12)}
