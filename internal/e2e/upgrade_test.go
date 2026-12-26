@@ -40,7 +40,7 @@ func startDaemon(t *testing.T, bin, dir string) *daemon {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cmd.Stderr = io.Discard
+	cmd.Stderr = os.Stderr
 	if err := cmd.Start(); err != nil {
 		t.Fatal(err)
 	}
@@ -153,6 +153,9 @@ func TestUpgradeKeepsEverySetting(t *testing.T) {
 		ver, bin, _ := strings.Cut(spec, "=")
 		t.Run(ver, func(t *testing.T) {
 			dir := filepath.Join(t.TempDir(), "halyard")
+			if err := os.MkdirAll(dir, 0o700); err != nil {
+				t.Fatal(err)
+			}
 			add := map[string]any{"kind": "imap", "email": "bob@lab.test", "password": "labpass-bob", "imapHost": host, "imapPort": portN, "imapSecurity": "ssl",
 				"smtpHost": host, "smtpPort": 18465, "smtpSecurity": "ssl", "skipVerify": true}
 			old := startDaemon(t, bin, dir)
