@@ -89,6 +89,18 @@ func TestBigMailboxSurvivesCutConnections(t *testing.T) {
 	t.Cleanup(func() { plugin.RedialBase = time.Second })
 	cut := newCutter(t, net.JoinHostPort(host, port), 4, 400<<10)
 	e, st := newEngine(t)
+	// every error the person would have seen while the pass ran: a pass that ends in an error, even one the next try mends, is the bug
+	events, _ := e.Subscribe()
+	var errs atomic.Int32
+	var firstErr atomic.Value
+	go func() {
+		for ev := range events {
+			if ev.Type == "error" {
+				errs.Add(1)
+				firstErr.CompareAndSwap(nil, ev.Text)
+			}
+		}
+	}()
 	set := imapSettings(host)
 	_, pport, _ := net.SplitHostPort(cut.ln.Addr().String())
 	set["imap_host"], set["imap_port"] = "127.0.0.1", pport
@@ -120,6 +132,9 @@ func TestBigMailboxSurvivesCutConnections(t *testing.T) {
 	}
 	if total() < n {
 		t.Fatalf("only %d of %d messages came in", total(), n)
+	}
+	if errs.Load() > 0 {
+		t.Fatalf("the pass reported %d errors while it ran, the first: %v", errs.Load(), firstErr.Load())
 	}
 	if acct.LastError != "" {
 		t.Fatalf("the pass ended with an error the person would see: %q", acct.LastError)
