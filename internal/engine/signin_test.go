@@ -20,6 +20,7 @@ type authProv struct {
 	sec  plugin.Secrets
 	want *string
 	who  *string
+	seen *[]string // the sync states this provider was asked to continue from
 }
 
 func (a *authProv) ok() error {
@@ -42,6 +43,7 @@ func (a *authProv) Sync(ctx context.Context, state string) (plugin.SyncResult, e
 	if err := a.ok(); err != nil {
 		return plugin.SyncResult{}, err
 	}
+	*a.seen = append(*a.seen, state)
 	return a.scripted.Sync(ctx, state)
 }
 
@@ -56,10 +58,11 @@ func TestSignInAgainAndSignOut(t *testing.T) {
 	e := New(st, &secret.Store{Dir: t.TempDir(), NoKeyring: true})
 	who := "me@x.test"
 	want := "pw1"
+	var states []string
 	prov := &scripted{}
 	prov.add(msg("kept", "bob@x.test", time.Hour, false))
 	e.Factory = func(a mailtypes.Account, s plugin.Secrets) (plugin.Provider, error) {
-		return &authProv{scripted: scripted{msgs: append([]mailtypes.Message(nil), prov.msgs...)}, sec: s, want: &want, who: &who}, nil
+		return &authProv{scripted: scripted{msgs: append([]mailtypes.Message(nil), prov.msgs...)}, sec: s, want: &want, who: &who, seen: &states}, nil
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -111,6 +114,12 @@ func TestSignInAgainAndSignOut(t *testing.T) {
 		t.Fatal("password accounts take any address the server vouches for:", err)
 	}
 	who = "me@x.test"
+	// the sign in again picked up where the sync left off: every pass after the first one continued from a saved state, none started over
+	for i, st := range states {
+		if i > 0 && st == "" {
+			t.Fatalf("pass %d of the sync started from nothing after a sign in again: %q", i, states)
+		}
+	}
 	// sign out: the secret goes, the mail stays, the account asks for a sign in
 	n := func() int { c, _ := st.CountThreads(store.ListQuery{Folder: "role:inbox"}); return c }
 	before := n()
