@@ -255,12 +255,19 @@ func (s *Server) write(d *Doc, p, format string, becomes bool) (Info, error) {
 
 func (s *Server) writeBody(d *Doc, p, format string, becomes bool, body string) (Info, error) {
 	d.mu.Lock()
-	rev := d.Rev
+	rev, from := d.Rev, d.Path
 	if body == "" {
 		body = d.Body
 	}
 	d.mu.Unlock()
-	out, _, err := d.render(body, format)
+	// a save back onto the file the document was opened from keeps every part of that file the edit did not touch
+	var cur []byte
+	if from != "" && p == from && Ext(p) == format {
+		if st, err := os.Stat(p); err == nil && !st.IsDir() && st.Size() <= maxFile {
+			cur, _ = os.ReadFile(p)
+		}
+	}
+	out, _, err := d.render(body, format, cur)
 	if err != nil {
 		return Info{}, err
 	}
@@ -652,7 +659,7 @@ func (s *Server) export(w http.ResponseWriter, r *http.Request) {
 		body = d.Body
 		d.mu.Unlock()
 	}
-	out, mt, err := d.render(body, format)
+	out, mt, err := d.render(body, format, nil)
 	if err != nil || mt == "" {
 		writeJSON(w, 500, map[string]string{"error": "could not make that file"})
 		return
