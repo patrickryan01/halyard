@@ -48,6 +48,17 @@ func Stamp(pdf []byte, page int, img []byte, x, y, w, h, rot float64) ([]byte, e
 	if w <= 0 || h <= 0 || cfg.Width == 0 {
 		return nil, errors.New("the signature has no size")
 	}
+	ctx, err := signedContext(pdf)
+	if err != nil {
+		return nil, err
+	}
+	if ctx != nil {
+		// a signature covers the bytes of the file as they were: the picture is added after them, and the file before it is left exactly as it was
+		if page < 1 || page > ctx.PageCount {
+			return nil, errors.New("that page is not in the PDF")
+		}
+		return stampSigned(pdf, ctx, page, img, x, y, w, h, rot)
+	}
 	dims, err := api.PageDims(context.Background(), bytes.NewReader(pdf), conf())
 	if err != nil {
 		return nil, err
