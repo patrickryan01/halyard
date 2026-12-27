@@ -133,7 +133,7 @@ func newDeck(title string) *Doc {
 }
 
 // renderSheet writes a sheet body as a file. A formula that reads the web (IMPORTDATA and the like) shows what the web says now when it can be reached.
-func (d *Doc) renderSheet(body, format string) ([]byte, error) {
+func (d *Doc) renderSheet(body, format string, cur []byte) ([]byte, error) {
 	g, err := sheets.Parse(body)
 	if err != nil {
 		return nil, errors.New("this sheet could not be read")
@@ -149,7 +149,7 @@ func (d *Doc) renderSheet(body, format string) ([]byte, error) {
 	}
 	switch format {
 	case "xlsx":
-		return g.XLSX()
+		return g.XLSXOnto(cur)
 	case "ods":
 		return g.ODS()
 	case "csv":
@@ -165,14 +165,14 @@ func (d *Doc) renderSheet(body, format string) ([]byte, error) {
 }
 
 // renderDeck writes a presentation body as a file.
-func (d *Doc) renderDeck(body, format string) ([]byte, error) {
+func (d *Doc) renderDeck(body, format string, cur []byte) ([]byte, error) {
 	dk, err := slides.Parse(body)
 	if err != nil {
 		return nil, errors.New("this presentation could not be read")
 	}
 	switch format {
 	case "pptx":
-		return dk.PPTX()
+		return dk.PPTXOnto(cur)
 	case "odp":
 		return dk.ODP()
 	case "pdf":

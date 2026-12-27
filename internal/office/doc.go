@@ -221,14 +221,15 @@ func (m *images) Fetch(src string) ([]byte, string, bool) {
 	return f.Data, f.Type, true
 }
 
-// render writes a document body in a format, and says the file's MIME type.
-func (d *Doc) render(body, format string) ([]byte, string, error) {
+// render writes a document body in a format, and says the file's MIME type. cur is the file the document was opened from when this save goes back onto it:
+// what the edit did not touch (styles, theme, layouts, headers, fonts, pictures, slides nobody changed) is carried over from it byte for byte.
+func (d *Doc) render(body, format string, cur []byte) ([]byte, string, error) {
 	switch d.Kind {
 	case KindSheet:
-		out, err := d.renderSheet(body, format)
+		out, err := d.renderSheet(body, format, cur)
 		return out, mimeOf[format], err
 	case KindDeck:
-		out, err := d.renderDeck(body, format)
+		out, err := d.renderDeck(body, format, cur)
 		return out, mimeOf[format], err
 	}
 	doc, err := docexport.Parse(body)
@@ -239,7 +240,7 @@ func (d *Doc) render(body, format string) ([]byte, string, error) {
 	var out []byte
 	switch format {
 	case "docx":
-		out, err = docexport.DOCX(doc, d.Title, imgs)
+		out, err = docexport.DOCXOnto(doc, d.Title, imgs, cur)
 	case "odt":
 		out, err = docexport.ODT(doc, d.Title, imgs)
 	case "rtf":
