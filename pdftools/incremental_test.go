@@ -136,14 +136,26 @@ func signatureVerifies(t *testing.T, pdf []byte) error {
 		return errors.New("the byte range runs past the file")
 	}
 	content := append(append([]byte{}, pdf[r[0]:r[0]+r[1]]...), pdf[r[2]:r[2]+r[3]]...)
-	hexv := strings.TrimRight(string(pdf[r[1]+1:r[2]-1]), "0")
-	if len(hexv)%2 == 1 {
-		hexv += "0"
-	}
-	var der []byte
+	hexv := string(pdf[r[1]+1 : r[2]-1])
+	var all []byte
 	for i := 0; i+1 < len(hexv); i += 2 {
 		v, _ := strconv.ParseUint(hexv[i:i+2], 16, 8)
-		der = append(der, byte(v))
+		all = append(all, byte(v))
+	}
+	// the value is padded with zeros to the room the file left for it, so its own length is read from its header, never from where the zeros start
+	der := all
+	if len(all) > 2 && all[0] == 0x30 {
+		n, off := int(all[1]), 2
+		if all[1]&0x80 != 0 {
+			k := int(all[1] & 0x7f)
+			n, off = 0, 2+k
+			for _, c := range all[2 : 2+k] {
+				n = n<<8 | int(c)
+			}
+		}
+		if off+n <= len(all) {
+			der = all[:off+n]
+		}
 	}
 	p7, err := pkcs7.Parse(der)
 	if err != nil {
