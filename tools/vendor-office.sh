@@ -23,7 +23,7 @@ mkdir -p "$D/docexport"; for f in "$H"/internal/docexport/*.go; do case $f in *_
 # the Office package helper the three converters write a changed file with (carry every untouched part through byte for byte), and the documents' test files that read it
 rm -rf "$D/opc"; mkdir -p "$D/opc"; cp "$H"/internal/opc/*.go "$D/opc/"
 [ -d "$H/internal/docexport/testdata" ] && { rm -rf "$D/docexport/testdata"; cp -r "$H/internal/docexport/testdata" "$D/docexport/"; }
-for f in "$H"/internal/docexport/docxonto_test.go "$H"/internal/docexport/docxcarry_test.go; do [ -e "$f" ] && cp "$f" "$D/docexport/"; done
+for f in "$H"/internal/docexport/docxonto_test.go "$H"/internal/docexport/docxcarry_test.go "$H"/internal/docexport/docxgaps_test.go; do [ -e "$f" ] && cp "$f" "$D/docexport/"; done
 sed -i "s#github.com/Embernet-ai/hearth/internal/#github.com/patrickryan01/halyard/internal/office/#g" "$D"/docexport/*.go
 printf 'Hearth %s (%s)\nrefresh with tools/vendor-office.sh\n' "$(git -C "$H" rev-parse HEAD)" "$(git -C "$H" log -1 --format=%cs)" > "$D/static/VENDOR.txt"
 echo vendored from $(git -C "$H" rev-parse --short HEAD)

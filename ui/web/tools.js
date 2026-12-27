@@ -72,7 +72,7 @@ H.tools.add({
       open.push(entry); tabs.append(tab); hosts.append(host); slim();
       tab.onclick = e => { const i = open.indexOf(entry); if (e.target === x) { open.splice(i, 1); tab.remove(); host.remove(); URL.revokeObjectURL(url); slim(); if (!open.length) hosts.innerHTML = '<div class="empty"><div><h2 style="font-weight:500">No PDF open</h2></div></div>'; else pick(Math.max(0, i - 1)); } else pick(i); };
       pick(open.length - 1);
-      try { const viewer = await mountPdf(host, url); if (meta && meta.hearthId) addHearthSave(host, viewer, meta, file.name); } catch (e) { toast(t('Could not open {x}', { x: file.name }), { err: true }); tab.onclick({ target: x }); }
+      try { const viewer = await mountPdf(host, url); if (meta && meta.hearthId) addHearthSave(host, viewer, meta, file.name, file); } catch (e) { toast(t('Could not open {x}', { x: file.name }), { err: true }); tab.onclick({ target: x }); }
     }
     const input = root.querySelector('[data-pdffile]');
     root.querySelector('[data-openpdf]').onclick = () => input.click();
@@ -97,7 +97,7 @@ if (window.runtime && window.runtime.EventsOn) window.runtime.EventsOn('openpdf'
 cmd('tool-pdf-open', 'Open a PDF', 'Ctrl+O', () => { H.tools.show('pdf'); if (H.tools.openPdfDialog) H.tools.openPdfDialog(); });
 
 // A PDF opened from Hearth Files gets a Save to Hearth button that puts the edited file back on the same file in Hearth.
-function addHearthSave(host, viewer, meta, name) {
+function addHearthSave(host, viewer, meta, name, file) {
   const b = document.createElement('button');
   b.className = 'btn primary hearthsave'; b.textContent = 'Save to Hearth';
   host.style.position = 'relative'; host.append(b);
@@ -106,6 +106,11 @@ function addHearthSave(host, viewer, meta, name) {
     try {
       const reg = await viewer.registry;
       const data = await reg.getPlugin('export').provides().saveAsCopy().toPromise();
+      // a signed PDF is saved as the file it was with the change added after it, so its signature stays valid; a change inside a signed field, or a save that
+      // would void a signature, is refused here with the words that say so
+      const orig = new Uint8Array(await file.arrayBuffer());
+      const chk = await fetch('/api/office/pdfcheck?n=' + orig.length, { method: 'POST', body: new Blob([orig, data]), headers: TOKEN ? { 'X-Token': TOKEN } : {} });
+      if (!chk.ok) { const cj = await chk.json().catch(() => ({})); throw new Error(cj.error || 'could not check the PDF before saving it'); }
       const r = await fetch('/api/hearth/save?id=' + encodeURIComponent(meta.hearthId) + '&name=' + encodeURIComponent(name), { method: 'POST', body: new Blob([data], { type: 'application/pdf' }), headers: TOKEN ? { 'X-Token': TOKEN } : {} });
       const j = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(j.error || 'could not save it');
