@@ -3,6 +3,7 @@ package ai.embernet.halyard
 import android.annotation.SuppressLint
 import android.content.Intent
 import android.net.Uri
+import android.view.ViewGroup
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
@@ -85,6 +86,9 @@ fun ChatScreen(m: Model) {
         "offline" -> Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) { Text(t("Hearth is not reachable. Chat is back the moment Hearth is.")) }
         else -> AndroidView(modifier = Modifier.fillMaxSize().statusBarsPadding(), factory = { c ->
             WebView(c).apply {
+                // a WebView with no layout parameters of its own is measured as if its height were open, and the page then sees a viewport 0 high:
+                // every 100vh and 100dvh in Hearth's chat came out as 0 and the channel list and the messages collapsed to nothing
+                layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
                 settings.javaScriptEnabled = true
                 settings.domStorageEnabled = true
                 settings.mediaPlaybackRequiresUserGesture = true
