@@ -85,8 +85,8 @@ fun ChatScreen(m: Model) {
         }
         "offline" -> Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) { Text(t("Hearth is not reachable. Chat is back the moment Hearth is.")) }
         else -> // Android 15 draws every app edge to edge and ignores adjustResize, so the soft keyboard sat on top of the page and hid the message box:
-        // imePadding shrinks the page by whatever the keyboard covers (the tab bar's own height is already consumed above it)
-        AndroidView(modifier = Modifier.fillMaxSize().statusBarsPadding().imePadding(), factory = { c ->
+        // imePadding shrinks the page by whatever the keyboard covers and navigationBarsPadding keeps the message box clear of the gesture bar on the rail layout (the tab bar on a phone already consumed that inset above)
+        AndroidView(modifier = Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding(), factory = { c ->
             WebView(c).apply {
                 // a WebView with no layout parameters of its own is measured as if its height were open, and the page then sees a viewport 0 high:
                 // every 100vh and 100dvh in Hearth's chat came out as 0 and the channel list and the messages collapsed to nothing
