@@ -404,3 +404,74 @@ func signedContext(pdf []byte) (*model.Context, error) {
 	}
 	return ctx, nil
 }
+
+// VerifyEdit says whether saved is a fair save of original, the file as it was opened. A PDF with no signature is any change at all. A signed one must come back as
+// the original bytes with the change added after them, because a signature covers the bytes that were there when it was made, and nothing added may land in a
+// field that has been signed. The error says in plain words what to do.
+func VerifyEdit(original, saved []byte) error {
+	octx, err := signedContext(original)
+	if err != nil || octx == nil {
+		return err
+	}
+	if bytes.Equal(original, saved) {
+		return nil
+	}
+	if octx.Encrypt != nil {
+		return ErrLocked
+	}
+	if certifiedNoChanges(octx) {
+		return ErrCertified
+	}
+	if !bytes.HasPrefix(saved, original) {
+		return ErrRewritten
+	}
+	sctx, err := api.ReadAndValidate(context.Background(), bytes.NewReader(saved), conf())
+	if err != nil {
+		return fmt.Errorf("the edited PDF could not be read back, so it was not saved: %w", err)
+	}
+	// every object the update added or changed, and for each annotation among them the page it sits on
+	added := map[int]bool{}
+	for nr, e := range sctx.XRefTable.Table {
+		if e == nil || e.Free || e.Offset == nil || *e.Offset < int64(len(original)) {
+			continue
+		}
+		if o, ok := octx.XRefTable.Table[nr]; ok && o != nil && o.Object != nil && e.Object != nil && o.Object.PDFString() == e.Object.PDFString() {
+			continue
+		}
+		added[nr] = true
+	}
+	xt := sctx.XRefTable
+	for p := 1; p <= sctx.PageCount; p++ {
+		pd, _, _, err := xt.PageDict(context.Background(), p, false)
+		if err != nil || pd == nil {
+			continue
+		}
+		refs, _ := xt.DereferenceArray(pd["Annots"])
+		for _, a := range refs {
+			ir, ok := a.(types.IndirectRef)
+			if !ok || !added[ir.ObjectNumber.Value()] {
+				continue
+			}
+			ad, _ := xt.DereferenceDict(ir)
+			if ad == nil {
+				continue
+			}
+			if ft, _ := xt.Dereference(ad["FT"]); ft != nil {
+				if n, ok := ft.(types.Name); ok && n.Value() == "Sig" {
+					continue // a signature field the update carries along is the field itself
+				}
+			}
+			r := nums(sctx, ad["Rect"])
+			if len(r) != 4 {
+				continue
+			}
+			if signedFieldOn(sctx, pd, math.Min(r[0], r[2]), math.Min(r[1], r[3]), math.Max(r[0], r[2]), math.Max(r[1], r[3])) {
+				return ErrSignedField
+			}
+		}
+	}
+	return nil
+}
+
+// ErrRewritten is returned when a signed PDF came back from the editor as a whole new file, which would void its signature.
+var ErrRewritten = errors.New("this PDF is signed and the editor wrote it out as a new file, which would void the signature; it was not saved")

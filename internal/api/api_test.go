@@ -93,3 +93,21 @@ func TestSavedSignInAppIsUsed(t *testing.T) {
 	}
 	s.pending[id].p.Cancel()
 }
+
+func TestPDFCheckAnswersForTheEditorsSave(t *testing.T) {
+	s, _ := newServer(t)
+	post := func(q, body string) *httptest.ResponseRecorder {
+		rr := httptest.NewRecorder()
+		s.Handler().ServeHTTP(rr, httptest.NewRequest("POST", "/api/office/pdfcheck"+q, strings.NewReader(body)))
+		return rr
+	}
+	if rr := post("?n=3", "abcdef"); rr.Code != 200 {
+		t.Fatalf("a PDF with no signature is refused: %d %s", rr.Code, rr.Body)
+	}
+	if rr := post("?n=99", "abc"); rr.Code != 400 {
+		t.Fatalf("a length past the body gave %d", rr.Code)
+	}
+	if rr := post("", "abc"); rr.Code != 400 {
+		t.Fatalf("no length gave %d", rr.Code)
+	}
+}
