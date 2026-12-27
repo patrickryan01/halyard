@@ -50,9 +50,12 @@ for (const [q, extra] of [['identities', null], ['filters', 'rlnew'], ['template
   await pg.keyboard.press('Escape'); await pg.keyboard.press('Escape'); await idle(pg);
 }
 // the add-account screen for each kind of address
+// An address that is not a known provider is looked up over the network (mail exchanger, JMAP, autoconfig, SRV, common host names), which takes as long as the
+// resolver takes, so the step waits for its own result: the Continue button is back and the step for that address is drawn. The page's general idle wait still follows.
+const stepShown = pg => pg.waitForFunction(() => !document.querySelector('#go .spin') && document.querySelector('#step') && document.querySelector('#step').children.length > 0, null, { timeout: 180000 });
 await pg.click('#settings'); await idle(pg); await grab();
 await pg.click('#signinapps summary').catch(() => {}); await idle(pg); await grab();
 await pg.click('#addacct'); await pg.waitForSelector('#em'); await grab();
-for (const addr of ['a@gmail.com', 'a@outlook.com', 'a@lab.test']) { await pg.fill('#em', addr); await pg.click('#go'); await idle(pg); await grab(); await pg.click('details summary').catch(() => {}); await grab(); }
+for (const addr of ['a@gmail.com', 'a@outlook.com', 'a@lab.test']) { await pg.fill('#em', addr); await pg.click('#go'); await stepShown(pg); await idle(pg); await grab(); await pg.click('details summary').catch(() => {}); await grab(); }
 await b.close(); p.kill();
 console.log(JSON.stringify([...seen].sort(), null, 0));
