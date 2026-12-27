@@ -1,2 +1,2 @@
-Hearth f80b0253f9160dff1886565c275ac814df8f2559 (2026-12-26)
+Hearth a065b8cca5f5ca60be5ea2ce127db3b265f37f14 (2026-12-26)
 refresh with tools/vendor-office.sh
