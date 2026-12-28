@@ -92,6 +92,7 @@ fun SettingsScreen(m: Model) {
                         modifier = Modifier.clickableRow { if (!exempt) ctx.startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + ctx.packageName)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) })
                 }
                 SetSec.DefaultApp -> DefaultAppRow(m)
+                SetSec.About -> AboutPanel()
             }
         }
     }
@@ -111,6 +112,7 @@ private enum class SetSec(val title: String, val note: String) {
     Mail("Mail", "Notifications, conversations, images and archiving after a reply."),
     Background("New mail while the app is closed", "Keep Halyard connected so new mail arrives on time."),
     DefaultApp("Default app", "Open PDFs in Halyard by default."),
+    About("About Halyard", "Version, license and the software Halyard is built with."),
 }
 
 private fun kindName(k: String) = when (k) { "google" -> "Gmail"; "microsoft" -> "Microsoft"; "imap" -> "IMAP"; "pop3" -> "POP3"; "jmap" -> "JMAP"; else -> k }

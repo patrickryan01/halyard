@@ -787,7 +787,7 @@ async function signInAgain(a) {
 // Settings is one dialog with a row of tabs, a section to a tab, the same shape as Hearth's Settings page. The Mail tools tab is a plain list of
 // rows with a title and a one line note, and each row opens its own page with a way back: an arrow, "Settings > Mail tools > Identities and
 // signatures" as a breadcrumb, and Escape.
-const SETTAB_LIST = [['accounts', 'Accounts'], ['appearance', 'Appearance'], ['behavior', 'Behavior'], ['defaultapp', 'Default app'], ['mcp', 'MCP server'], ['tools', 'Mail tools'], ['signin', 'Advanced: sign-in apps']];
+const SETTAB_LIST = [['accounts', 'Accounts'], ['appearance', 'Appearance'], ['behavior', 'Behavior'], ['defaultapp', 'Default app'], ['mcp', 'MCP server'], ['tools', 'Mail tools'], ['signin', 'Advanced: sign-in apps'], ['about', 'About Halyard']];
 const MAIL_TOOLS = [
   ['identities', 'Identities and signatures', 'The addresses you send from, and the signature each one adds.'],
   ['rules', 'Filters', 'Sort, label or archive mail as it arrives.'],
@@ -823,6 +823,7 @@ function settingsDialog(tab) {
     panel('signin', '<h3>Advanced: sign-in apps</h3><div class="row2"><div class="pill">Only for an organization that gave you its own Google or Microsoft app. Leave empty to use the one built into this copy of the app.</div>' +
       '<label class="l">Google client ID</label><input id="sg_id" autocomplete="off"><label class="l">Google client secret</label><input id="sg_sec" type="password" autocomplete="off" placeholder="' + ((s.signInApps || {}).google && s.signInApps.google.hasSecret ? 'saved, leave empty to keep it' : '') + '">' +
       '<label class="l">Microsoft application (client) ID</label><input id="sm_id" autocomplete="off"><label class="l">Microsoft directory (tenant)</label><input id="sm_ten" placeholder="common"></div>') +
+    panel('about', '<h3>About Halyard</h3><div id="aboutbox">Loading...</div>') +
     '<div class="btns"><button class="btn" id="keys">Keyboard shortcuts</button><button class="btn primary" id="save">Save</button></div>');
   el.dataset.settings = '1'; el.querySelector('.dialog').classList.add('settingsdlg');
   const cur = () => (el.querySelector('.en-tab[aria-selected="true"]') || {}).dataset.settab;
@@ -840,6 +841,7 @@ function settingsDialog(tab) {
     };
   });
   S.settab = tab;
+  aboutFill(el);
   const on = el.querySelector('.en-tab[aria-selected="true"]'); if (on && on.scrollIntoView) on.scrollIntoView({ inline: 'nearest', block: 'nearest' });
   $$('[data-tool]', el).forEach(b => b.onclick = () => { const c = H.commands.find(c => c.id === b.dataset.tool); if (!c) return; el.remove(); openFromSettings(b.querySelector('.sl-title').textContent, cur(), () => c.run()); });
   api('mcp').then(m => {
