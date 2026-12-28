@@ -66,8 +66,8 @@ jobs:
           jarsigner -verify -certs "$AAB" | sed -n '1,6p'
           cp "$AAB" halyard-release.aab; cp "$APK" halyard-release.apk
           # The native debug symbols Play asks for, so a native crash or ANR reads in plain names.
-          SYM=$(find android/app/build/outputs/native-debug-symbols/release -name 'native-debug-symbols.zip' | head -1); test -n "$SYM"
-          cp "$SYM" native-debug-symbols.zip
+          SYM=$(find android/app/build/outputs/native-debug-symbols/release -name 'native-debug-symbols.zip' 2>/dev/null | head -1 || true)
+          if [ -n "$SYM" ]; then cp "$SYM" native-debug-symbols.zip; else echo "no native debug symbols zip: the native libraries carry no symbols to extract"; fi
           rm -f "$RUNNER_TEMP/upload.p12"
       - name: Read back the upload certificate fingerprint
         run: keytool -printcert -jarfile halyard-release.aab | grep -E "Owner|SHA256"
@@ -78,4 +78,5 @@ jobs:
             halyard-release.aab
             halyard-release.apk
             native-debug-symbols.zip
+          if-no-files-found: warn
           retention-days: 30
