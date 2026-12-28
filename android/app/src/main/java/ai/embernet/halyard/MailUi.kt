@@ -352,7 +352,7 @@ fun ThreadMenu(m: Model, th: Thr, show: Boolean, only: Msg? = null, onClose: () 
             DropdownMenuItem({ Text(t("Move to a folder")) }, { pick = "move" })
             DropdownMenuItem({ Text(t("Add a label or copy to a folder")) }, { pick = "label" })
             DropdownMenuItem({ Text(if (th.unread > 0) t("Mark as read") else t("Mark as unread")) }, { onClose(); m.act(if (th.unread > 0) "read" else "unread", listOf(th.id)) })
-            DropdownMenuItem({ Text(if (th.starred) t("Star") else t("Star")) }, { onClose(); m.act(if (th.starred) "unstar" else "star", listOf(th.id), quiet = true) })
+            DropdownMenuItem({ Text(starLabel(th.starred, t("Star"))) }, { onClose(); m.act(if (th.starred) "unstar" else "star", listOf(th.id), quiet = true) })
             DropdownMenuItem({ Text(t("Archive")) }, { onClose(); m.act("archive", listOf(th.id)) })
             DropdownMenuItem({ Text(t("Delete")) }, { onClose(); m.act("trash", listOf(th.id)) })
         } else {
@@ -361,3 +361,6 @@ fun ThreadMenu(m: Model, th: Thr, show: Boolean, only: Msg? = null, onClose: () 
         }
     }
 }
+
+/** The star line of the long-press menu: the web menu shows the same word with a check mark while the conversation is starred. */
+fun starLabel(starred: Boolean, word: String): String = if (starred) "\u2713 $word" else word

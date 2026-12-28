@@ -29,4 +29,7 @@ class ParseTest {
     @Test fun sizes() {
         assertEquals("2 KB", sizeText(2048)); assertEquals("1.5 MB", sizeText(1572864)); assertEquals("12 B", sizeText(12))
     }
+    @Test fun starLineCarriesACheckWhileStarred() {
+        assertEquals("Star", starLabel(false, "Star")); assertEquals("\u2713 Star", starLabel(true, "Star"))
+    }
 }
