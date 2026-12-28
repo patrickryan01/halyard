@@ -143,6 +143,7 @@ func (s *Server) Handler() http.Handler {
 	s.vordRoutes(h)
 	s.officeRoutes(h)
 	s.defaultAppRoutes(h)
+	s.aboutRoutes(h)
 	if s.UI != nil {
 		mux.Handle("/", s.UI)
 	}

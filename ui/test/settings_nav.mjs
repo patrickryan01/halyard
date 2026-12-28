@@ -16,7 +16,7 @@ const url = await new Promise(r => p.stdout.on('data', d => { buf += d; const m 
 const b = await chromium.launch({ executablePath: process.env.CHROME });
 const errors = [];
 const must = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) errors.push(m); };
-const TABS = ['accounts', 'appearance', 'behavior', 'defaultapp', 'mcp', 'tools', 'signin'];
+const TABS = ['accounts', 'appearance', 'behavior', 'defaultapp', 'mcp', 'tools', 'signin', 'about'];
 const TOOLS = [['identities', 'Identities and signatures'], ['rules', 'Filters'], ['templates', 'Templates'], ['vacation', 'Vacation reply'], ['sieve', 'Server filters'], ['security', 'Encryption keys'], ['dav', 'Calendar and contacts server'], ['importExport', 'Import mail'], ['contacts', 'Contacts'], ['calendar', 'Calendar'], ['general', 'More settings']];
 // every control Settings held before the tabs, by where the person reaches it
 const INVENTORY = { accounts: ['#addacct', '[data-name]', '[data-sig]', '[data-reauth]', '[data-rm]'], appearance: ['#theme', '#density'], behavior: ['#undo', '#imgs', '#notif'], defaultapp: ['#defapp'], mcp: ['#mcpbox'], signin: ['#sg_id', '#sg_sec', '#sm_id', '#sm_ten'] };
