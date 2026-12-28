@@ -65,6 +65,9 @@ jobs:
           jarsigner -storetype PKCS12 -keystore "$RUNNER_TEMP/upload.p12" -storepass:env HALYARD_ANDROID_KEYSTORE_PASSWORD -sigalg SHA256withRSA -digestalg SHA-256 "$AAB" halyard-upload
           jarsigner -verify -certs "$AAB" | sed -n '1,6p'
           cp "$AAB" halyard-release.aab; cp "$APK" halyard-release.apk
+          # The native debug symbols Play asks for, so a native crash or ANR reads in plain names.
+          SYM=$(find android/app/build/outputs/native-debug-symbols/release -name 'native-debug-symbols.zip' | head -1); test -n "$SYM"
+          cp "$SYM" native-debug-symbols.zip
           rm -f "$RUNNER_TEMP/upload.p12"
       - name: Read back the upload certificate fingerprint
         run: keytool -printcert -jarfile halyard-release.aab | grep -E "Owner|SHA256"
@@ -74,4 +77,5 @@ jobs:
           path: |
             halyard-release.aab
             halyard-release.apk
+            native-debug-symbols.zip
           retention-days: 30
