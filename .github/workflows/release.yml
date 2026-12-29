@@ -12,10 +12,10 @@ on:
       version:
         description: 'Version to build the packages as (nothing is published)'
         required: true
-        default: '1.0.23'
+        default: '1.0.24'
 
 env:
-  HV: ${{ github.event_name == 'push' && github.ref_name || inputs.version || '1.0.23' }}
+  HV: ${{ github.event_name == 'push' && github.ref_name || inputs.version || '1.0.24' }}
 
 jobs:
   test:
