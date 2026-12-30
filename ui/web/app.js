@@ -787,7 +787,7 @@ async function signInAgain(a) {
 // Settings is one dialog with a row of tabs, a section to a tab, the same shape as Hearth's Settings page. The Mail tools tab is a plain list of
 // rows with a title and a one line note, and each row opens its own page with a way back: an arrow, "Settings > Mail tools > Identities and
 // signatures" as a breadcrumb, and Escape.
-const SETTAB_LIST = [['accounts', 'Accounts'], ['appearance', 'Appearance'], ['behavior', 'Behavior'], ['defaultapp', 'Default app'], ['mcp', 'MCP server'], ['tools', 'Mail tools'], ['signin', 'Advanced: sign-in apps'], ['about', 'About Halyard']];
+const SETTAB_LIST = [['accounts', 'Accounts'], ['appearance', 'Appearance'], ['behavior', 'Behavior'], ['defaultapp', 'Default app'], ['mcp', 'Connections'], ['assistant', 'Assistant'], ['tools', 'Mail tools'], ['signin', 'Advanced: sign-in apps'], ['about', 'About Halyard']];
 const MAIL_TOOLS = [
   ['identities', 'Identities and signatures', 'The addresses you send from, and the signature each one adds.'],
   ['rules', 'Filters', 'Sort, label or archive mail as it arrives.'],
@@ -818,7 +818,8 @@ function settingsDialog(tab) {
     panel('behavior', '<h3>Behavior</h3><div class="row2"><div><label class="l">Undo send delay</label><select id="undo"><option value="0">Off</option><option>5</option><option>10</option><option>20</option><option>30</option></select></div>' +
       '<label><input type="checkbox" id="imgs" style="width:auto"> Always load remote images (they can tell the sender you read the message)</label><label><input type="checkbox" id="notif" style="width:auto"> Desktop notifications for new mail</label></div>') +
     panel('defaultapp', '<h3>Default app</h3><div class="row2"><label><input type="checkbox" id="defapp" style="width:auto"> Make Halyard the default app for documents, spreadsheets, presentations and PDFs</label><div class="pill" id="defstat" hidden></div><div><button class="btn" id="defnow" hidden>Make Halyard the default now</button></div></div>') +
-    panel('mcp', '<h3>MCP server</h3><div class="row2"><div class="pill">The app runs a read and write MCP server on this computer so other programs can use your mail. It signs in as you and reaches every account above.</div><div id="mcpbox" class="pill">Loading...</div></div>') +
+    panel('mcp', H.connections.html()) +
+    panel('assistant', H.assistant.settingsHtml()) +
     panel('tools', '<h3>Mail tools</h3><div class="setlist">' + MAIL_TOOLS.map(x => '<button type="button" class="setlink" data-tool="' + x[0] + '"><span class="sl-title">' + x[1] + '</span><span class="sl-note">' + x[2] + '</span></button>').join('') + '</div>') +
     panel('signin', '<h3>Advanced: sign-in apps</h3><div class="row2"><div class="pill">Only for an organization that gave you its own Google or Microsoft app. Leave empty to use the one built into this copy of the app.</div>' +
       '<label class="l">Google client ID</label><input id="sg_id" autocomplete="off"><label class="l">Google client secret</label><input id="sg_sec" type="password" autocomplete="off" placeholder="' + ((s.signInApps || {}).google && s.signInApps.google.hasSecret ? 'saved, leave empty to keep it' : '') + '">' +
@@ -844,13 +845,8 @@ function settingsDialog(tab) {
   aboutFill(el);
   const on = el.querySelector('.en-tab[aria-selected="true"]'); if (on && on.scrollIntoView) on.scrollIntoView({ inline: 'nearest', block: 'nearest' });
   $$('[data-tool]', el).forEach(b => b.onclick = () => { const c = H.commands.find(c => c.id === b.dataset.tool); if (!c) return; el.remove(); openFromSettings(b.querySelector('.sl-title').textContent, cur(), () => c.run()); });
-  api('mcp').then(m => {
-    const b = $('#mcpbox', el); if (!b) return;
-    if (!m.enabled) { b.textContent = 'The MCP server is not running in this session.'; return; }
-    const cfg = JSON.stringify({ mcpServers: { [BRAND.toLowerCase()]: { type: 'http', url: m.url, headers: { Authorization: 'Bearer ' + m.token } } } }, null, 2);
-    b.innerHTML = '<div>Endpoint <span class="kbd">' + esc(m.url) + '</span></div><textarea rows="7" readonly style="width:100%;font-family:var(--font-mono);font-size:12px;margin-top:6px">' + esc(cfg) + '</textarea><button class="btn" id="copycfg" style="margin-top:6px">Copy client config</button>';
-    $('#copycfg', el).onclick = () => { navigator.clipboard.writeText(cfg).then(() => toast('Copied')); };
-  }).catch(() => { const b = $('#mcpbox', el); if (b) b.textContent = 'Not available here.'; });
+  H.connections.bind(el);
+  H.assistant.bindSettings(el);
   $('#defapp', el).checked = s.defaultApp !== 'false';
   defaultAppState().then(st => {
     if (!st || !st.supported) return;

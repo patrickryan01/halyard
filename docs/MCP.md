@@ -2,6 +2,22 @@
 
 On by default, read and write, and it signs in as the person using the app, so every account the app has is reachable through it. Nothing in it is read only.
 
+## Connections
+
+Settings, Connections connects an app in one click when its settings can be written for you, and shows a copyable setup for the rest.
+
+| App | How it connects |
+|---|---|
+| Claude Desktop | Adds Halyard to `claude_desktop_config.json`, keeping everything else in it, after saving a copy beside it. Claude Desktop starts `halyardctl mcp-bridge`, which reaches the running app. |
+| Claude Code | Runs its own `claude mcp add` at user scope after saving a copy of `~/.claude.json`. |
+| Grok Build | Adds a `[mcp_servers.halyard]` table to `~/.grok/config.toml`, keeping every other line, after saving a copy. |
+| ChatGPT | ChatGPT only reaches a public HTTPS address or OpenAI's Secure MCP Tunnel, whose client runs on this computer and dials out. The page shows the command to give the tunnel client. Halyard never listens on anything but loopback. |
+| Another app | The address and a key, or the `halyardctl mcp-bridge` command. |
+
+Every connection has its own key, shown once and stored only as a hash. The list shows when each was last used and how many requests it made, and Remove stops its key at once. The key Halyard has always had (`mcp-token` and `mcp.json`) keeps working as the Original connection; Reset gives it a new value and rewrites `mcp.json` so the command line carries on.
+
+Everything a connected app or the assistant sends goes through the outbox with its name on it, and the Connections page lists it under Sent by connected apps, with Undo while it waits.
+
 ## Connect
 
 * **HTTP (the running app):** `http://127.0.0.1:8765/mcp` with `Authorization: Bearer <token>`. The app and the headless daemon write the exact URL and token to `mcp.json` in the data directory, and Settings shows a ready client config. Only loopback is served. If port 8765 is taken, the next free port is used and `mcp.json` has it.

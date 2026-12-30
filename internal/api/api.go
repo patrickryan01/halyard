@@ -45,6 +45,9 @@ type Server struct {
 	Discover *discover.Discoverer
 	// MCPURL and MCPToken describe the built in MCP server, shown in Settings.
 	MCPURL, MCPToken string
+	// Via names the connected program or the assistant that queued an outbox message, when one did.
+	Via   func(outboxID string) string
+	extra []extraRoute
 
 	mu       sync.Mutex
 	door     *hearthproxy.Door
@@ -98,6 +101,17 @@ func (s *Server) OnEvent(f func(engine.Event)) {
 	}()
 }
 
+type extraRoute struct {
+	pattern string
+	fn      func(http.ResponseWriter, *http.Request)
+}
+
+// Mount adds a route to the app's own web API, behind the same sign-in as the rest of it. It is how the connections and the assistant add
+// their routes without this package having to import them. Call it before Handler.
+func (s *Server) Mount(pattern string, fn func(http.ResponseWriter, *http.Request)) {
+	s.extra = append(s.extra, extraRoute{pattern, fn})
+}
+
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
 	h := func(path string, f func(http.ResponseWriter, *http.Request)) { mux.HandleFunc(path, s.guard(f)) }
@@ -138,6 +152,9 @@ func (s *Server) Handler() http.Handler {
 	h("GET /api/mcp", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, map[string]any{"enabled": s.MCPURL != "", "url": s.MCPURL, "token": s.MCPToken})
 	})
+	for _, x := range s.extra {
+		h(x.pattern, x.fn)
+	}
 	s.features(h)
 	s.hearthRoutes(h)
 	s.vordRoutes(h)
@@ -206,7 +223,7 @@ func (s *Server) state(w http.ResponseWriter, r *http.Request) {
 		"accounts": accts,
 		"folders":  folders,
 		"kinds":    plugin.Kinds(),
-		"outbox":   outboxList(st),
+		"outbox":   outboxList(st, s.Via),
 		"settings": map[string]string{
 			"theme":               st.Setting("theme", "auto"),
 			"density":             st.Setting("density", "comfortable"),
@@ -243,16 +260,24 @@ func (s *Server) state(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-func outboxList(st *store.Store) []map[string]any {
+func outboxList(st *store.Store, via func(string) string) []map[string]any {
 	items, _ := st.Outbox()
 	out := []map[string]any{}
 	for _, it := range items {
-		out = append(out, map[string]any{"id": it.ID, "accountId": it.AccountID, "subject": it.Subject, "state": it.State, "error": it.Error, "sendAt": it.SendAt.UnixMilli()})
+		m := map[string]any{"id": it.ID, "accountId": it.AccountID, "subject": it.Subject, "state": it.State, "error": it.Error, "sendAt": it.SendAt.UnixMilli()}
+		if via != nil {
+			if v := via(it.ID); v != "" {
+				m["via"] = v
+			}
+		}
+		out = append(out, m)
 	}
 	return out
 }
 
-func (s *Server) outbox(w http.ResponseWriter, r *http.Request) { writeJSON(w, outboxList(s.Eng.St)) }
+func (s *Server) outbox(w http.ResponseWriter, r *http.Request) {
+	writeJSON(w, outboxList(s.Eng.St, s.Via))
+}
 
 // ---- accounts ----
 

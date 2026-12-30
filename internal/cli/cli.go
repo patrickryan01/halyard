@@ -11,6 +11,7 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"os/signal"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -20,6 +21,7 @@ import (
 
 	"github.com/patrickryan01/halyard/internal/app"
 	"github.com/patrickryan01/halyard/internal/brand"
+	"github.com/patrickryan01/halyard/internal/connections"
 	"github.com/patrickryan01/halyard/internal/mcpserver"
 )
 
@@ -60,6 +62,7 @@ var Commands = []Command{
 	{"sync", "[account id]", "check for new mail now"},
 	{"settings", "[key value]...", "show or change settings"},
 	{"mcp", "", "show how to connect an MCP client"},
+	{"mcp-bridge", "", "let a program that starts MCP servers as commands use the running app (set up for you on the Connections page)"},
 	{"version", "", "print the version"},
 }
 
@@ -224,6 +227,15 @@ func Main(args []string, stdout, stderr io.Writer) int {
 	if err != nil {
 		fmt.Fprintln(stderr, err)
 		return 1
+	}
+	if args[0] == "mcp-bridge" {
+		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+		defer stop()
+		if err := connections.Bridge(ctx, dir); err != nil && ctx.Err() == nil {
+			fmt.Fprintln(stderr, "error:", err)
+			return 1
+		}
+		return 0
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
 	defer cancel()

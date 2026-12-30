@@ -861,6 +861,15 @@ func (s *Store) DueOutbox(now time.Time) ([]OutboxItem, error) {
 	return out, rows.Err()
 }
 
+// OutboxGet reads one queued or failed message with its payload.
+func (s *Store) OutboxGet(id string) (OutboxItem, error) {
+	var it OutboxItem
+	var at int64
+	err := s.db.QueryRow(`SELECT id,account_id,payload,send_at,state,error,subject FROM outbox WHERE id=?`, id).Scan(&it.ID, &it.AccountID, &it.Payload, &at, &it.State, &it.Error, &it.Subject)
+	it.SendAt = time.UnixMilli(at)
+	return it, err
+}
+
 func (s *Store) Outbox() ([]OutboxItem, error) {
 	rows, err := s.db.Query(`SELECT id,account_id,x'',send_at,state,error,subject FROM outbox ORDER BY send_at`)
 	if err != nil {

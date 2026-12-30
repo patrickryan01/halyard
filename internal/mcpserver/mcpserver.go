@@ -11,7 +11,6 @@ package mcpserver
 import (
 	"context"
 	"crypto/rand"
-	"crypto/subtle"
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
@@ -24,15 +23,18 @@ import (
 	"strings"
 	"time"
 
+	"github.com/modelcontextprotocol/go-sdk/auth"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/patrickryan01/halyard/internal/api"
+	"github.com/patrickryan01/halyard/internal/connections"
 	"github.com/patrickryan01/halyard/internal/engine"
 	"github.com/patrickryan01/halyard/internal/mailtypes"
 	"github.com/patrickryan01/halyard/internal/store"
 )
 
 type Server struct {
+	Conns   *connections.Manager
 	Eng     *engine.Engine
 	API     *api.Server
 	Version string
@@ -43,9 +45,10 @@ type obj = map[string]any
 
 func ptr[T any](v T) *T { return &v }
 
-// New builds the MCP server with every tool registered.
-func New(eng *engine.Engine, a *api.Server, name, version string) *mcp.Server {
-	s := &Server{Eng: eng, API: a, Version: version, Name: name}
+// New builds the MCP server with every tool registered. conns is the list of connected programs; nil means the server answers every
+// caller without naming it, as the command line and stdio do.
+func New(eng *engine.Engine, a *api.Server, name, version string, conns *connections.Manager) *mcp.Server {
+	s := &Server{Eng: eng, API: a, Version: version, Name: name, Conns: conns}
 	srv := mcp.NewServer(&mcp.Implementation{Name: name, Version: version}, &mcp.ServerOptions{
 		Instructions: "This is the user's mail client. Every tool reads and writes real mail for the accounts signed in to the app. " +
 			"Threads are conversations: use search_threads or list_threads to find them, get_thread to read one, and thread_action to act on whole conversations. " +
@@ -60,6 +63,7 @@ func New(eng *engine.Engine, a *api.Server, name, version string) *mcp.Server {
 	s.settings(srv)
 	s.features(srv)
 	s.groupTools(srv)
+	srv.AddReceivingMiddleware(s.audit)
 	return srv
 }
 
@@ -579,22 +583,18 @@ func Token(dir string) (string, error) {
 	return t, os.WriteFile(p, []byte(t+"\n"), 0o600)
 }
 
-// Handler serves the MCP server over streamable HTTP, requiring the token.
-func Handler(srv *mcp.Server, token string) http.Handler {
+// Handler serves the MCP server over streamable HTTP, requiring a key that belongs to a connection. Every request names which connection it
+// came from, so the tools know who is calling.
+func Handler(srv *mcp.Server, conns *connections.Manager) http.Handler {
 	inner := mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return srv }, nil)
+	guard := auth.RequireBearerToken(conns.Verify, nil)(inner)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		host, _, _ := net.SplitHostPort(r.Host)
 		if host != "127.0.0.1" && host != "localhost" && host != "::1" {
 			http.Error(w, "bad host", http.StatusForbidden)
 			return
 		}
-		got := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
-		if subtle.ConstantTimeCompare([]byte(got), []byte(token)) != 1 {
-			w.Header().Set("WWW-Authenticate", `Bearer realm="mail"`)
-			http.Error(w, "unauthorized", http.StatusUnauthorized)
-			return
-		}
-		inner.ServeHTTP(w, r)
+		guard.ServeHTTP(w, r)
 	})
 }
 
@@ -606,7 +606,7 @@ type Info struct {
 
 // Serve starts the HTTP endpoint on addr (loopback only) at /mcp and writes
 // mcp.json. It returns the info and a stop function.
-func Serve(dir, addr string, srv *mcp.Server) (Info, func(), error) {
+func Serve(dir, addr string, srv *mcp.Server, conns *connections.Manager) (Info, func(), error) {
 	host, _, err := net.SplitHostPort(addr)
 	if err != nil || (host != "127.0.0.1" && host != "localhost" && host != "::1") {
 		return Info{}, nil, errors.New("the MCP server only serves on loopback")
@@ -624,7 +624,7 @@ func Serve(dir, addr string, srv *mcp.Server) (Info, func(), error) {
 		}
 	}
 	mux := http.NewServeMux()
-	mux.Handle("/mcp", Handler(srv, tok))
+	mux.Handle("/mcp", Handler(srv, conns))
 	hs := &http.Server{Handler: mux, ReadHeaderTimeout: 10 * time.Second}
 	go hs.Serve(ln)
 	info := Info{URL: fmt.Sprintf("http://%s/mcp", ln.Addr()), Token: tok}

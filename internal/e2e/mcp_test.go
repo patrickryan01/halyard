@@ -20,6 +20,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/patrickryan01/halyard/internal/api"
+	"github.com/patrickryan01/halyard/internal/connections"
 	"github.com/patrickryan01/halyard/internal/engine"
 	"github.com/patrickryan01/halyard/internal/mailtypes"
 	"github.com/patrickryan01/halyard/internal/mcpserver"
@@ -40,13 +41,16 @@ func (b bearer) RoundTrip(r *http.Request) (*http.Response, error) {
 }
 
 type rig struct {
-	t   *testing.T
-	eng *engine.Engine
-	st  *store.Store
-	cs  *mcp.ClientSession
-	ctx context.Context
-	url string
-	tok string
+	t     *testing.T
+	eng   *engine.Engine
+	st    *store.Store
+	cs    *mcp.ClientSession
+	ctx   context.Context
+	url   string
+	tok   string
+	conns *connections.Manager
+	dir   string
+	srv   *mcp.Server
 }
 
 func newRig(t *testing.T, factory func(mailtypes.Account, plugin.Secrets) (plugin.Provider, error)) *rig {
@@ -65,8 +69,13 @@ func newRig(t *testing.T, factory func(mailtypes.Account, plugin.Secrets) (plugi
 		t.Fatal(err)
 	}
 	a := api.New(e, "test", nil)
-	srv := mcpserver.New(e, a, "halyard", "test")
-	info, stop, err := mcpserver.Serve(dir, "127.0.0.1:0", srv)
+	otok, err := mcpserver.Token(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	conns := connections.New(st, dir, otok)
+	srv := mcpserver.New(e, a, "halyard", "test", conns)
+	info, stop, err := mcpserver.Serve(dir, "127.0.0.1:0", srv, conns)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -82,7 +91,7 @@ func newRig(t *testing.T, factory func(mailtypes.Account, plugin.Secrets) (plugi
 		t.Fatalf("connect: %v", err)
 	}
 	t.Cleanup(func() { cs.Close() })
-	return &rig{t: t, eng: e, st: st, cs: cs, ctx: ctx, url: info.URL, tok: info.Token}
+	return &rig{t: t, eng: e, st: st, cs: cs, ctx: ctx, url: info.URL, tok: info.Token, conns: conns, dir: dir, srv: srv}
 }
 
 func (r *rig) call(name string, args map[string]any) map[string]any {
