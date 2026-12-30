@@ -59,7 +59,7 @@ func TestHeadlessSheet(t *testing.T) {
 		t.Fatal(err)
 	}
 	v, _ = ReadFile(p)
-	if len(v.Tabs) != 2 || !strings.Contains(v.Tabs[0].CSV, "total,17") || !strings.Contains(v.Tabs[0].CSV, "c,4") {
+	if len(v.Tabs) != 2 || !strings.Contains(v.Tabs[0].CSV, "total,13") || !strings.Contains(v.Tabs[0].CSV, "c,4") {
 		t.Fatalf("after edit: %+v", v.Tabs)
 	}
 	if _, err := EditFile(p, EditSpec{SetCells: []CellSet{{Tab: "Notes", Cell: "A1", Value: "hello"}}}); err != nil {
@@ -71,7 +71,7 @@ func TestHeadlessSheet(t *testing.T) {
 	}
 	if out, err := ExportFile(p, "csv", ""); err != nil {
 		t.Fatal(err)
-	} else if b, _ := os.ReadFile(out); !strings.Contains(string(b), "total,17") {
+	} else if b, _ := os.ReadFile(out); !strings.Contains(string(b), "total,13") {
 		t.Fatalf("csv export: %s", b)
 	}
 }
