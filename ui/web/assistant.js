@@ -27,7 +27,7 @@ H.assistant = (function () {
       $('#as_prov', host).onchange = e => { d.config = { provider: e.target.value, model: '', baseURL: '' }; draw(); save(); };
       const body = () => ({ provider: $('#as_prov', host).value, model: $('#as_model', host).value.trim(), baseURL: ($('#as_url', host) || {}).value || '', key: ($('#as_key', host) || {}).value || '' });
       $('#as_load', host).onclick = async () => {
-        try { const r = await api('assistant/models', body()); $('#as_models', host).innerHTML = r.models.map(m => '<option value="' + esc(m) + '">').join(''); toast(r.models.length === 1 ? t('1 model') : t('{n} models', { n: r.models.length })); } catch (e) { toast(e.message, { err: true }); }
+        try { const r = await api('assistant/models', body()); $('#as_models', host).innerHTML = r.models.map(m => '<option value="' + esc(m) + '">').join(''); { const st = $('#as_status', host); if (st) st.textContent = r.models.length === 1 ? t('1 model') : t('{n} models', { n: r.models.length }); }; } catch (e) { toast(e.message, { err: true }); }
       };
       // every change is saved as it is made, so there is no second Save beside the Settings one
       const save = async () => {

@@ -192,30 +192,46 @@ func WriteGrok(key, dir string) (Result, error) {
 	return Result{Path: path, Backup: bp, Note: "Start a new Grok Build session."}, nil
 }
 
-// Setup is text a person pastes where a program asks for it.
+// Setup is what a person is shown when a program cannot be written for them: the key just made, the steps to take, and the few things they
+// copy (a command, an address and key). Steps are plain sentences; only Code is for copying.
 type Setup struct {
-	Title string `json:"title"`
-	Text  string `json:"text"`
-	Link  string `json:"link,omitempty"`
+	Key   string `json:"key"`
+	Steps []Step `json:"steps"`
+	Code  []Code `json:"code"`
 }
 
-// CopySetup returns the copyable setup for a program that cannot be written for the person, for the key just made.
-func CopySetup(program, key, url string) []Setup {
+// Step is one plain instruction.
+type Step struct {
+	Text string `json:"text"`
+	Link string `json:"link,omitempty"`
+}
+
+// Code is text to copy exactly, with the words that say where it goes.
+type Code struct {
+	Label string `json:"label"`
+	Text  string `json:"text"`
+}
+
+// CopySetup returns the setup for a program that cannot be written for the person, for the key just made.
+func CopySetup(program, key, url string) Setup {
 	cfg, _ := json.MarshalIndent(map[string]any{"mcpServers": map[string]any{ServerName: map[string]any{
 		"type": "http", "url": url, "headers": map[string]string{"Authorization": "Bearer " + key}}}}, "", "  ")
 	cmd := fmt.Sprintf("HALYARD_MCP_TOKEN=%s %s mcp-bridge", key, BridgePath())
 	if program == "chatgpt" {
-		return []Setup{
-			{Title: "1. Make a tunnel in OpenAI's platform and install its tunnel client", Link: "https://developers.openai.com/api/docs/guides/secure-mcp-tunnels",
-				Text: "ChatGPT will not connect to an address on your own computer, so OpenAI offers a tunnel: a small program on this computer dials out to OpenAI and passes ChatGPT's requests to Halyard. Nothing opens on your network."},
-			{Title: "2. Point the tunnel at Halyard", Text: "Give the tunnel client this command as its MCP server (the --mcp-command option):\n" + cmd},
-			{Title: "3. Add it in ChatGPT", Text: "In ChatGPT, open Plugins, choose Add custom MCP server, choose Tunnel under Connection, and pick your tunnel."},
-		}
+		return Setup{Key: key,
+			Steps: []Step{
+				{Text: "In OpenAI's platform, make a tunnel and install its tunnel client on this computer. The client dials out to OpenAI, so nothing opens on your network.", Link: "https://developers.openai.com/api/docs/guides/secure-mcp-tunnels"},
+				{Text: "Give the tunnel client the command below as its MCP server (the --mcp-command option), then start it."},
+				{Text: "In ChatGPT, open Plugins, choose Add custom MCP server, choose Tunnel under Connection, and pick your tunnel."},
+			},
+			Code: []Code{{Label: "Command for the tunnel client", Text: cmd}}}
 	}
-	return []Setup{
-		{Title: "For an app that takes a web address", Text: string(cfg)},
-		{Title: "For an app that starts a program", Text: cmd},
-	}
+	return Setup{Key: key,
+		Steps: []Step{
+			{Text: "In the app, add an MCP server. If it takes a web address, use the first block below. If it starts a program, use the command."},
+			{Text: "The key is shown once. Copy it now if you need it somewhere else."},
+		},
+		Code: []Code{{Label: "Web address and key, as a client config", Text: string(cfg)}, {Label: "Command that starts the connection", Text: cmd}}}
 }
 
 func onPath(name string) bool { _, err := exec.LookPath(name); return err == nil }

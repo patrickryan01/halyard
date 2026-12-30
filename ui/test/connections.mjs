@@ -70,7 +70,10 @@ for (const [label, vp] of [['desktop', { width: 1300, height: 850 }], ['narrow',
   must(gt.includes('# mine') && gt.includes('[mcp_servers.halyard]'), label + ': Grok Build settings written, its other lines kept');
   // copyable setup
   await pg.click('[data-connect="chatgpt"]'); await pg.waitForSelector('#connres .connsetup'); await idle(pg);
-  must((await pg.locator('#connres .connsetup').count()) === 3 && (await pg.locator('#connres').innerText()).includes('Tunnel'), label + ': ChatGPT shows the tunnel setup to copy');
+  const dlg = await pg.locator('.dialog').last().innerText();
+  must(/Key made for ChatGPT/.test(dlg) && !/Connected: ChatGPT/.test(dlg), label + ': ChatGPT says a key is made, not that it is connected');
+  must((await pg.locator('#connsteps li').count()) === 3 && /3 steps left/.test(dlg) && (await pg.locator('#connsteps pre').count()) === 0, label + ': three plain steps, none in a code box');
+  must((await pg.locator('#connres .connsetup pre').count()) === 2 && (await pg.locator('#connres .connsetup button').count()) === 2, label + ': only the key and the command are in code boxes with Copy');
   await pg.screenshot({ path: path.join(shots, label + '-3-copy-setup.png') });
   await pg.click('.dialog [data-close]'); await idle(pg);
   must((await pg.locator('.connrow [data-del]').count()) >= 3, label + ': each connection is listed with Remove');

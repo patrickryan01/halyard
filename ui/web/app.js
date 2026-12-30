@@ -71,8 +71,21 @@ function toast(text, opts) {
   el.firstChild.textContent = text;
   if (opts.action) { const b = document.createElement('button'); b.textContent = opts.action.label; b.onclick = () => { opts.action.fn(); el.remove(); }; el.appendChild(b); }
   $('#toasts').appendChild(el);
+  placeToasts();
   setTimeout(() => el.remove(), opts.ms || 6000);
   return el;
+}
+// A message never sits on a place the person types: it takes the first corner whose spot holds no input, text box, list box or editor.
+function placeToasts() {
+  const box = $('#toasts'); if (!box || !box.firstChild) return;
+  const fields = $$('input:not([type=hidden]):not([type=checkbox]):not([type=radio]),textarea,select,[contenteditable=true],[contenteditable=""]')
+    .map(f => f.getBoundingClientRect()).filter(r => r.width > 0 && r.height > 0);
+  for (const pos of ['bl', 'br', 'tl', 'tr']) {
+    box.dataset.pos = pos;
+    const r = box.getBoundingClientRect();
+    if (!fields.some(f => f.left < r.right && f.right > r.left && f.top < r.bottom && f.bottom > r.top)) return;
+  }
+  box.dataset.pos = 'bl';
 }
 function fmtDate(ts) {
   const d = new Date(ts), n = new Date();

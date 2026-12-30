@@ -5,21 +5,35 @@ H.connections = (function () {
   const fmt = ms => ms ? new Date(ms).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '';
   const copyBtn = (text, label) => { const b = document.createElement('button'); b.className = 'btn'; b.textContent = t(label || W().copy); b.onclick = () => navigator.clipboard.writeText(text).then(() => { b.textContent = t(W().copied); setTimeout(() => { b.textContent = t(label || W().copy); }, 1500); }); return b; };
 
+  function codeBox(label, text) {
+    const box = document.createElement('div'); box.className = 'connsetup';
+    box.innerHTML = '<div class="connnote" style="margin-top:8px"></div><pre class="connpre"></pre>';
+    $('.connnote', box).textContent = t(label);
+    $('pre', box).textContent = text;
+    box.appendChild(copyBtn(text));
+    return box;
+  }
+
   function showResult(res, program) {
-    const el = dialog('<h2>' + esc(t(W().done)) + ': ' + esc(program.name) + '</h2><div id="connres" class="row2"></div><div class="btns"><button class="btn primary" data-close>' + esc(t(W().close)) + '</button></div>');
-    const host = $('#connres', el);
+    const w = W();
     if (res.result) {
-      host.innerHTML = '<div class="pill">' + esc(t(W().wrote, { x: res.result.path })) + '</div>' + (res.result.backup ? '<div class="pill">' + esc(t(W().backup, { x: res.result.backup })) + '</div>' : '') + '<div class="pill">' + esc(t(res.result.note)) + '</div>';
+      const el = dialog('<h2>' + esc(t(w.done)) + ': ' + esc(program.name) + '</h2><div id="connres" class="row2"></div><div class="btns"><button class="btn primary" data-close>' + esc(t(w.close)) + '</button></div>');
+      $('#connres', el).innerHTML = '<div class="pill">' + esc(t(w.wrote, { x: res.result.path })) + '</div>' + (res.result.backup ? '<div class="pill">' + esc(t(w.backup, { x: res.result.backup })) + '</div>' : '') + '<div class="pill">' + esc(t(res.result.note)) + '</div>';
       return;
     }
-    host.innerHTML = '<div class="pill">' + esc(t(W().shownOnce)) + '</div>';
-    for (const s of res.setup || []) {
-      const box = document.createElement('div'); box.className = 'connsetup';
-      box.innerHTML = '<div class="l" style="font-size:13px;font-weight:600;margin:8px 0 4px">' + esc(t(s.title)) + '</div>' + (s.link ? '<a href="' + esc(s.link) + '" target="_blank" rel="noopener">' + esc(s.link) + '</a>' : '') + '<pre class="connpre"></pre>';
-      $('pre', box).textContent = s.text;
-      box.appendChild(copyBtn(s.text));
-      host.appendChild(box);
+    // nothing is connected yet: the key is made, and what is left is for the person to do
+    const s = res.setup || { steps: [], code: [] };
+    const el = dialog('<h2>' + esc(t(w.keyMade, { x: program.name })) + '</h2><div class="connnote">' + esc(t(w.stepsLeft, { n: s.steps.length })) + '</div><ol id="connsteps" class="connsteps"></ol><div id="connres" class="row2"></div><div class="btns"><button class="btn primary" data-close>' + esc(t(w.close)) + '</button></div>');
+    const ol = $('#connsteps', el);
+    for (const st of s.steps) {
+      const li = document.createElement('li'); li.textContent = t(st.text);
+      if (st.link) { const a = document.createElement('a'); a.href = st.link; a.target = '_blank'; a.rel = 'noopener'; a.textContent = ' ' + st.link; li.appendChild(a); }
+      ol.appendChild(li);
     }
+    const host = $('#connres', el);
+    host.appendChild(codeBox(w.yourKey, s.key));
+    for (const c of s.code || []) host.appendChild(codeBox(c.label, c.text));
+    const n = document.createElement('div'); n.className = 'connnote'; n.textContent = t(w.shownOnce); host.appendChild(n);
   }
 
   async function draw(el) {
