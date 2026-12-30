@@ -63,6 +63,7 @@ func New(eng *engine.Engine, a *api.Server, name, version string, conns *connect
 	s.settings(srv)
 	s.features(srv)
 	s.groupTools(srv)
+	s.documents(srv)
 	srv.AddReceivingMiddleware(s.audit)
 	return srv
 }
