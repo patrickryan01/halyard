@@ -316,3 +316,6 @@ body.hasrail #app{margin-left:64px;height:100%}
 .asst-form textarea{flex:1;resize:none}
 @media (min-width:900px){body.asst-open #app{margin-right:400px}}
 .connsteps{margin:8px 0;padding-left:22px;font-size:14px;display:grid;gap:6px}
+.connsteps li{overflow-wrap:anywhere}
+.connsteps a{overflow-wrap:anywhere;word-break:break-all}
+.dialog{overflow-x:hidden}
