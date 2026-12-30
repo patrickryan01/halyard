@@ -55,11 +55,26 @@ type Turn struct {
 
 // Run does one request: it lets the model call Halyard's tools until it has an answer, and reports each action as it happens.
 func Run(ctx context.Context, srv *mcp.Server, m Model, history []Turn, prompt string, emit func(Event)) error {
-	return RunWith(ctx, srv, m, history, prompt, false, emit)
+	return RunOpts(ctx, srv, m, history, prompt, Options{}, emit)
 }
 
 // RunWith is Run with the choice of loading every tool up front.
 func RunWith(ctx context.Context, srv *mcp.Server, m Model, history []Turn, prompt string, allTools bool, emit func(Event)) error {
+	return RunOpts(ctx, srv, m, history, prompt, Options{AllTools: allTools}, emit)
+}
+
+// Options are the choices of one request.
+type Options struct {
+	// AllTools loads every tool up front instead of finding them on demand.
+	AllTools bool
+	// Gate, when set, is asked before each tool call and may hold it back by returning the reason. The panel does not set it; it is how a
+	// rule for confirming sends is measured before anyone decides to build one.
+	Gate func(tool string, args map[string]any) string
+}
+
+// RunOpts is Run with Options.
+func RunOpts(ctx context.Context, srv *mcp.Server, m Model, history []Turn, prompt string, opt Options, emit func(Event)) error {
+	allTools := opt.AllTools
 	ct, st := mcp.NewInMemoryTransports()
 	ss, err := srv.Connect(ctx, st, nil)
 	if err != nil {
@@ -160,6 +175,13 @@ func RunWith(ctx context.Context, srv *mcp.Server, m Model, history []Turn, prom
 			if c.Name == findToolsName {
 				msgs = append(msgs, Msg{Role: "tool", CallID: c.ID, Text: wrapFound(find(byName, str(args, "query"), loaded))})
 				continue
+			}
+			if opt.Gate != nil {
+				if why := opt.Gate(c.Name, args); why != "" {
+					emit(Event{Type: "action", ID: c.ID, Tool: c.Name, Text: Describe(c.Name, args) + ": held, " + why})
+					msgs = append(msgs, Msg{Role: "tool", CallID: c.ID, Text: wrap(c.Name, "The person did not approve this: "+why), IsErr: true})
+					continue
+				}
 			}
 			res, err := cs.CallTool(ctx, &mcp.CallToolParams{Name: c.Name, Arguments: args, Meta: mcp.Meta{callerKey: "assistant"}})
 			ev := Event{Type: "action", ID: c.ID, Tool: c.Name, Text: Describe(c.Name, args)}
