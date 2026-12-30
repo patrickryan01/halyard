@@ -23,9 +23,10 @@ H.assistant = (function () {
         '<div id="as_keybox" ' + (c.provider && c.provider !== 'local' ? '' : 'hidden') + '><label class="l" for="as_key">' + esc(t(w.key)) + (p.keyHelp ? ' (' + esc(p.keyHelp) + ')' : '') + '</label><input id="as_key" type="password" autocomplete="off" placeholder="' + (d.hasKey ? '••••••••••••' : '') + '">' +
         (p.keyURL ? '<a href="' + esc(p.keyURL) + '" target="_blank" rel="noopener">' + esc(p.keyURL) + '</a>' : '') + (d.hasKey ? '<div class="connnote">' + esc(t(w.keyKept)) + ' <button class="btn" id="as_clear" type="button">' + esc(t(w.keyRemove)) + '</button></div>' : '') + '</div>' +
         '<label class="l" for="as_model">' + esc(t(w.model)) + '</label><div style="display:flex;gap:8px"><input id="as_model" list="as_models" autocomplete="off" value="' + esc(c.model || '') + '" style="flex:1"><datalist id="as_models"></datalist><button class="btn" id="as_load" type="button">' + esc(t(w.loadModels)) + '</button></div>' +
+        '<label class="l" for="as_tools">' + esc(t(w.tools)) + '</label><select id="as_tools"><option value="">' + esc(t(w.toolsDemand)) + '</option><option value="all"' + (c.tools === 'all' ? ' selected' : '') + '>' + esc(t(w.toolsAll)) + '</option></select>' +
         '<div class="connnote">' + esc(t(w.privacy)) + '</div><div class="connnote" id="as_status" role="status"></div></div>';
       $('#as_prov', host).onchange = e => { d.config = { provider: e.target.value, model: '', baseURL: '' }; draw(); save(); };
-      const body = () => ({ provider: $('#as_prov', host).value, model: $('#as_model', host).value.trim(), baseURL: ($('#as_url', host) || {}).value || '', key: ($('#as_key', host) || {}).value || '' });
+      const body = () => ({ provider: $('#as_prov', host).value, model: $('#as_model', host).value.trim(), baseURL: ($('#as_url', host) || {}).value || '', tools: $('#as_tools', host).value, key: ($('#as_key', host) || {}).value || '' });
       $('#as_load', host).onclick = async () => {
         try { const r = await api('assistant/models', body()); $('#as_models', host).innerHTML = r.models.map(m => '<option value="' + esc(m) + '">').join(''); { const st = $('#as_status', host); if (st) st.textContent = r.models.length === 1 ? t('1 model') : t('{n} models', { n: r.models.length }); }; } catch (e) { toast(e.message, { err: true }); }
       };
@@ -33,7 +34,7 @@ H.assistant = (function () {
       const save = async () => {
         try { await api('assistant/config', body()); d = await api('assistant'); cfg = d; const s = $('#as_status', host); if (s) s.textContent = t(w.saved); } catch (e) { toast(e.message, { err: true }); }
       };
-      $$('#as_url, #as_key, #as_model', host).forEach(i => { i.onchange = async () => { await save(); if (i.id === 'as_key') { d.hasKey = true; i.value = ''; draw(); } }; });
+      $$('#as_url, #as_key, #as_model, #as_tools', host).forEach(i => { i.onchange = async () => { await save(); if (i.id === 'as_key') { d.hasKey = true; i.value = ''; draw(); } }; });
       const clr = $('#as_clear', host); if (clr) clr.onclick = async () => { await api('assistant/config', Object.assign(body(), { clearKey: true, key: '' })); d = await api('assistant'); cfg = d; draw(); };
     };
     draw();

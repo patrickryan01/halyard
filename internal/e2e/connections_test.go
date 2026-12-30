@@ -7,6 +7,7 @@ package e2e
 import (
 	"context"
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -204,4 +205,69 @@ func TestAssistantExposureMeasured(t *testing.T) {
 	it, _ := r.st.OutboxGet(out.OutboxID)
 	t.Logf("FINDING: a send naming a local file as an attachment is queued, and its payload holds the file's bytes: %v", strings.Contains(string(it.Payload), "UFJFVEVORC1QUklWQVRFLUtFWS1NQVRFUklBTA"))
 	_, _ = r.eng.Undo(out.OutboxID)
+}
+
+// The model is sent the core tools and a way to find the rest; asking for a tool by what it does loads it for the next step. Nothing is removed:
+// every tool is still reachable, and the sizes are logged.
+func TestAssistantFindsToolsOnDemand(t *testing.T) {
+	r := newRig(t, nil)
+	var calls int
+	var firstNames, secondNames []string
+	var firstBytes int
+	model := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		var in struct {
+			Tools []struct {
+				Function struct{ Name string } `json:"function"`
+			} `json:"tools"`
+		}
+		raw, _ := io.ReadAll(req.Body)
+		_ = json.Unmarshal(raw, &in)
+		var names []string
+		for _, x := range in.Tools {
+			names = append(names, x.Function.Name)
+		}
+		calls++
+		switch calls {
+		case 1:
+			firstNames, firstBytes = names, len(raw)
+			_ = json.NewEncoder(w).Encode(map[string]any{"choices": []map[string]any{{"message": map[string]any{"tool_calls": []map[string]any{{"id": "c1", "type": "function", "function": map[string]any{"name": "find_tools", "arguments": `{"query":"export a document to pdf"}`}}}}}}})
+		default:
+			secondNames = names
+			_ = json.NewEncoder(w).Encode(map[string]any{"choices": []map[string]any{{"message": map[string]any{"content": "ok"}}}})
+		}
+	}))
+	defer model.Close()
+	m, _ := assistant.NewModel(assistant.Providers[5], model.URL, "", "x")
+	if err := assistant.Run(context.Background(), r.srv, m, nil, "make a pdf", func(assistant.Event) {}); err != nil {
+		t.Fatal(err)
+	}
+	has := func(l []string, n string) bool {
+		for _, x := range l {
+			if x == n {
+				return true
+			}
+		}
+		return false
+	}
+	if !has(firstNames, "find_tools") || !has(firstNames, "send_message") || has(firstNames, "export_document") {
+		t.Fatalf("first request tools: %v", firstNames)
+	}
+	if !has(secondNames, "export_document") {
+		t.Fatalf("find_tools did not load export_document: %v", secondNames)
+	}
+	t.Logf("TOOLS ON DEMAND: first request sends %d tools in %d bytes of request (about %d tokens) instead of all of them", len(firstNames), firstBytes, firstBytes/4)
+	// every tool stays reachable
+	all, _ := r.cs.ListTools(r.ctx, nil)
+	if len(all.Tools) < 96 {
+		t.Fatalf("the tool list is %d: something was taken away", len(all.Tools))
+	}
+	for _, name := range []string{"list_documents", "read_document", "create_document", "edit_document", "export_document"} {
+		found := false
+		for _, x := range all.Tools {
+			found = found || x.Name == name
+		}
+		if !found {
+			t.Fatalf("no %s", name)
+		}
+	}
 }

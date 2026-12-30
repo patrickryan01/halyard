@@ -26,18 +26,25 @@ type Msg struct {
 	Calls  []Call // on an assistant turn: what it asked to run
 	CallID string // on a tool turn: which call this answers
 	IsErr  bool
+	// Raw is the provider's own content for an assistant turn, kept when it holds blocks the provider wants back unchanged (Claude's tool search).
+	Raw json.RawMessage
 }
 
 // Tool is a tool offered to the model.
 type Tool struct {
 	Name, Description string
 	Schema            json.RawMessage
+	// Deferred tools are sent but not loaded into the model's context until it searches for them; only a provider with its own tool search
+	// honors it (see NativeToolSearch).
+	Deferred bool
 }
 
 // Model talks to one provider.
 type Model interface {
 	Chat(ctx context.Context, system string, msgs []Msg, tools []Tool) (Msg, error)
 	Models(ctx context.Context) ([]string, error)
+	// NativeToolSearch says the provider can hold tools back and find them for the model itself. Others get a find_tools function instead.
+	NativeToolSearch() bool
 }
 
 var httpc = &http.Client{Timeout: 4 * time.Minute}
@@ -101,6 +108,8 @@ func (o openai) req(ctx context.Context, method, path string, body any) (*http.R
 	}
 	return r, nil
 }
+
+func (o openai) NativeToolSearch() bool { return false }
 
 func (o openai) Models(ctx context.Context) ([]string, error) {
 	r, err := o.req(ctx, "GET", "/models", nil)
@@ -214,6 +223,8 @@ func (a anthropic) req(ctx context.Context, method, path string, body any) (*htt
 	return r, nil
 }
 
+func (a anthropic) NativeToolSearch() bool { return true }
+
 func (a anthropic) Models(ctx context.Context) ([]string, error) {
 	r, err := a.req(ctx, "GET", "/v1/models?limit=100", nil)
 	if err != nil {
@@ -242,6 +253,10 @@ func (a anthropic) Chat(ctx context.Context, system string, msgs []Msg, tools []
 		case "user":
 			wire = append(wire, map[string]any{"role": "user", "content": m.Text})
 		case "assistant":
+			if len(m.Raw) > 0 {
+				wire = append(wire, map[string]any{"role": "assistant", "content": m.Raw})
+				continue
+			}
 			var blocks []map[string]any
 			if strings.TrimSpace(m.Text) != "" {
 				blocks = append(blocks, map[string]any{"type": "text", "text": m.Text})
@@ -268,11 +283,28 @@ func (a anthropic) Chat(ctx context.Context, system string, msgs []Msg, tools []
 			wire = append(wire, map[string]any{"role": "user", "content": blocks})
 		}
 	}
-	body := map[string]any{"model": a.model, "max_tokens": 4096, "system": system, "messages": wire}
+	// The system text and the tools are the same on every request, so both are marked for Claude's prompt cache (a read costs a tenth of a normal
+	// input token). Deferred tools are held back by Claude's own tool search; the cache mark goes on the last tool that is not deferred.
+	body := map[string]any{"model": a.model, "max_tokens": 4096, "messages": wire,
+		"system": []map[string]any{{"type": "text", "text": system, "cache_control": map[string]any{"type": "ephemeral"}}}}
 	if len(tools) > 0 {
 		var ts []map[string]any
+		lastLoaded, anyDeferred := -1, false
 		for _, t := range tools {
-			ts = append(ts, map[string]any{"name": t.Name, "description": t.Description, "input_schema": json.RawMessage(t.Schema)})
+			x := map[string]any{"name": t.Name, "description": t.Description, "input_schema": json.RawMessage(t.Schema)}
+			if t.Deferred {
+				x["defer_loading"] = true
+				anyDeferred = true
+			} else {
+				lastLoaded = len(ts)
+			}
+			ts = append(ts, x)
+		}
+		if lastLoaded >= 0 {
+			ts[lastLoaded]["cache_control"] = map[string]any{"type": "ephemeral"}
+		}
+		if anyDeferred {
+			ts = append([]map[string]any{{"type": "tool_search_tool_bm25_20251119", "name": "tool_search_tool_bm25"}}, ts...)
 		}
 		body["tools"] = ts
 	}
@@ -289,10 +321,28 @@ func (a anthropic) Chat(ctx context.Context, system string, msgs []Msg, tools []
 			Input json.RawMessage `json:"input"`
 		} `json:"content"`
 	}
-	if err := do(r, &out); err != nil {
+	var rawOut struct {
+		Content json.RawMessage `json:"content"`
+	}
+	resp, err := httpc.Do(r)
+	if err != nil {
 		return Msg{}, err
 	}
+	defer resp.Body.Close()
+	rb, _ := io.ReadAll(io.LimitReader(resp.Body, 32<<20))
+	if resp.StatusCode/100 != 2 {
+		return Msg{}, fmt.Errorf("the model server answered %d: %s", resp.StatusCode, apiMessage(rb))
+	}
+	if err := json.Unmarshal(rb, &out); err != nil {
+		return Msg{}, err
+	}
+	_ = json.Unmarshal(rb, &rawOut)
 	m := Msg{Role: "assistant"}
+	for _, b := range out.Content {
+		if b.Type == "server_tool_use" || b.Type == "tool_search_tool_result" {
+			m.Raw = rawOut.Content // the search blocks go back unchanged on the next request
+		}
+	}
 	for _, b := range out.Content {
 		switch b.Type {
 		case "text":

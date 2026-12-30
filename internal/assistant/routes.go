@@ -36,6 +36,8 @@ type Config struct {
 	Provider string `json:"provider"`
 	Model    string `json:"model"`
 	BaseURL  string `json:"baseURL"`
+	// Tools is "all" to load every tool up front; empty loads the core tools and finds the rest on demand.
+	Tools string `json:"tools,omitempty"`
 }
 
 // Service is the assistant's settings and the way to reach it.
@@ -172,7 +174,7 @@ func (s *Service) Mount(a *api.Server) {
 				fl.Flush()
 			}
 		}
-		if err := Run(r.Context(), s.Srv, m, in.History, in.Prompt, emit); err != nil && r.Context().Err() == nil {
+		if err := RunWith(r.Context(), s.Srv, m, in.History, in.Prompt, s.config().Tools == "all", emit); err != nil && r.Context().Err() == nil {
 			emit(Event{Type: "error", Text: err.Error()})
 		}
 		emit(Event{Type: "done"})

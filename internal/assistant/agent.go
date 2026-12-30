@@ -15,6 +15,15 @@ import (
 // Caller is the label that tells Halyard's tools a call came from the assistant panel, so the outbox and the activity list can name it.
 const callerKey = "halyard/caller"
 
+// coreTools are sent in full on every request; the rest of the tools are found on demand (Claude's own tool search, or find_tools for every
+// other provider). Nothing is taken away: every tool can be reached, and a person can ask for all of them up front in Settings.
+var coreTools = map[string]bool{"list_accounts": true, "list_folders": true, "search_threads": true, "list_threads": true, "get_thread": true, "get_message": true,
+	"send_message": true, "reply_message": true, "forward_message": true, "create_draft": true, "thread_action": true, "list_documents": true, "read_document": true}
+
+const findToolsName = "find_tools"
+
+const findToolsHelp = "More tools exist for: folders and labels, snooze, filters and server filters, templates, identities and signatures, vacation reply, calendar and invitations, contacts and groups, encryption keys, import and export, settings, accounts, and creating, editing and exporting documents, sheets and presentations. When the tool you need is not in your list, call find_tools with a few words describing the job; the tools it finds are then yours to call."
+
 const maxSteps = 12
 const maxResult = 24000
 
@@ -46,6 +55,11 @@ type Turn struct {
 
 // Run does one request: it lets the model call Halyard's tools until it has an answer, and reports each action as it happens.
 func Run(ctx context.Context, srv *mcp.Server, m Model, history []Turn, prompt string, emit func(Event)) error {
+	return RunWith(ctx, srv, m, history, prompt, false, emit)
+}
+
+// RunWith is Run with the choice of loading every tool up front.
+func RunWith(ctx context.Context, srv *mcp.Server, m Model, history []Turn, prompt string, allTools bool, emit func(Event)) error {
 	ct, st := mcp.NewInMemoryTransports()
 	ss, err := srv.Connect(ctx, st, nil)
 	if err != nil {
@@ -74,16 +88,62 @@ func Run(ctx context.Context, srv *mcp.Server, m Model, history []Turn, prompt s
 		cursor = res.NextCursor
 	}
 	sort.Slice(tools, func(i, j int) bool { return tools[i].Name < tools[j].Name })
+	byName := map[string]Tool{}
+	for i := range tools {
+		byName[tools[i].Name] = tools[i]
+	}
+	lazy := !allTools
+	native := m.NativeToolSearch()
+	loaded := map[string]bool{}
+	// offered is the tool list for one request. The order never changes between requests, so the provider's prompt cache keeps matching.
+	offered := func(lazyNow bool) []Tool {
+		var out []Tool
+		if !lazyNow {
+			return append(out, tools...)
+		}
+		for _, t := range tools { // the core tools first, in one fixed order
+			if coreTools[t.Name] {
+				out = append(out, t)
+			}
+		}
+		for _, t := range tools { // then what has been found or is held back
+			if coreTools[t.Name] {
+				continue
+			}
+			switch {
+			case loaded[t.Name]:
+				out = append(out, t)
+			case native:
+				t.Deferred = true
+				out = append(out, t)
+			}
+		}
+		if !native {
+			out = append(out, Tool{Name: findToolsName, Description: "Find more tools by a few words about the job. The tools it finds can then be called.",
+				Schema: json.RawMessage(`{"type":"object","properties":{"query":{"type":"string","description":"a few words about what you need to do"}},"required":["query"]}`)})
+		}
+		return out
+	}
 	var msgs []Msg
 	for _, h := range history {
 		if (h.Role == "user" || h.Role == "assistant") && strings.TrimSpace(h.Text) != "" {
 			msgs = append(msgs, Msg{Role: h.Role, Text: h.Text})
 		}
 	}
-	msgs = append(msgs, Msg{Role: "user", Text: prompt})
-	sys := system + "\n\nToday is " + time.Now().Format("Monday, January 2, 2006, 15:04 MST") + "."
+	// the date rides on the person's own message, not the system text, so the system text and the tools stay the same and stay cached
+	msgs = append(msgs, Msg{Role: "user", Text: prompt + "\n\n(Today is " + time.Now().Format("Monday, January 2, 2006, 15:04 MST") + ".)"})
+	sys := system
+	if lazy {
+		sys += "\n\n" + findToolsHelp
+	}
 	for step := 0; step < maxSteps; step++ {
-		reply, err := m.Chat(ctx, sys, msgs, tools)
+		reply, err := m.Chat(ctx, sys, msgs, offered(lazy))
+		if err != nil && lazy && native && step == 0 {
+			// a model that cannot hold tools back is given them all, once, and keeps them for the rest of the request
+			lazy = false
+			sys = system
+			reply, err = m.Chat(ctx, sys, msgs, offered(false))
+		}
 		if err != nil {
 			return err
 		}
@@ -97,6 +157,10 @@ func Run(ctx context.Context, srv *mcp.Server, m Model, history []Turn, prompt s
 		for _, c := range reply.Calls {
 			var args map[string]any
 			_ = json.Unmarshal(c.Args, &args)
+			if c.Name == findToolsName {
+				msgs = append(msgs, Msg{Role: "tool", CallID: c.ID, Text: wrapFound(find(byName, str(args, "query"), loaded))})
+				continue
+			}
 			res, err := cs.CallTool(ctx, &mcp.CallToolParams{Name: c.Name, Arguments: args, Meta: mcp.Meta{callerKey: "assistant"}})
 			ev := Event{Type: "action", ID: c.ID, Tool: c.Name, Text: Describe(c.Name, args)}
 			out, isErr := "", false
@@ -224,4 +288,60 @@ func q(s string) string {
 		return "everything"
 	}
 	return "\"" + short(s, 60) + "\""
+}
+
+// find is the client side tool search: it scores each tool by how many of the query's words its name and description hold, loads the best
+// few for the rest of the request, and returns what it loaded.
+func find(all map[string]Tool, query string, loaded map[string]bool) []Tool {
+	words := strings.Fields(strings.ToLower(strings.NewReplacer("_", " ", ",", " ", ".", " ").Replace(query)))
+	type hit struct {
+		t Tool
+		n int
+	}
+	var hits []hit
+	for _, t := range all {
+		if coreTools[t.Name] {
+			continue
+		}
+		hay := strings.ToLower(strings.ReplaceAll(t.Name, "_", " ") + " " + t.Description)
+		n := 0
+		for _, w := range words {
+			if len(w) > 2 && strings.Contains(hay, w) {
+				n++
+				if strings.Contains(strings.ReplaceAll(strings.ToLower(t.Name), "_", " "), w) {
+					n++
+				}
+			}
+		}
+		if n > 0 {
+			hits = append(hits, hit{t, n})
+		}
+	}
+	sort.Slice(hits, func(i, j int) bool {
+		if hits[i].n != hits[j].n {
+			return hits[i].n > hits[j].n
+		}
+		return hits[i].t.Name < hits[j].t.Name
+	})
+	var out []Tool
+	for _, h := range hits {
+		if len(out) == 8 {
+			break
+		}
+		loaded[h.t.Name] = true
+		out = append(out, h.t)
+	}
+	return out
+}
+
+func wrapFound(ts []Tool) string {
+	if len(ts) == 0 {
+		return "No tool matched. Try other words."
+	}
+	var b strings.Builder
+	b.WriteString("These tools are now yours to call:\n")
+	for _, t := range ts {
+		b.WriteString("- " + t.Name + ": " + short(t.Description, 160) + "\n")
+	}
+	return b.String()
 }
