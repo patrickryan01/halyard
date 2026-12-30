@@ -30,7 +30,7 @@ A client config for an MCP client that takes an HTTP server:
 
 The command line (`halyard` or `halyardctl`) is a client of this same server, so anything it can do a script can do through MCP and the other way round.
 
-## Tools (91)
+## Tools (96)
 
 | Area | Tools |
 |---|---|
@@ -48,6 +48,7 @@ The command line (`halyard` or `halyardctl`) is a client of this same server, so
 | Keys | `list_keys`, `make_key`, `import_key`, `remove_key`, `export_key`, `open_secure_message`, `keep_signer` |
 | Import and export | `import_mbox`, `import_thunderbird`, `export_message`, `export_threads` |
 | Groups | `list_contact_groups`, `save_contact_group`, `delete_contact_group` |
+| Documents, Sheets and Slides | `list_documents`, `read_document` (a document as Markdown, a sheet as each tab's values and formulas, a presentation as slide text and notes), `create_document`, `edit_document` (replace and append in documents; set cells, append rows and add tabs in sheets; add, change and delete slides), `export_document` (docx, odt, rtf, epub, html, md, txt, pdf; xlsx, ods, csv, tsv; pptx, odp) |
 | Updates | `check_update` |
 | Settings | `get_settings`, `update_settings` |
 

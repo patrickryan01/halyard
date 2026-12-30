@@ -1,6 +1,6 @@
 # The assistant
 
-Ask Halyard for something and it does the work. The assistant panel opens from the sparkle button in the top bar. It finds and reads mail, summarizes, writes drafts, sends and replies, files, labels, archives and snoozes conversations, sets filters, and checks the calendar and contacts. It uses the same tools as the MCP server, so anything you can ask it to do, a connected app can do too, and the other way round.
+Ask Halyard for something and it does the work. The assistant panel opens from the sparkle button in the top bar. It finds and reads mail, summarizes, writes drafts, sends and replies, files, labels, archives and snoozes conversations, sets filters, and checks the calendar and contacts, and lists, reads, makes, edits and exports your documents, sheets and presentations. It uses the same tools as the MCP server, so anything you can ask it to do, a connected app can do too, and the other way round.
 
 ## Pick what powers it
 
@@ -18,6 +18,10 @@ Settings, Assistant. You choose where the model comes from:
 Keys are kept in your system keychain, or in Halyard's own secret store where there is none, and never in the settings file or the log. Load the models button lists what your key can use.
 
 Claude, OpenAI, Gemini and Grok each connect with an API key from that provider, which is the way their terms let other apps use their models. Usage is billed to your key.
+
+## It uses little of your key
+
+The assistant sends a short list of the tools it needs most and finds the rest when a job calls for them, so a request costs a fraction of what the full list would. With Claude, it uses Claude's own tool search and prompt cache. With every other model, it finds tools itself and keeps the repeated part of each request the same so the provider's cache applies. Settings, Assistant, Tools lets you load every tool up front instead.
 
 ## What it shows you
 
