@@ -81,8 +81,8 @@ await pg.goto(H + '/calendar?v=week&date=' + day(7), { waitUntil: 'networkidle' 
 const wk = pg.locator('.tcol[data-day="' + day(7) + '"] [data-drag]', { hasText: WEEKLY });
 const wb = await wk.boundingBox(); const tue = await pg.locator('.tcol[data-day="' + day(8) + '"]').boundingBox();
 await pg.mouse.move(wb.x + 10, wb.y + 5); await pg.mouse.down(); await pg.mouse.move(tue.x + 30, wb.y + 5, { steps: 10 }); await pg.mouse.up();
-await pg.waitForSelector('dialog[open] .scope', { timeout: 5000 }).catch(() => {});
-must(await pg.locator('dialog[open] .scope').count() === 1, 'a repeating event asks: this event, this and following, or all');
+await pg.waitForSelector('dialog[open] fieldset', { timeout: 5000 }).catch(() => {});
+must(await pg.locator('dialog[open] fieldset').count() === 1, 'a repeating event asks: this event, this and following, or all');
 if (process.env.SHOTS) await pg.screenshot({ path: path.join(process.env.SHOTS, 'hearth-drag-scope.png') });
 await pg.locator('dialog[open] input[value=all]').check(); await pg.locator('dialog[open] [data-ok]').click(); await pg.waitForLoadState('networkidle'); await sleep(1500);
 const wd = await find(WEEKLY);
