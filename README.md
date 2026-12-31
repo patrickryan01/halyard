@@ -168,7 +168,7 @@ You get an assistant that clears your inbox the way you'd clear it, minus the pa
 
 Halyard doesn't phone home. No telemetry. No "anonymous usage statistics." No account with us. No license server. It talks to your mail servers, the public provider directory that finds your server settings when you type your address, and the release page when it checks for an update. That's the whole list. I can't see your mail. I don't **want** to see your mail. I get enough of my own, and half of it is vendors asking if I "had a chance to look at their last email." I did. I didn't respond. That was the response.
 
-The window runs your mail through the Go core *inside the same process*, so there isn't even a network port sitting open on your machine for something to poke at. Your mail stays put. That's the deal. Forever.
+The window runs your mail through the Go core *inside the same process*, so the window itself needs no network port at all. The one thing that does listen is the MCP server, and it answers only on your own computer (loopback) and only with your token, so nothing out on the network can poke at it. Your mail stays put. That's the deal. Forever.
 
 A mail client that needs the cloud to read your mail is a valet who wants the keys to your house "for efficiency." No.
 Absolutely not, Gary. Park the car and give me the ticket.
@@ -211,7 +211,7 @@ Open it from your application menu, or start it with `halyard`. A Windows instal
 
 ## 🪟 How the Window Is Built
 
-The window is Wails v2: one library gives a window, a single instance lock and the platform webview (WebKitGTK on Linux, WebView2 on Windows). The front end reaches the Go core through the asset handler inside the same process, so no network port needs protecting. The same front end runs in a plain browser against `cmd/halyardd`, which is how it gets tested. No Electron. No bundled Chromium. No 400 MB of node_modules riding along to show you a subject line. Real systems need real binaries.
+The window is Wails v2: one library gives a window, a single instance lock and the platform webview (WebKitGTK on Linux, WebView2 on Windows). The front end reaches the Go core through the asset handler inside the same process, so the window needs no network port. The same front end runs in a plain browser against `cmd/halyardd`, which is how it gets tested. No Electron. No bundled Chromium. No 400 MB of node_modules riding along to show you a subject line. Real systems need real binaries.
 
 ---
 
