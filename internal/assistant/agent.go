@@ -298,7 +298,17 @@ func Describe(tool string, a map[string]any) string {
 	case "create_draft", "update_draft":
 		return "Saved a draft about " + q(str(a, "subject"))
 	case "thread_action":
-		return "Changed conversations: " + str(a, "action")
+		switch str(a, "kind") {
+		case "trash":
+			return "Moved conversations to Trash"
+		case "archive":
+			return "Archived conversations"
+		case "delete":
+			return "Deleted conversations forever"
+		case "untrash":
+			return "Moved conversations to the inbox"
+		}
+		return "Changed conversations: " + str(a, "kind")
 	case "move_threads":
 		return "Moved conversations"
 	case "label_threads":
