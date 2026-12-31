@@ -1,6 +1,8 @@
 // The Connections page in Settings: connect an app in one click when its settings can be written for you, or copy the setup when they
 // cannot, a key for each app, when it was last used, what it sent, and removing it. All wording is in words.js.
 H.connections = (function () {
+  // one conversation reads as one, not as 1 conversations
+  const ONE = { 'Moved {n} conversations to Trash': 'Moved 1 conversation to Trash', 'Archived {n} conversations': 'Archived 1 conversation', 'Deleted {n} conversations forever': 'Deleted 1 conversation forever', 'Changed {n} conversations': 'Changed 1 conversation' };
   const W = () => H.words.connections;
   const fmt = ms => ms ? new Date(ms).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '';
   const copyBtn = (text, label) => { const b = document.createElement('button'); b.className = 'btn'; b.textContent = t(label || W().copy); b.onclick = () => navigator.clipboard.writeText(text).then(() => { b.textContent = t(W().copied); setTimeout(() => { b.textContent = t(label || W().copy); }, 1500); }); return b; };
@@ -51,7 +53,7 @@ H.connections = (function () {
     const items = d.items.filter(c => !c.original).map(c => '<div class="connrow" data-id="' + esc(c.id) + '"><div><b data-no-i18n>' + esc(c.name) + '</b><div class="connnote">' +
       esc(c.lastUsed ? t(w.lastUsed, { x: fmt(c.lastUsed) }) + ', ' + t(w.requests, { n: c.calls }) : t(w.neverUsed)) + '</div></div><div class="btns"><button class="btn" data-rename="' + esc(c.id) + '">' + esc(t(w.rename)) + '</button><button class="btn danger" data-del="' + esc(c.id) + '">' + esc(t(w.remove)) + '</button></div></div>').join('');
     const orig = d.items.find(c => c.original);
-    const act = d.activity.map(a => '<div class="connrow"><div><b data-no-i18n>' + esc(a.name) + '</b> ' + (a.text ? '<span class="connnote">' + esc(t(a.text, { n: a.n || 0 })) + '</span>' : '<span class="connnote" data-no-i18n>' + esc(a.to) + (a.subject ? ': ' + esc(a.subject) : '') + '</span>') + '<div class="connnote">' + esc(fmt(a.at)) + ', ' + esc(t(w.states[a.state] || a.state)) + '</div></div>' +
+    const act = d.activity.map(a => '<div class="connrow"><div><b data-no-i18n>' + esc(a.name) + '</b> ' + (a.text ? '<span class="connnote">' + esc(a.n === 1 && ONE[a.text] ? t(ONE[a.text]) : t(a.text, { n: a.n || 0 })) + '</span>' : '<span class="connnote" data-no-i18n>' + esc(a.to) + (a.subject ? ': ' + esc(a.subject) : '') + '</span>') + '<div class="connnote">' + esc(fmt(a.at)) + ', ' + esc(t(w.states[a.state] || a.state)) + '</div></div>' +
       (a.state === 'waiting' ? '<div class="btns"><button class="btn" data-undo="' + esc(a.outboxId) + '">' + esc(t(w.undo)) + '</button></div>' : '') + '</div>').join('');
     host.innerHTML = '<p class="connnote" style="font-size:13px">' + esc(t(w.intro)) + '</p><h4>' + esc(t(w.programs)) + '</h4><div class="conngrid">' + cards + '</div>' +
       '<h4>' + esc(t(w.connected)) + '</h4><div id="connlist">' + (items || '<div class="connnote">' + esc(t(w.none)) + '</div>') + '</div>' +

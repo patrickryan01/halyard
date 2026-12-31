@@ -67,6 +67,9 @@ H.words = {
     undoHint: 'It leaves in {n} seconds. Undo until then.',
     undo: 'Undo',
     undone: 'Undone',
+    askForever: 'Delete these conversations forever? It cannot be undone.',
+    deleteForever: 'Delete forever',
+    keepThem: 'Keep them',
     thinking: 'Working',
   },
 };

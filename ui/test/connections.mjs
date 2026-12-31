@@ -19,6 +19,7 @@ writeFileSync(grok, '# mine\nmodel = "x"\n');
 const shots = process.env.SHOTS || dir;
 // the stand-in model: asks for a search, then a send, then answers
 let acct = '', tid = '', turn = 0, sawResult = false;
+let sawAsk = 0;
 const model = http.createServer((req, res) => {
   let body = ''; req.on('data', d => body += d); req.on('end', () => {
     res.setHeader('Content-Type', 'application/json');
@@ -28,6 +29,10 @@ const model = http.createServer((req, res) => {
     if (last.role === 'user') turn = 0;
     turn++;
     const call = (name, args) => res.end(JSON.stringify({ choices: [{ message: { content: '', tool_calls: [{ id: 'c' + turn, type: 'function', function: { name, arguments: JSON.stringify(args) } }] } }] }));
+    if (/forever/i.test(m.filter(x => x.role === 'user').pop().content)) {
+      if (turn === 1) return call('thread_action', { kind: 'delete', threadIds: [tid] });
+      return res.end(JSON.stringify({ choices: [{ message: { content: 'That is as you asked.' } }] }));
+    }
     if (/trash/i.test(m.filter(x => x.role === 'user').pop().content)) {
       if (turn === 1) return call('thread_action', { kind: 'trash', threadIds: [tid] });
       return res.end(JSON.stringify({ choices: [{ message: { content: 'I moved that conversation to the Trash.' } }] }));
@@ -117,6 +122,26 @@ for (const [label, vp] of [['desktop', { width: 1300, height: 850 }], ['narrow',
   await pg.click('#settings'); await pg.waitForSelector('.dialog.settingsdlg'); await pg.click('.settingsdlg [data-settab="mcp"]'); await pg.waitForSelector('#connact'); await idle(pg);
   must(/Moved 1 conversations to Trash/.test(await pg.locator('#connact').innerText()), label + ': the activity on the Connections page shows the trash with the assistant name');
   await pg.screenshot({ path: path.join(shots, label + '-10-activity.png') });
+  // delete forever asks first; Keep them leaves the conversation where it is
+  await pg.keyboard.press('Escape');
+  if (!(await pg.locator('#asst').isVisible())) await pg.click('#asstbtn');
+  await pg.fill('#asst-in', 'Delete the first conversation forever'); await pg.click('#asst-go');
+  await pg.waitForSelector('.asst-ask [data-no]', { timeout: 30000 });
+  must(/forever/.test(await pg.locator('.asst-ask').innerText()), label + ': deleting forever asks first');
+  await pg.screenshot({ path: path.join(shots, label + '-11-delete-forever-card.png') });
+  await pg.click('.asst-ask [data-no]');
+  await pg.waitForFunction(() => /chose not to delete/.test(document.querySelector('#asst-log').innerText), null, { timeout: 20000 });
+  must(await pg.evaluate(async t0 => (await api('thread?id=' + encodeURIComponent(t0))).length > 0, tid), label + ': Keep them left the conversation in place');
+  // the panel's action lines follow the language of the window
+  if (label === 'desktop') {
+    await pg.evaluate(() => api('settings', { language: 'de' })); await pg.reload(); await pg.waitForSelector('#asstbtn'); await idle(pg);
+    tid = await pg.evaluate(() => S.threads[0].id);
+    await pg.click('#asstbtn'); await pg.fill('#asst-in', 'Trash the first conversation'); await pg.click('#asst-go');
+    await pg.waitForFunction(() => /Papierkorb/.test(document.querySelector('#asst-log').innerText), null, { timeout: 30000 });
+    must(/Unterhaltungen in den Papierkorb verschoben/.test(await pg.locator('#asst-log').innerText()), label + ': the action line is in German when the window is');
+    await pg.screenshot({ path: path.join(shots, label + '-12-action-in-german.png') });
+    await pg.evaluate(() => api('settings', { language: 'en' })); await pg.reload(); await pg.waitForSelector('#asstbtn'); await idle(pg);
+  }
   await pg.close();
 }
 await b.close(); p.kill(); model.close();

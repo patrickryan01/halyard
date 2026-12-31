@@ -354,3 +354,54 @@ func TestThreadActionOnAnIdThatIsNotThereFails(t *testing.T) {
 		t.Fatal("trashing a conversation that does not exist said it worked")
 	}
 }
+
+// Deleting forever is the one change the assistant cannot take back, so it asks first: a no leaves the conversation where it was, a yes
+// deletes it, and with no way to ask it does not delete.
+func TestAssistantAsksBeforeDeletingForever(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		ask     func(string, string, func(assistant.Event)) bool
+		deleted bool
+	}{
+		{"no", func(string, string, func(assistant.Event)) bool { return false }, false},
+		{"yes", func(string, string, func(assistant.Event)) bool { return true }, true},
+		{"nobody to ask", nil, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			r := newRig(t, nil)
+			acct, err := r.eng.ImportAccount(r.ctx)
+			if err != nil {
+				t.Fatal(err)
+			}
+			mb := filepath.Join(r.dir, "d.mbox")
+			if err := os.WriteFile(mb, []byte(hostile), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			r.call("import_mbox", map[string]any{"path": mb, "folder": "Inbox"})
+			th := list(r.call("search_threads", map[string]any{"query": "Invoice 4471", "accountId": acct.ID}), "threads")
+			id := th[0]["id"].(string)
+			turn := 0
+			model := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+				turn++
+				if turn == 1 {
+					a, _ := json.Marshal(map[string]any{"kind": "delete", "threadIds": []string{id}})
+					_ = json.NewEncoder(w).Encode(map[string]any{"choices": []map[string]any{{"message": map[string]any{"tool_calls": []map[string]any{{"id": "c1", "type": "function", "function": map[string]any{"name": "thread_action", "arguments": string(a)}}}}}}})
+					return
+				}
+				_ = json.NewEncoder(w).Encode(map[string]any{"choices": []map[string]any{{"message": map[string]any{"content": "ok"}}}})
+			}))
+			defer model.Close()
+			m, _ := assistant.NewModel(assistant.Providers[5], model.URL, "", "x")
+			if err := assistant.RunOpts(context.Background(), r.srv, m, nil, "delete it forever", assistant.Options{Ask: tc.ask}, func(assistant.Event) {}); err != nil {
+				t.Fatal(err)
+			}
+			ms, _ := r.st.Thread(id)
+			if tc.deleted && len(ms) != 0 {
+				t.Fatal("it was approved and the conversation is still there")
+			}
+			if !tc.deleted && len(ms) == 0 {
+				t.Fatal("the conversation was deleted without a yes")
+			}
+		})
+	}
+}

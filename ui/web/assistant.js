@@ -54,6 +54,8 @@ H.assistant = (function () {
     return p;
   }
   const add = (cls, html) => { const log = $('#asst-log'); const d = document.createElement('div'); d.className = 'asst-' + cls; d.innerHTML = html; log.appendChild(d); log.scrollTop = log.scrollHeight; return d; };
+  // an action line: the phrase translated with its values, then why it failed in the provider's own words when it did
+  const line = ev => ev.key ? t(ev.key, ev.vars || {}) + (ev.err ? ': ' + ev.err : '') : ev.text;
   const plain = s => '<span class="asst-t">' + esc(s) + '</span>';
 
   async function intro() {
@@ -97,7 +99,7 @@ H.assistant = (function () {
       think.remove();
       if (ev.type === 'text') { answer += (answer ? '\n' : '') + ev.text; add('bot', plain(ev.text)); }
       else if (ev.type === 'action') {
-        const row = add('act ' + (ev.ok ? 'ok' : 'bad'), '<span class="asst-mark">' + (ev.ok ? '&#10003;' : '!') + '</span>' + plain(ev.text));
+        const row = add('act ' + (ev.ok ? 'ok' : 'bad'), '<span class="asst-mark">' + (ev.ok ? '&#10003;' : '!') + '</span>' + plain(line(ev)));
         if (ev.outboxId && ev.ok) {
           const hint = document.createElement('span'); hint.className = 'asst-hint'; hint.textContent = ev.sendsInSeconds ? t(W().undoHint, { n: ev.sendsInSeconds }) : '';
           const u = document.createElement('button'); u.className = 'btn'; u.textContent = t(W().undo);
@@ -110,6 +112,11 @@ H.assistant = (function () {
           u.onclick = async () => { u.disabled = true; await doAct(ev.undoKind, ev.threadIds, { quiet: true }); u.remove(); const h = document.createElement('span'); h.className = 'asst-hint'; h.textContent = t(W().undone); row.appendChild(h); };
           row.appendChild(u);
         }
+      } else if (ev.type === 'confirm') {
+        // deleting forever cannot be undone, so the assistant stops and asks; the answer goes back and it carries on
+        const card = add('ask', '<div>' + esc(t(W().askForever)) + '</div><div class="btns"><button class="btn danger" data-yes>' + esc(t(W().deleteForever)) + '</button><button class="btn" data-no>' + esc(t(W().keepThem)) + '</button></div>');
+        const reply = ok => async () => { $$('button', card).forEach(b => { b.disabled = true; }); try { await api('assistant/answer', { id: ev.id, ok }); } catch (e) { /* the question had already timed out */ } const bar = card.querySelector('.btns'); if (bar) bar.hidden = true; };
+        $('[data-yes]', card).onclick = reply(true); $('[data-no]', card).onclick = reply(false);
       } else if (ev.type === 'error') add('err', plain(ev.text));
     }
     think.remove(); busy = null; $('#asst-go', p).textContent = t(W().send);

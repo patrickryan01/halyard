@@ -2,10 +2,13 @@ package assistant
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"net/http"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -46,6 +49,35 @@ type Service struct {
 	Sec Secrets
 	Srv *mcp.Server
 	Eng *engine.Engine
+
+	mu      sync.Mutex
+	pending map[string]chan bool
+}
+
+// ask puts a yes or no question to the person in the panel and waits for the answer, ten minutes at most. No answer is a no.
+func (s *Service) ask(runID string) func(callID, line string, emit func(Event)) bool {
+	return func(callID, line string, emit func(Event)) bool {
+		key := runID + ":" + callID
+		ch := make(chan bool, 1)
+		s.mu.Lock()
+		if s.pending == nil {
+			s.pending = map[string]chan bool{}
+		}
+		s.pending[key] = ch
+		s.mu.Unlock()
+		defer func() {
+			s.mu.Lock()
+			delete(s.pending, key)
+			s.mu.Unlock()
+		}()
+		emit(Event{Type: "confirm", ID: key, Text: line})
+		select {
+		case ok := <-ch:
+			return ok
+		case <-time.After(10 * time.Minute):
+			return false
+		}
+	}
 }
 
 func (s *Service) config() Config {
@@ -134,6 +166,28 @@ func (s *Service) Mount(a *api.Server) {
 		}
 		api.JSON(w, map[string]any{"models": ids})
 	})
+	a.Mount("POST /api/assistant/answer", func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			ID string `json:"id"`
+			OK bool   `json:"ok"`
+		}
+		if err := api.Decode(r, &in); err != nil {
+			api.Fail(w, 400, err)
+			return
+		}
+		s.mu.Lock()
+		ch := s.pending[in.ID]
+		s.mu.Unlock()
+		if ch == nil {
+			api.Fail(w, 404, errors.New("that question is no longer waiting"))
+			return
+		}
+		select {
+		case ch <- in.OK:
+		default:
+		}
+		api.JSON(w, map[string]bool{"ok": true})
+	})
 	a.Mount("POST /api/assistant/undo", func(w http.ResponseWriter, r *http.Request) {
 		var in struct {
 			OutboxID string `json:"outboxId"`
@@ -174,9 +228,15 @@ func (s *Service) Mount(a *api.Server) {
 				fl.Flush()
 			}
 		}
-		if err := RunWith(r.Context(), s.Srv, m, in.History, in.Prompt, s.config().Tools == "all", emit); err != nil && r.Context().Err() == nil {
+		if err := RunOpts(r.Context(), s.Srv, m, in.History, in.Prompt, Options{AllTools: s.config().Tools == "all", Ask: s.ask(newRunID())}, emit); err != nil && r.Context().Err() == nil {
 			emit(Event{Type: "error", Text: err.Error()})
 		}
 		emit(Event{Type: "done"})
 	})
+}
+
+func newRunID() string {
+	b := make([]byte, 6)
+	_, _ = rand.Read(b)
+	return hex.EncodeToString(b)
 }

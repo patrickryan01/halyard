@@ -170,6 +170,7 @@ func main() {
 		OnStartup: func(c context.Context) {
 			ctx = c
 			applyWindowIcon()
+			fitWindow(c)
 			if trayOn {
 				show := func() { runtime.WindowUnminimise(c); runtime.Show(c) }
 				tr = tray.Start(brand.Name, tray.Actions{
@@ -204,5 +205,34 @@ func main() {
 	})
 	if err != nil {
 		log.Fatal(err)
+	}
+}
+
+// fitWindow keeps the window on a small screen. The window opens 1280 by 820; on a 1280 by 800 display that put its bottom edge under the
+// taskbar and cut off the message box and the Send button. It takes the screen's size less room for a taskbar or panel and a margin.
+func fitWindow(c context.Context) {
+	scr, err := runtime.ScreenGetAll(c)
+	if err != nil || len(scr) == 0 {
+		return
+	}
+	cur := scr[0]
+	for _, s := range scr {
+		if s.IsCurrent || s.IsPrimary {
+			cur = s
+			if s.IsCurrent {
+				break
+			}
+		}
+	}
+	w, h := 1280, 820
+	if cur.Size.Width > 0 && cur.Size.Width-32 < w {
+		w = max(cur.Size.Width-32, 900)
+	}
+	if cur.Size.Height > 0 && cur.Size.Height-96 < h {
+		h = max(cur.Size.Height-96, 560)
+	}
+	if w != 1280 || h != 820 {
+		runtime.WindowSetSize(c, w, h)
+		runtime.WindowCenter(c)
 	}
 }
