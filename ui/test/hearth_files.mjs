@@ -9,6 +9,8 @@ import path from 'node:path';
 
 const H = process.env.HEARTH_URL, T = process.env.HEARTH_TOKEN;
 const hj = async (m, p, body) => { const r = await fetch(H + '/api/v1' + p, { method: m, headers: { Authorization: 'Bearer ' + T, ...(body ? { 'Content-Type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined }); return { status: r.status, json: await r.json().catch(() => ({})) }; };
+// the author a file shows is the name of whoever the token belongs to, whatever the lab called its person
+const AUTHOR = ((await hj('GET', '/whoami')).json || {}).name || 'Lab Admin';
 const pdf = (text) => {
   const content = `BT /F1 18 Tf 72 720 Td (${text}) Tj ET\n`;
   const objs = ['<< /Type /Catalog /Pages 2 0 R >>', '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
@@ -59,7 +61,7 @@ ok(nodes.some(n => n.startsWith('Operations ' + stamp)) && nodes.some(n => n.sta
 await pg.click(`.fnode[data-space="${folder.id}"]`);
 await pg.waitForFunction(() => /Shift reports/.test(document.querySelector('.fpath').textContent) && document.querySelector('.ftable tbody tr'));
 const row = await pg.$eval('.ftable tbody tr', r => r.innerText.replace(/\s+/g, ' '));
-ok(row.includes('Shift report ' + stamp) && row.includes('Lab Admin') && row.includes('PDF'), 'the folder lists the file with its author: ' + row);
+ok(row.includes('Shift report ' + stamp) && row.includes(AUTHOR) && row.includes('PDF'), 'the folder lists the file with its author: ' + row);
 await shot('files-list');
 // open into the PDF tool, save it back
 await pg.click(`[data-open="${seeded.id}"]`);
@@ -82,7 +84,7 @@ await pg.waitForSelector('.ftable tbody tr');
 let up = null;
 for (let i = 0; i < 30 && !(up && up.size > 100); i++) { await pg.waitForTimeout(500); up = (await hj('GET', '/documents?kind=pdf&space_id=' + dept.id)).json.documents.find(d => d.title === 'upload-' + stamp); }
 await pg.waitForSelector(`[data-open="${up.id}"]`);
-ok(up && up.author === 'Lab Admin' && up.size > 100, 'an upload from the window is in the department with its author: ' + JSON.stringify(up && { a: up.author, s: up.size }));
+ok(up && up.author === AUTHOR && up.size > 100, 'an upload from the window is in the department with its author: ' + JSON.stringify(up && { a: up.author, s: up.size }));
 await pg.click(`[data-move="${up.id}"]`); await pg.selectOption('#fsel', dept2.id); await pg.click('#fok');
 await pg.waitForFunction(id => !document.querySelector('[data-id="' + id + '"]'), up.id, { timeout: 10000 });
 ok((await hj('GET', '/documents?kind=pdf&space_id=' + dept2.id)).json.documents.some(d => d.id === up.id), 'Move filed it in the other department in Hearth');
@@ -100,7 +102,7 @@ await pg.click('[data-hsave] >> nth=0'); await pg.waitForSelector('#hsel');
 await pg.selectOption('#hsel', dept.id); await pg.click('#hok');
 let saved = null;
 for (let i = 0; i < 20 && !saved; i++) { await pg.waitForTimeout(500); saved = (await hj('GET', '/documents?kind=pdf&space_id=' + dept.id)).json.documents.find(d => /\.pdf$|safety|walk/i.test(d.title) || d.title); }
-ok(saved && saved.author === 'Lab Admin', 'Save to Hearth on a PDF attachment filed it in the department: ' + (saved && saved.title));
+ok(saved && saved.author === AUTHOR, 'Save to Hearth on a PDF attachment filed it in the department: ' + (saved && saved.title));
 if (saved) await hj('DELETE', '/documents/' + saved.id);
 ok(errors.length === 0, 'no page errors' + (errors.length ? ': ' + errors.join('; ') : ''));
 // clean up what the test made in Hearth
