@@ -13,7 +13,7 @@ async function api(path, body, opt) {
   else if (body instanceof FormData) o.body = body;
   // window.__busy counts work the page has started and not finished (requests, the debounced refresh, the suggestion
   // lookup), so a test can wait for the page to be at rest instead of for a fixed time. The long poll for events is not work.
-  const counted = !path.startsWith('events');
+  const counted = !path.startsWith('events') && !path.startsWith('assistant/events');
   if (counted) window.__busy = (window.__busy || 0) + 1;
   try {
     const r = await fetch('/api/' + path, o);

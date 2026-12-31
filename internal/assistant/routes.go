@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -52,10 +53,11 @@ type Service struct {
 
 	mu      sync.Mutex
 	pending map[string]chan bool
+	runs    map[string]*run
 }
 
 // ask puts a yes or no question to the person in the panel and waits for the answer, ten minutes at most. No answer is a no.
-func (s *Service) ask(runID string) func(callID, line string, emit func(Event)) bool {
+func (s *Service) ask(ctx context.Context, runID string) func(callID, line string, emit func(Event)) bool {
 	return func(callID, line string, emit func(Event)) bool {
 		key := runID + ":" + callID
 		ch := make(chan bool, 1)
@@ -74,6 +76,8 @@ func (s *Service) ask(runID string) func(callID, line string, emit func(Event)) 
 		select {
 		case ok := <-ch:
 			return ok
+		case <-ctx.Done():
+			return false
 		case <-time.After(10 * time.Minute):
 			return false
 		}
@@ -203,7 +207,9 @@ func (s *Service) Mount(a *api.Server) {
 		}
 		api.JSON(w, map[string]bool{"undone": ok})
 	})
-	// One request: the answer and each action arrive as lines of JSON while the assistant works.
+	// A request is a run: it starts here and the window follows it with the events route. The window of the app reaches the core through an
+	// in-process door that holds a response until the handler is done, so a stream cannot carry a question to the person while the run waits
+	// for the answer; short polls can.
 	a.Mount("POST /api/assistant/chat", func(w http.ResponseWriter, r *http.Request) {
 		var in struct {
 			History []Turn `json:"history"`
@@ -218,21 +224,90 @@ func (s *Service) Mount(a *api.Server) {
 			api.Fail(w, 409, err)
 			return
 		}
-		w.Header().Set("Content-Type", "application/x-ndjson")
-		w.Header().Set("Cache-Control", "no-store")
-		fl, _ := w.(http.Flusher)
-		enc := json.NewEncoder(w)
-		emit := func(e Event) {
-			_ = enc.Encode(e)
-			if fl != nil {
-				fl.Flush()
+		id := newRunID()
+		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Minute)
+		rn := &run{cancel: cancel}
+		rn.cond = sync.NewCond(&rn.mu)
+		s.mu.Lock()
+		if s.runs == nil {
+			s.runs = map[string]*run{}
+		}
+		s.runs[id] = rn
+		s.mu.Unlock()
+		go func() {
+			defer cancel()
+			emit := func(e Event) {
+				rn.mu.Lock()
+				rn.events = append(rn.events, e)
+				rn.mu.Unlock()
+				rn.cond.Broadcast()
 			}
-		}
-		if err := RunOpts(r.Context(), s.Srv, m, in.History, in.Prompt, Options{AllTools: s.config().Tools == "all", Ask: s.ask(newRunID())}, emit); err != nil && r.Context().Err() == nil {
-			emit(Event{Type: "error", Text: err.Error()})
-		}
-		emit(Event{Type: "done"})
+			if err := RunOpts(ctx, s.Srv, m, in.History, in.Prompt, Options{AllTools: s.config().Tools == "all", Ask: s.ask(ctx, id)}, emit); err != nil && ctx.Err() == nil {
+				emit(Event{Type: "error", Text: err.Error()})
+			}
+			emit(Event{Type: "done"})
+			rn.mu.Lock()
+			rn.done = true
+			rn.mu.Unlock()
+			rn.cond.Broadcast()
+			time.AfterFunc(5*time.Minute, func() {
+				s.mu.Lock()
+				delete(s.runs, id)
+				s.mu.Unlock()
+			})
+		}()
+		api.JSON(w, map[string]string{"id": id})
 	})
+	// The events of a run after the ones the window already has. It answers as soon as there is one, or after twenty seconds with none.
+	a.Mount("GET /api/assistant/events", func(w http.ResponseWriter, r *http.Request) {
+		s.mu.Lock()
+		rn := s.runs[r.URL.Query().Get("id")]
+		s.mu.Unlock()
+		if rn == nil {
+			api.Fail(w, 404, errors.New("that request is not running"))
+			return
+		}
+		since, _ := strconv.Atoi(r.URL.Query().Get("since"))
+		deadline := time.Now().Add(20 * time.Second)
+		timer := time.AfterFunc(20*time.Second, rn.cond.Broadcast)
+		defer timer.Stop()
+		rn.mu.Lock()
+		for len(rn.events) <= since && !rn.done && time.Now().Before(deadline) && r.Context().Err() == nil {
+			rn.cond.Wait()
+		}
+		out := []Event{}
+		if since < len(rn.events) {
+			out = append(out, rn.events[since:]...)
+		}
+		next, done := len(rn.events), rn.done
+		rn.mu.Unlock()
+		api.JSON(w, map[string]any{"events": out, "next": next, "done": done})
+	})
+	a.Mount("POST /api/assistant/stop", func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			ID string `json:"id"`
+		}
+		if err := api.Decode(r, &in); err != nil {
+			api.Fail(w, 400, err)
+			return
+		}
+		s.mu.Lock()
+		rn := s.runs[in.ID]
+		s.mu.Unlock()
+		if rn != nil {
+			rn.cancel()
+		}
+		api.JSON(w, map[string]bool{"ok": true})
+	})
+}
+
+// run is one request the assistant is working on, with the events the window has not yet read.
+type run struct {
+	mu     sync.Mutex
+	cond   *sync.Cond
+	events []Event
+	done   bool
+	cancel context.CancelFunc
 }
 
 func newRunID() string {

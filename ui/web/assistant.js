@@ -82,19 +82,18 @@ H.assistant = (function () {
     const ex = $('.asst-examples', p); if (ex) ex.remove();
     add('me', plain(prompt));
     const think = add('think', esc(t(W().thinking)) + '...');
-    busy = new AbortController(); $('#asst-go', p).textContent = t(W().stop);
-    let answer = '';
+    busy = { abort() { stopped = true; if (runId) api('assistant/stop', { id: runId }).catch(() => {}); } }; $('#asst-go', p).textContent = t(W().stop);
+    let answer = '', runId = '', stopped = false;
     try {
-      const r = await fetch('/api/assistant/chat', { method: 'POST', signal: busy.signal, headers: Object.assign({ 'Content-Type': 'application/json' }, TOKEN ? { 'X-Token': TOKEN } : {}), body: JSON.stringify({ history, prompt }) });
-      if (!r.ok) { const j = await r.json().catch(() => ({})); throw new Error(j.error || 'request failed'); }
-      const rd = r.body.getReader(), dec = new TextDecoder(); let buf = '';
-      for (;;) {
-        const { value, done } = await rd.read(); if (done) break;
-        buf += dec.decode(value, { stream: true });
-        let i;
-        while ((i = buf.indexOf('\n')) >= 0) { const line = buf.slice(0, i); buf = buf.slice(i + 1); if (line.trim()) event(JSON.parse(line)); }
+      // the run starts with one request and is followed with short ones, which reach the core the same way in the app's own window and in a browser
+      const started = await api('assistant/chat', { history, prompt });
+      runId = started.id; let since = 0, done = false;
+      while (!done && !stopped) {
+        const r = await api('assistant/events?id=' + encodeURIComponent(runId) + '&since=' + since);
+        for (const ev of r.events) event(ev);
+        since = r.next; done = r.done;
       }
-    } catch (e) { if (e.name !== 'AbortError') add('err', plain(e.message)); }
+    } catch (e) { if (!stopped) add('err', plain(e.message)); }
     function event(ev) {
       think.remove();
       if (ev.type === 'text') { answer += (answer ? '\n' : '') + ev.text; add('bot', plain(ev.text)); }
