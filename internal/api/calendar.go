@@ -141,7 +141,7 @@ func (s *Server) calendarRoutes(h func(string, func(http.ResponseWriter, *http.R
 		if err != nil {
 			return nil, err
 		}
-		return map[string]any{"calendars": cs, "hearth": s.hearthConnected()}, nil
+		return map[string]any{"calendars": cs, "hearth": s.hearthConnected(), "sync": s.calSyncStatus()}, nil
 	}))
 	h("POST /api/cal/calendar/save", call(s, func(ctx context.Context, in store.Calendar) (any, error) {
 		in.Name = strings.TrimSpace(in.Name)
@@ -262,14 +262,14 @@ func (s *Server) calendarRoutes(h func(string, func(http.ResponseWriter, *http.R
 		if err != nil {
 			return nil, err
 		}
-		return map[string]any{"ok": true, "id": id}, s.Eng.St.PutCalendarEvents(es...)
+		return map[string]any{"ok": true, "id": id}, s.putEvents(es...)
 	}))
 	h("POST /api/cal/event/restore", call(s, func(ctx context.Context, in struct{ ID string }) (any, error) {
 		e, ok := s.Eng.St.CalendarEvent(in.ID)
 		if !ok {
 			return nil, localcal.ErrNoEvent
 		}
-		return map[string]bool{"ok": true}, s.Eng.St.PutCalendarEvents(localcal.Restore(e, time.Now()))
+		return map[string]bool{"ok": true}, s.putEvents(localcal.Restore(e, time.Now()))
 	}))
 	h("GET /api/cal/removed", view(s, func(ctx context.Context, q func(string) string) (any, error) {
 		evs, err := s.Eng.St.CalendarEvents(true)
@@ -317,7 +317,7 @@ func (s *Server) calendarRoutes(h func(string, func(http.ResponseWriter, *http.R
 				evs[i].RemoteHref, evs[i].RemoteETag = old.RemoteHref, old.RemoteETag
 			}
 		}
-		if err := s.Eng.St.PutCalendarEvents(evs...); err != nil {
+		if err := s.putEvents(evs...); err != nil {
 			fail(w, 500, err)
 			return
 		}
@@ -422,15 +422,12 @@ func (s *Server) saveEvent(in eventIn) (any, error) {
 		if !ok {
 			return nil, errors.New("That calendar is not here.")
 		}
-		if c.Source != "local" && c.Source != "" {
-			// events on a server's calendar go to that server through the sync, which has its own rules
-			if err := s.serverCalendarWritable(c); err != nil {
-				return nil, err
-			}
+		if c.Source == "holiday" {
+			return nil, s.serverCalendarWritable(c)
 		}
 		e := localcal.Event{ID: localcal.NewID(), Calendar: cal, Title: title, Notes: in.Notes, Place: in.Place, Start: start, End: end, AllDay: in.AllDay,
 			TZ: tz, Rule: rule, Attendees: in.Guests, Dirty: true, Updated: now}
-		return e, s.Eng.St.PutCalendarEvents(e)
+		return e, s.putEvents(e)
 	}
 	key := in.Key
 	if key == "" {
@@ -459,7 +456,7 @@ func (s *Server) saveEvent(in eventIn) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	if err := s.Eng.St.PutCalendarEvents(es...); err != nil {
+	if err := s.putEvents(es...); err != nil {
 		return nil, err
 	}
 	return es[len(es)-1], nil
@@ -470,7 +467,7 @@ func (s *Server) serverCalendarWritable(c store.Calendar) error {
 	if c.Source == "holiday" {
 		return errors.New("Holidays are built in and cannot be changed.")
 	}
-	return fmt.Errorf("%s is kept by a server. Add the event to one of your own calendars for now.", c.Name)
+	return fmt.Errorf("%s cannot take new events.", c.Name)
 }
 
 func (s *Server) hearthConnected() bool {
@@ -528,5 +525,14 @@ func (s *Server) addInvite(ctx context.Context, messageID, calendarID string) (a
 		e.Calendar, e.Changes, e.Skips, e.Reminders, e.RemoteHref, e.RemoteETag = old.Calendar, old.Changes, old.Skips, old.Reminders, old.RemoteHref, old.RemoteETag
 		e.Removed = nil
 	}
-	return e, s.Eng.St.PutCalendarEvents(e)
+	return e, s.putEvents(e)
+}
+
+// putEvents saves events and asks the server sync to send them, so a change reaches Hearth or the CalDAV server within a moment.
+func (s *Server) putEvents(es ...localcal.Event) error {
+	if err := s.Eng.St.PutCalendarEvents(es...); err != nil {
+		return err
+	}
+	kickCalendarSync()
+	return nil
 }

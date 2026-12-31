@@ -90,6 +90,7 @@ func StartWith(dir, token string, front http.Handler, mcpOn bool) (*App, error) 
 	srv.Offline = &hearthfiles.Offline{Dir: filepath.Join(dir, "hearth")}
 	srv.StartHearthSync(ctx)
 	srv.StartHearthChat(ctx)
+	srv.StartCalendarSync(ctx)
 	a := &App{Dir: dir, Store: st, Engine: eng, API: srv, cancel: cancel}
 	tok, err := mcpserver.Token(dir)
 	if err != nil {
