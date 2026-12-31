@@ -91,7 +91,7 @@ func TestUpdateOnPackageManagerBuilds(t *testing.T) {
 	defer func() { API = old }()
 	API = "http://127.0.0.1:1/never"
 	Marker = filepath.Join(t.TempDir(), "none") // no marker: a distro package
-	for _, goos := range []string{"linux", "darwin"} {
+	for _, goos := range []string{"linux"} {
 		in, err := Check(context.Background(), "1.0.0", goos)
 		if err != nil || !in.Managed || in.Newer || !strings.Contains(in.Statement, "package manager") || !strings.Contains(in.Statement, "pacman") || !strings.Contains(in.Statement, "zypper") {
 			t.Fatalf("%s: %+v %v", goos, in, err)
@@ -165,5 +165,16 @@ func TestSelfUpdateWindowsChecksHashAndSigner(t *testing.T) {
 	signer, ran = "Valid "+Thumbprint, nil
 	if v, err := SelfUpdate(context.Background(), "1.2.0", "windows", r, &log); err != nil || v != "" || len(ran) != 0 {
 		t.Fatalf("%q %v %v", v, err, ran)
+	}
+}
+
+// A Mac build has no installer that replaces itself yet: it says how to update and makes no network call.
+func TestUpdateCheckOnAMacIsAStatement(t *testing.T) {
+	old := API
+	defer func() { API = old }()
+	API = "http://127.0.0.1:1/never"
+	in, err := Check(context.Background(), "1.0.0", "darwin")
+	if err != nil || !in.Managed || in.Auto || in.Statement != MacStatement {
+		t.Fatalf("%+v %v", in, err)
 	}
 }

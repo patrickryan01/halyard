@@ -1213,6 +1213,7 @@ document.addEventListener('keydown', onKey);
   if (window.runtime && window.runtime.EventsOn) {
     window.__native = true;
     window.runtime.EventsOn('mailto', url => { const u = new URL(url); openComposer({ mode: 'new', to: [{ email: decodeURIComponent(u.pathname) }], subject: u.searchParams.get('subject') || '', html: esc(u.searchParams.get('body') || '') }); });
+    window.addEventListener('pagehide', () => { try { window.runtime.EventsEmit('unready'); } catch (e) {} });
     window.runtime.EventsEmit('ready');
     offerDefaultApp();
   }

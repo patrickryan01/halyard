@@ -139,3 +139,21 @@ func TestReleaseWorkflowWritesTheWindowsResources(t *testing.T) {
 		t.Error("release.yml must run winres.sh before it compiles bin-win/halyard.exe, or the resources are not linked in")
 	}
 }
+
+// The Mac app claims the same files as every other package, and the mailto links.
+func TestMacInfoPlistClaimsWhatHalyardOpens(t *testing.T) {
+	p := read(t, "macos/Info.plist.in")
+	for _, want := range []string{"<string>mailto</string>", "ai.embernet.halyard", "@VERSION@"} {
+		if !strings.Contains(p, want) {
+			t.Errorf("the Mac Info.plist does not carry %q", want)
+		}
+	}
+	for _, ty := range defaultapp.Types {
+		if !strings.Contains(p, "<string>"+ty.Ext+"</string>") {
+			t.Errorf("the Mac Info.plist does not list .%s", ty.Ext)
+		}
+	}
+	if b := read(t, "macos/build.sh"); !strings.Contains(b, "halyardctl") || !strings.Contains(b, "lipo -create") {
+		t.Error("the Mac build does not ship the command line or build both architectures")
+	}
+}

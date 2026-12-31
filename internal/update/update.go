@@ -56,6 +56,9 @@ const AutoStatement = "Halyard installs updates in the background and switches t
 // ManagerStatement is what the Arch and RPM builds say.
 const ManagerStatement = "Updates for this build come from your package manager (pacman -Syu on EmberArch, zypper dup on EmberRTOS Desktop). Halyard does not replace itself."
 
+// MacStatement is what the Mac build says: it has no installer that replaces itself yet, so a new version is a download.
+const MacStatement = "To update Halyard on a Mac, download the newest Halyard from the release page and drag it over the old one in Applications. Your mail and settings stay where they are."
+
 var verRe = regexp.MustCompile(`(\d+)\.(\d+)\.(\d+)`)
 
 // Newer says whether b is a later version than a.
@@ -128,6 +131,10 @@ func pkgName(fam, ver string) string {
 // Halyard's installer update themselves; every other build is told its updates come from the package manager, without a network call.
 func Check(ctx context.Context, current, goos string) (Info, error) {
 	in := Info{Current: current}
+	if goos == "darwin" {
+		in.Managed, in.Statement = true, MacStatement
+		return in, nil
+	}
 	fam := ""
 	if goos == "linux" {
 		fam = family()
