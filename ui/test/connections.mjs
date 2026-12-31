@@ -120,7 +120,7 @@ for (const [label, vp] of [['desktop', { width: 1300, height: 850 }], ['narrow',
   must(/Undone/.test(await pg.locator('#asst-log').innerText()), label + ': one tap puts the trashed conversation back');
   await pg.click('#asst-x');
   await pg.click('#settings'); await pg.waitForSelector('.dialog.settingsdlg'); await pg.click('.settingsdlg [data-settab="mcp"]'); await pg.waitForSelector('#connact'); await idle(pg);
-  must(/Moved 1 conversations to Trash/.test(await pg.locator('#connact').innerText()), label + ': the activity on the Connections page shows the trash with the assistant name');
+  must(/Moved 1 conversation to Trash/.test(await pg.locator('#connact').innerText()), label + ': the activity on the Connections page shows the trash with the assistant name');
   await pg.screenshot({ path: path.join(shots, label + '-10-activity.png') });
   // delete forever asks first; Keep them leaves the conversation where it is
   await pg.keyboard.press('Escape');
