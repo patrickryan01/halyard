@@ -86,7 +86,7 @@ I got tired of opening five apps to deal with one attachment, so I put the edito
 - Documents and Sheets run scripts on the files on your computer, kept in the app's own data folder, so the monthly report you automate once keeps running every time you open the file, with no connection.
 - Halyard can be the default app for the documents, spreadsheets, presentations and PDFs you open all day. Say yes once, and a double-click lands in the right editor instead of whatever program grabbed the file first.
 
-![A document open in Documents, with the menu bar, toolbar and ruler](docs/img/documents.png)
+![A document open in Documents, with the menu bar and the toolbar](docs/img/documents.png)
 
 ![A workbook in Sheets, working out its formulas on your machine](docs/img/sheets.png)
 
