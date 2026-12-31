@@ -31,7 +31,8 @@ pg.on('request', r => { const u = r.url(); if (!u.startsWith(origin) && !u.start
 const must = (c, m) => { if (!c) errors.push('FAILED: ' + m); };
 const shot = async n => { if (process.env.SHOTS) await pg.screenshot({ path: path.join(process.env.SHOTS, n + '.png') }); };
 await pg.goto(url); await pg.waitForSelector('.row');
-must(await pg.locator('#rail .railbtn').count() === 6, 'the rail has Mail, Documents, Sheets, Slides, PDF and Files');
+const rail = await pg.$$eval('#rail .railbtn', els => els.map(e => e.getAttribute('aria-label')));
+must(rail.join(',') === 'Mail,Calendar,Chat,Documents,Sheets,Slides,PDF,Files', 'the rail reads Mail, Calendar, Chat, Documents, Sheets, Slides, PDF, Files, got ' + rail.join(','));
 must((await pg.locator('#rail .railbtn.on').getAttribute('data-tool')) === 'mail', 'Mail is the tool on first sight');
 await shot('rail-mail');
 await pg.click('#rail [data-tool=pdf]');

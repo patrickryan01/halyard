@@ -11,7 +11,8 @@ H.tools.add({
     const tree = $('.ftree', root), body = $('.fbody', root), pathEl = $('.fpath', root), who = $('.fwho', root);
     let spaces = [], cur = '', files = [], connected = false, hearthUrl = '';
     // which files are on show: the ones on this computer, or Hearth's. With Hearth connected both are in the left list, each under its own name.
-    let mode = 'local';
+    let mode = 'local', modeSet = false;
+    const setMode = m => { mode = m; try { localStorage.setItem('halyard.files.mode', m); } catch (e) { /* storage may be off */ } };
     const showMode = () => { $('.fbar', root).hidden = mode !== 'hearth'; $('.newbtn', root).hidden = !(connected && mode === 'hearth'); $('.fhh', root).hidden = !connected; };
     const KIND = { doc: 'Documents', sheet: 'Sheets', deck: 'Slides', pdf: 'PDF' };
     const size = n => !n ? '' : n < 1024 ? n + ' B' : n < 1 << 20 ? Math.round(n / 1024) + ' KB' : (n / (1 << 20)).toFixed(1) + ' MB';
@@ -69,6 +70,8 @@ H.tools.add({
     async function load() {
       const st = await api('hearth/status');
       connected = !!st.connected; hearthUrl = st.url || '';
+      // first look: with Hearth connected its files show first, as they always did, unless the person last chose this computer's
+      if (!modeSet) { modeSet = true; let saved = ''; try { saved = localStorage.getItem('halyard.files.mode') || ''; } catch (e) { /* off */ } mode = connected && saved !== 'local' ? 'hearth' : 'local'; }
       if (!connected) { showMode(); if (mode === 'hearth') return connectForm(st.error || ''); quietConnect(); return H.localFiles.show(); }
       who.textContent = t('Signed in to Hearth as {x}', { x: st.name }) + (st.offline ? ' ' + t('Hearth is not reachable. Showing what was kept.') : '') + (st.queued ? ' ' + t('{n} waiting to send', { n: st.queued }) : ''); $('.fdisc', root).hidden = false;
       try { spaces = await api('hearth/tree'); } catch (e) { spaces = []; }
@@ -252,8 +255,8 @@ H.tools.add({
     document.addEventListener('pointerdown', e => { lastDown = Date.now(); if (menuEl && !menuEl.contains(e.target)) closeMenu(); }, true);
     window.addEventListener('blur', closeMenu);
     root.addEventListener('click', async e => {
-      const n = e.target.closest('[data-space]'); if (n) { mode = 'hearth'; cur = n.dataset.space; showMode(); drawTree(); H.localFiles.redraw(); return loadFiles(); }
-      if (e.target.closest('[data-fconnect]')) { mode = 'hearth'; showMode(); H.localFiles.redraw(); return connectForm(''); }
+      const n = e.target.closest('[data-space]'); if (n) { setMode('hearth'); cur = n.dataset.space; showMode(); drawTree(); H.localFiles.redraw(); return loadFiles(); }
+      if (e.target.closest('[data-fconnect]')) { setMode('hearth'); showMode(); H.localFiles.redraw(); return connectForm(''); }
       const find = i => files.find(f => f.id === i);
       let b;
       if ((b = e.target.closest('[data-open-parent]'))) return H.tools.openEditor({ id: b.dataset.openParent, kind: b.dataset.pk });
@@ -266,10 +269,10 @@ H.tools.add({
     const input = $('[data-fupfile]', root);
     $('[data-fup]', root).onclick = () => { if (!connected) return toast(t('Connect Hearth first'), { err: true }); input.click(); };
     input.onchange = async () => { for (const f of Array.from(input.files)) await upload(f); input.value = ''; await loadFiles(); };
-    $('.fdisc', root).onclick = async () => { await api('hearth/disconnect', {}); connected = false; mode = 'local'; await load(); };
+    $('.fdisc', root).onclick = async () => { await api('hearth/disconnect', {}); connected = false; setMode('local'); await load(); };
     $('.fkind', root).onchange = loadFiles;
     $('.fsearch', root).oninput = drawList;
-    H.localFiles.init({ side: $('.flocal', root), body, pathEl, active: () => mode === 'local', pick: () => { mode = 'local'; showMode(); if (connected) drawTree(); else quietConnect(); }, reloadHearth: load });
+    H.localFiles.init({ side: $('.flocal', root), body, pathEl, active: () => mode === 'local', pick: () => { setMode('local'); showMode(); if (connected) drawTree(); else quietConnect(); }, reloadHearth: load });
     H.tools.filesReload = load;
     root.__load = load;
   },
