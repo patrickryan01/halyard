@@ -73,6 +73,10 @@ func (s *Server) StartHearthChat(ctx context.Context) {
 					go func(base string, token func() string) {
 						_ = hearthchat.WatchEvents(wctx, base, token, hearthchat.Handlers{
 							Chat: func(m hearthchat.Chat) {
+								// hiding chat stops its notifications too
+								if s.Eng.St.Setting("chatHidden", "false") == "true" {
+									return
+								}
 								s.Eng.Emit(engine.Event{Type: "chat", ID: m.Channel, From: m.Title(), Subject: m.Body()})
 							},
 							// an assistant asked Hearth to put a file on this person's screen
@@ -241,6 +245,9 @@ func (s *Server) hearthRoutes(h func(string, func(http.ResponseWriter, *http.Req
 		if errors.Is(err, hearthchat.ErrSignedOut) {
 			writeJSON(w, map[string]any{"connected": false, "url": c.Base, "error": err.Error()})
 			return
+		}
+		if s.Eng.St.Setting("chatHidden", "false") == "true" {
+			n = 0
 		}
 		out := map[string]any{"connected": true, "url": c.Base, "unread": n, "name": s.Eng.St.Setting("hearth_name", "")}
 		if err != nil {

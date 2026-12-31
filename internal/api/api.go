@@ -159,6 +159,7 @@ func (s *Server) Handler() http.Handler {
 	s.hearthRoutes(h)
 	s.vordRoutes(h)
 	s.officeRoutes(h)
+	s.calendarRoutes(h)
 	s.defaultAppRoutes(h)
 	s.aboutRoutes(h)
 	if s.UI != nil {
@@ -244,6 +245,7 @@ func (s *Server) state(w http.ResponseWriter, r *http.Request) {
 			"composeFormat":       st.Setting("composeFormat", "html"),
 			"archiveAfterReply":   st.Setting("archiveAfterReply", "false"),
 			"sideOpen":            st.Setting("sideOpen", ""),
+			"chatHidden":          st.Setting("chatHidden", "false"),
 			// on by default: the window offers to make Halyard the default app for office files and PDFs, and the person confirms
 			"defaultApp":      st.Setting("defaultApp", "true"),
 			"defaultAppAsked": st.Setting("defaultAppAsked", "false"),
@@ -875,7 +877,7 @@ func (s *Server) settings(w http.ResponseWriter, r *http.Request) {
 		"oauth_google_client_id": true, "oauth_google_client_secret": true, "oauth_google_ports": true,
 		"oauth_microsoft_client_id": true, "oauth_microsoft_tenant": true, "oauth_microsoft_ports": true,
 		"language": true, "shortcuts": true, "receipts": true, "tray": true, "startMinimized": true, "conversations": true, "defaultProtect": true,
-		"signAll": true, "encryptWhenPossible": true, "spellcheck": true, "notifySound": true, "composeFormat": true, "archiveAfterReply": true, "defaultApp": true, "defaultAppAsked": true, "sideOpen": true}
+		"signAll": true, "encryptWhenPossible": true, "spellcheck": true, "notifySound": true, "composeFormat": true, "archiveAfterReply": true, "defaultApp": true, "defaultAppAsked": true, "sideOpen": true, "chatHidden": true}
 	for k, v := range in {
 		if !allowed[k] {
 			continue
