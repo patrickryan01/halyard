@@ -444,3 +444,7 @@ body.hasrail #app{margin-left:64px;height:100%}
 .closeday{float:right;min-width:28px;min-height:28px}
 @media (max-width:700px){.calbar{gap:6px}.pickmy{width:100%}.pickmy select{flex:1}.calbar .when{width:100%;margin:0}.calbar h1{display:inline}}
 .calwrap .calbar h1{font-size:20px}
+.crow .key input,.scope input[type=radio],.callist .key input{width:auto;margin:0;flex:none}
+.thead{white-space:nowrap;line-height:1.6}
+.thead.on b{display:inline-block;line-height:1.4}
+.tgrid .thead{padding:4px 0}
