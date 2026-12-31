@@ -45,7 +45,7 @@ func ListFiles(dir string, recursive bool, limit int) ([]FileInfo, error) {
 	if !st.IsDir() {
 		return nil, errors.New("that is not a folder")
 	}
-	var out []FileInfo
+	out := []FileInfo{}
 	err = filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return nil
