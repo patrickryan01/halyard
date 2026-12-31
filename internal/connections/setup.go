@@ -216,7 +216,7 @@ type Code struct {
 func CopySetup(program, key, url string) Setup {
 	cfg, _ := json.MarshalIndent(map[string]any{"mcpServers": map[string]any{ServerName: map[string]any{
 		"type": "http", "url": url, "headers": map[string]string{"Authorization": "Bearer " + key}}}}, "", "  ")
-	cmd := fmt.Sprintf("HALYARD_MCP_TOKEN=%s %s mcp-bridge", key, BridgePath())
+	cmd := bridgeCommand(key)
 	if program == "chatgpt" {
 		return Setup{Key: key,
 			Steps: []Step{
@@ -235,3 +235,12 @@ func CopySetup(program, key, url string) Setup {
 }
 
 func onPath(name string) bool { _, err := exec.LookPath(name); return err == nil }
+
+// bridgeCommand is the one line that starts the bridge with a key, written for the shell the person has: cmd.exe on Windows, a POSIX
+// shell elsewhere.
+func bridgeCommand(key string) string {
+	if runtime.GOOS == "windows" {
+		return fmt.Sprintf(`cmd /c "set HALYARD_MCP_TOKEN=%s&& "%s" mcp-bridge"`, key, BridgePath())
+	}
+	return fmt.Sprintf("HALYARD_MCP_TOKEN=%s %s mcp-bridge", key, BridgePath())
+}

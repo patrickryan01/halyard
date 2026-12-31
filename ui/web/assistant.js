@@ -115,7 +115,8 @@ H.assistant = (function () {
     think.remove(); busy = null; $('#asst-go', p).textContent = t(W().send);
     history.push({ role: 'user', text: prompt }); if (answer) history.push({ role: 'assistant', text: answer });
     if (history.length > 20) history = history.slice(-20);
-    if (typeof refreshSoon === 'function') refreshSoon();
+    // what the assistant did to the mail shows in the list now
+    if (typeof refreshState === 'function') { try { await refreshState(); if (typeof loadThreads === 'function') await loadThreads(true); if (typeof render === 'function') render(); } catch (e) { /* the next sync catches up */ } }
   }
 
   // the button sits in the top bar; the page redraws that bar, so it is put back after each draw
