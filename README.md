@@ -144,8 +144,8 @@ there. It's the pen's understudy, and unlike the pen, it can redact.
 * **Chat:** if your team runs Hearth, its channels and direct messages sit one click under your Inbox, with an unread count and a notification when a message lands.
 * **PDF:** open, mark up, fill in, sign three ways, sign a file that is already signed, truly redact, reply signed, scan with the camera, images to PDF, Save to Hearth.
 * **Everywhere:** a command palette and keyboard shortcuts you can change, light and dark themes, an icon in the notification area, desktop notifications, an offline cache that replays your changes when the network comes back, an About screen with your version, your license and every bundled notice, English and thirteen other languages. It makes itself the default app for your documents and PDFs if you ask, and on Windows and installer-based Linux it installs its own updates quietly in the background after checking them against the release hash.
-* **Automation:** the `halyard` command line (send, search, list, read and the rest) and a built in MCP server with 91 tools that reads and writes every account. See `docs/MCP.md`. Script your inbox. Become ungovernable.
-* **Your own assistant:** point any assistant that speaks MCP at Halyard and it works your mail for you. See the next section.
+* **Automation:** the `halyard` command line (send, search, list, read and the rest) and a built in MCP server with 96 tools that reads and writes every account. See `docs/MCP.md`. Script your inbox. Become ungovernable.
+* **Your own assistant:** an assistant panel that does the work through Halyard's own tools, with Undo, and Connections for Claude, Grok, ChatGPT and anything else that speaks MCP. See the next section.
 
 ---
 
@@ -153,20 +153,42 @@ there. It's the pen's understudy, and unlike the pen, it can redact.
 
 A chatbot that reads your inbox, says something chipper, and then hands you a draft to paste yourself isn't an assistant. It's a very confident intern who isn't allowed to touch the keyboard.
 
-Halyard has an MCP server built in, **on by default and read and write**, so the assistant you already use can actually do the job. Ask it to find every invoice from the supplier who won't quit, label them, and move them out of your way. Ask it to answer the three messages that need a yes, schedule the one that should land at 9 AM, set your vacation reply, or build a filter that runs on new mail from now on. It uses the same 91 tools the command line uses, across every account you've added, and it works as you.
+Halyard gives you two ways to hand the keyboard over, and both use the same thing underneath: **Halyard's own tools**, the 96 that the command line and the built in MCP server share, on every account you've added. Not a pretend version of your mail. The real one, acting as you.
 
-- **Point any assistant at it.** Claude, Grok, or any tool or script that speaks MCP. Settings has an MCP server tab with the address, a ready client config, and a Copy button. For clients that launch their own server, `halyardd --mcp-stdio` does the same thing.
-- **It stays on your machine.** The server only answers on your own computer (loopback), and every call needs your token. Halyard doesn't have an AI account, doesn't run a model for you, and sends nothing to anybody. The assistant you choose sees what its own tool calls bring back, and nothing else.
-- **Sends are not a mystery.** A message leaves through the outbox after the undo window, same as when you press Send, unless you tell it to go now. You can still cancel what's waiting.
-- **Everything is a tool.** Accounts, folders, search, reading, sending, drafts, filters (including server side Sieve), templates, identities, vacation replies, invitations, contacts and calendars, keys, import and export, and settings. If the app can do it, your assistant can ask for it.
+### The assistant panel, inside the window
 
-You get an assistant that clears your inbox the way you'd clear it, minus the part where you do it. The tools and the config are in `docs/MCP.md`.
+Click the sparkle next to the settings gear, say what you want, and it goes and does it: find mail, read and summarize it, draft and send, file, label, snooze, set filters, check the calendar. Every step lands in the panel as a plain line, "Searched mail for invoice," "Moved conversations to Trash," so you watch the work happen instead of taking its word for it.
+
+![The assistant panel searching mail and listing what it did](docs/img/ai-panel.png)
+
+- **You pick the brain.** Claude, OpenAI, Gemini, Grok, a model running on your own computer, or any server that speaks the OpenAI chat format. The four big ones run on your own API key, billed to you by them, and the key lives in Halyard's secret store instead of a settings file. Halyard has no AI account and sells no AI plan. You bring the brain, the panel brings the hands.
+- **Undo is right there.** A message it queues has an Undo button until it leaves. A trash, an archive or a move can be put back with one tap, and your mail never went anywhere you can't follow.
+- **Delete forever asks first.** "Delete" means Trash. Only when you say forever does it stop and put a card in front of you with Delete forever and Keep them, and nothing goes until you tap one.
+- **It doesn't burn your key on a tool list.** It starts with a small set of tools and finds the rest when it needs them, so a request costs what the request costs.
+
+![A trash by the assistant with an Undo button next to it](docs/img/ai-undo.png)
+
+![The card it shows before deleting anything forever](docs/img/ai-forever.png)
+
+![Settings, Assistant: pick the brain and paste your key](docs/img/ai-settings.png)
+
+### Connections, for the assistant you already pay for
+
+Settings has a Connections tab for the apps that already do your thinking. One click writes the setup for Claude Desktop, Claude Code and Grok Build, keeps every setting they already had, and backs the file up first. ChatGPT and anything else that speaks MCP get a copyable setup with the address and a key. Each app gets its own key, so you rename or remove one without touching the others, and the Connections page lists everything each app and the assistant did, with its name next to it.
+
+![Settings, Connections: connect Claude, Grok, ChatGPT or anything that speaks MCP](docs/img/ai-connections.png)
+
+- **It stays on your machine.** The server answers only on your own computer (loopback), and every call needs a key. For clients that launch their own server, `halyardd --mcp-stdio` does the same job, and `halyardctl mcp-bridge` bridges a client that only speaks stdio.
+- **Sends are not a mystery.** A message leaves through the outbox after the undo window, same as when you press Send, unless you tell it to go now, and you can still cancel what's waiting.
+- **Everything is a tool.** Accounts, folders, search, reading, sending, drafts, filters (including server side Sieve), templates, identities, vacation replies, invitations, contacts and calendars, keys, import and export, documents, and settings. If the app can do it, your assistant can ask for it.
+
+You get an assistant that clears your inbox the way you'd clear it, and you keep the Undo. The tools and the setup are in `docs/MCP.md`, and the panel is in `docs/ASSISTANT.md`.
 
 ---
 
 ## 🔐 Whose Mail Is It? Yours. The Answer Is Always Yours.
 
-Halyard doesn't phone home. No telemetry. No "anonymous usage statistics." No account with us. No license server. It talks to your mail servers, the public provider directory that finds your server settings when you type your address, and the release page when it checks for an update. That's the whole list. I can't see your mail. I don't **want** to see your mail. I get enough of my own, and half of it is vendors asking if I "had a chance to look at their last email." I did. I didn't respond. That was the response.
+Halyard doesn't phone home. No telemetry. No "anonymous usage statistics." No account with us. No license server. It talks to your mail servers, the public provider directory that finds your server settings when you type your address, and the release page when it checks for an update. That's the whole list, plus the model you pick if you turn on the assistant: what you ask it, and the mail it has to read to answer, goes to that model and nowhere else, and a model running on your own computer keeps all of it right here. Halyard has no AI account of its own, so there's nobody in the middle. I can't see your mail. I don't **want** to see your mail. I get enough of my own, and half of it is vendors asking if I "had a chance to look at their last email." I did. I didn't respond. That was the response.
 
 The window runs your mail through the Go core *inside the same process*, so the window itself needs no network port at all. The one thing that does listen is the MCP server, and it answers only on your own computer (loopback) and only with your token, so nothing out on the network can poke at it. Your mail stays put. That's the deal. Forever.
 
@@ -227,7 +249,7 @@ See `LICENSE`.
 
 ---
 
-**TL;DR**: Every mail client on Earth pissed me off, so I wrote one. In Go. It handles every account you have in one window, keeps your mail on your machine, opens your Word and Excel files without asking you to sign into anything, signs your PDFs, lets your own assistant work the inbox for you, and never, ever phones home. Type your address, and you're done. Rope go up. Boat go.
+**TL;DR**: Every mail client on Earth pissed me off, so I wrote one. In Go. It handles every account you have in one window, keeps your mail on your machine, opens your Word and Excel files without asking you to sign into anything, signs your PDFs, lets your own assistant work the inbox for you with an Undo button, and never, ever phones home. Type your address, and you're done. Rope go up. Boat go.
 
 *Last updated: 3 AM, obviously. With a White Monster, an inbox at zero, and a deep, abiding contempt for "Upgrade to Premium."*
 
