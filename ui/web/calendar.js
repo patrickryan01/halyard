@@ -204,6 +204,8 @@
       '<select name="monthMode" aria-label="Monthly on"><option value="day">Monthly on the same date</option><option value="weekday">Monthly on the same weekday</option></select></div>' +
       '<div class="crow wrap"><label for="re">Ends</label><select id="re" name="rend" aria-label="Ends"><option value="never">Never</option><option value="on">On a day</option><option value="after">After a number of times</option></select><input name="until" type="date" aria-label="Last day"><input name="count" type="number" min="1" max="1000" placeholder="Times" style="width:6rem" aria-label="How many times"></div></details>' +
       '<input name="place" placeholder="Add location" aria-label="Where" value="' + esc(edit ? o.place || '' : '') + '"><textarea name="notes" placeholder="Add description" aria-label="Notes" rows="3">' + esc(edit ? o.notes || '' : '') + '</textarea>' +
+      '<input name="guests" placeholder="Add guests (email addresses, separated by commas)" aria-label="Guests" value="' + esc(edit && o.attendees ? o.attendees.map(g => g.email).join(', ') : '') + '">' +
+      ((S.data && S.data.accounts && S.data.accounts.length > 1) ? '<div class="crow wrap"><label for="gf">Send invitations from</label><select id="gf" name="from">' + S.data.accounts.map(a => '<option value="' + esc(a.id) + '">' + esc(a.email) + '</option>').join('') + '</select></div>' : '') +
       '<div class="crow wrap"><label for="rm">Reminder</label><select id="rm" name="reminder" aria-label="Reminder">' + [[-1, 'None'], [0, 'When it starts'], [5, '5 minutes before'], [10, '10 minutes before'], [15, '15 minutes before'], [30, '30 minutes before'], [60, '1 hour before'], [1440, '1 day before']].map(x => '<option value="' + x[0] + '"' + (x[0] === (edit ? (o.reminders && o.reminders.length ? o.reminders[0] : -1) : (allDay ? -1 : 10)) ? ' selected' : '') + '>' + x[1] + '</option>').join('') + '</select></div>' +
       '<div class="crow wrap"><label for="cl">Calendar</label><select id="cl" name="calendar">' + st.cals.filter(c => c.source !== 'holiday').map(c => '<option value="' + esc(c.id) + '"' + (c.id === cal ? ' selected' : '') + '>' + esc(c.name) + '</option>').join('') + '</select></div>' +
       (rep ? '<fieldset class="scope"><legend class="muted small">Change</legend><label><input type="radio" name="scope" value="this" checked> This event</label> <label><input type="radio" name="scope" value="following"> This and following events</label> <label><input type="radio" name="scope" value="all"> All events</label></fieldset>' : '') +
@@ -217,7 +219,7 @@
         ev.preventDefault();
         const body = { key: edit ? o.key : '', scope: rep ? (f.elements.scope.value || 'this') : '', calendar: f.elements.calendar.value, title: f.elements.title.value, notes: f.elements.notes.value, place: f.elements.place.value,
           start: f.start.value, end: f.end.value, allDay: f.allDay.checked, tz: TZ,
-          reminders: +f.elements.reminder.value < 0 ? [] : [+f.elements.reminder.value], repeat: { freq: f.freq.value, interval: +f.interval.value || 1, days: $$('[name=days]:checked', f).map(x => x.value), monthMode: f.monthMode.value, end: f.rend.value, until: f.until.value, count: +f.count.value || 0 } };
+          reminders: +f.elements.reminder.value < 0 ? [] : [+f.elements.reminder.value], guests: guestList(f.elements.guests.value, edit ? o.attendees : []), from: f.elements.from ? f.elements.from.value : '', repeat: { freq: f.freq.value, interval: +f.interval.value || 1, days: $$('[name=days]:checked', f).map(x => x.value), monthMode: f.monthMode.value, end: f.rend.value, until: f.until.value, count: +f.count.value || 0 } };
         try { await api('cal/event/save', body); d.remove(); toast(edit ? 'Saved' : 'Event added'); await load(); } catch (e) { toast(e.message, { err: true }); }
       };
       setTimeout(() => f.elements.title.focus(), 0);
@@ -236,6 +238,11 @@
     if (p.COUNT) { f.rend.value = 'after'; f.count.value = p.COUNT; } else if (p.UNTIL) { f.rend.value = 'on'; const u = p.UNTIL; f.until.value = u.slice(0, 4) + '-' + u.slice(4, 6) + '-' + u.slice(6, 8); }
   }
 
+  // the guests box: addresses, and the answers and names guests already gave stay with them
+  function guestList(text, had) {
+    const old = {}; (had || []).forEach(g => { old[g.email.toLowerCase()] = g; });
+    return String(text || '').split(/[,;\s]+/).filter(x => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x)).map(x => old[x.toLowerCase()] || { email: x });
+  }
   function scopeDialog(title, verb, fn) {
     dialog('<h2>' + esc(title) + '</h2><fieldset class="scope"><label><input type="radio" name="sc" value="this" checked> This event</label><br><label><input type="radio" name="sc" value="following"> This and following events</label><br><label><input type="radio" name="sc" value="all"> All events</label></fieldset><div class="btns"><button class="btn" data-close>Cancel</button><button class="btn primary" data-go>' + esc(verb) + '</button></div>', d => {
       $('[data-go]', d).onclick = async () => { const v = $('[name=sc]:checked', d).value; d.remove(); await fn(v); };

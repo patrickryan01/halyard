@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log"
 	"net/http"
 	"os"
 	"sort"
@@ -12,6 +13,7 @@ import (
 	"time"
 
 	"github.com/patrickryan01/halyard/internal/localcal"
+	"github.com/patrickryan01/halyard/internal/mailtypes"
 	"github.com/patrickryan01/halyard/internal/store"
 )
 
@@ -108,6 +110,8 @@ type eventIn struct {
 	Guests []localcal.Attendee `json:"guests"`
 	// Reminders are minutes before the start. Left out, a new timed event is given the usual ten minutes; an empty list is no reminder.
 	Reminders *[]int `json:"reminders"`
+	// From is the account invitations are sent from, when the event has guests; empty is the first account.
+	From string `json:"from"`
 }
 
 func parseWhen(v string, allDay bool, loc *time.Location) (time.Time, error) {
@@ -238,6 +242,7 @@ func (s *Server) calendarRoutes(h func(string, func(http.ResponseWriter, *http.R
 		}
 		writeJSON(w, map[string]any{"connected": true, "frame": d.URL("/calendar?v=month")})
 	})
+	h("POST /api/cal/invite/apply", call(s, func(ctx context.Context, in struct{ ID string }) (any, error) { return s.applyInvite(ctx, in.ID) }))
 	h("POST /api/cal/invite", call(s, func(ctx context.Context, in struct{ ID, Calendar string }) (any, error) {
 		return s.addInvite(ctx, in.ID, in.Calendar)
 	}))
@@ -271,7 +276,13 @@ func (s *Server) calendarRoutes(h func(string, func(http.ResponseWriter, *http.R
 		if err != nil {
 			return nil, err
 		}
-		return map[string]any{"ok": true, "id": id}, s.putEvents(es...)
+		if err := s.putEvents(es...); err != nil {
+			return nil, err
+		}
+		if es[0].Removed != nil {
+			s.mailGuests(es[0], nil, "CANCEL", "")
+		}
+		return map[string]any{"ok": true, "id": id}, nil
 	}))
 	h("POST /api/cal/event/restore", call(s, func(ctx context.Context, in struct{ ID string }) (any, error) {
 		e, ok := s.Eng.St.CalendarEvent(in.ID)
@@ -442,7 +453,11 @@ func (s *Server) saveEvent(in eventIn) (any, error) {
 		case !in.AllDay:
 			e.Reminders = []int{10}
 		}
-		return e, s.putEvents(e)
+		if err := s.putEvents(e); err != nil {
+			return nil, err
+		}
+		s.mailGuests(e, nil, "REQUEST", in.From)
+		return e, nil
 	}
 	key := in.Key
 	if key == "" {
@@ -471,6 +486,7 @@ func (s *Server) saveEvent(in eventIn) (any, error) {
 		}
 		e.Calendar = in.Calendar
 	}
+	before := e.Attendees
 	es, err := localcal.Edit(e, orig, localcal.ParseScope(in.Scope), p, now)
 	if err != nil {
 		return nil, err
@@ -478,7 +494,10 @@ func (s *Server) saveEvent(in eventIn) (any, error) {
 	if err := s.putEvents(es...); err != nil {
 		return nil, err
 	}
-	return es[len(es)-1], nil
+	// guests are told what changed; a guest taken off the list is told it is off
+	last := es[len(es)-1]
+	s.mailGuests(last, before, "REQUEST", in.From)
+	return last, nil
 }
 
 // serverCalendarWritable says whether an event can be put on a calendar a server holds. Until the sync for that server is on, it cannot.
@@ -605,4 +624,123 @@ func (s *Server) moveEvent(key, scope, startS, endS string, allDay bool) (any, e
 	}
 	last := es[len(es)-1]
 	return map[string]any{"ok": true, "id": last.ID, "repeats": last.Rule != "", "scope": string(localcal.ParseScope(scope))}, nil
+}
+
+// mailGuests sends the invitation (REQUEST) or the cancel to an event's guests, from the person's own mail account, as a message every
+// calendar understands. before is the guest list the event had, so a guest who was taken off is sent a cancel. Nothing is sent for an event
+// with no guests, an event on a server calendar (the server tells its guests), or when there is no mail account to send from.
+func (s *Server) mailGuests(e localcal.Event, before []localcal.Attendee, method, from string) {
+	if len(e.Attendees) == 0 && len(before) == 0 {
+		return
+	}
+	cs, _ := s.calendars()
+	if c, ok := findCal(cs, e.Calendar); ok && c.Source != "local" && c.Source != "" {
+		return
+	}
+	accts, err := s.Eng.St.Accounts()
+	if err != nil || len(accts) == 0 {
+		return
+	}
+	acct := accts[0]
+	for _, a := range accts {
+		if from != "" && a.ID == from {
+			acct = a
+		}
+	}
+	if e.Organizer == "" || (from != "" && !strings.EqualFold(e.Organizer, acct.Email)) {
+		e.Organizer = acct.Email
+		_ = s.Eng.St.PutCalendarEvents(e)
+	}
+	send := func(to []localcal.Attendee, m string, ev localcal.Event, verb string) {
+		if len(to) == 0 {
+			return
+		}
+		var rcpt []mailtypes.Address
+		for _, a := range to {
+			if a.Email != "" && !strings.EqualFold(a.Email, acct.Email) {
+				rcpt = append(rcpt, mailtypes.Address{Name: a.Name, Email: a.Email})
+			}
+		}
+		if len(rcpt) == 0 {
+			return
+		}
+		when := ev.Start.Local().Format("Mon Jan 2, 15:04")
+		if ev.AllDay {
+			when = ev.Start.Format("Mon Jan 2") + ", all day"
+		}
+		body := verb + ": " + ev.Title + "\n" + when + "\n"
+		if ev.Place != "" {
+			body += ev.Place + "\n"
+		}
+		o := mailtypes.Outgoing{AccountID: acct.ID, From: mailtypes.Address{Name: acct.Name, Email: acct.Email}, To: rcpt, Subject: verb + ": " + ev.Title, BodyText: body,
+			Attachments: []mailtypes.OutAttachment{{Filename: "invite.ics", ContentType: "text/calendar; method=" + m + "; charset=utf-8", Data: []byte(localcal.ICSInvite(m, ev))}}}
+		if _, err := s.Eng.SendAfter(o, 0); err != nil {
+			log.Printf("calendar invitation not sent: %v", err)
+		}
+	}
+	switch method {
+	case "CANCEL":
+		send(e.Attendees, "CANCEL", e, "Cancelled")
+	default:
+		verb := "Invitation"
+		if len(before) > 0 {
+			verb = "Updated invitation"
+		}
+		send(e.Attendees, "REQUEST", e, verb)
+		// guests who were on the list and are not now are told it is off for them
+		now := map[string]bool{}
+		for _, a := range e.Attendees {
+			now[strings.ToLower(a.Email)] = true
+		}
+		var gone []localcal.Attendee
+		for _, a := range before {
+			if !now[strings.ToLower(a.Email)] {
+				gone = append(gone, a)
+			}
+		}
+		send(gone, "CANCEL", e, "Cancelled")
+	}
+}
+
+// applyInvite records what an invitation message says on the person's calendar: a guest's answer (METHOD REPLY) on the event they sent, or a
+// cancel (METHOD CANCEL) on the event they were invited to, which is archived, not deleted.
+func (s *Server) applyInvite(ctx context.Context, messageID string) (any, error) {
+	inv, err := s.Eng.Invite(ctx, messageID)
+	if err != nil {
+		return nil, err
+	}
+	if len(inv.Events) == 0 {
+		return nil, errors.New("That message has no event in it.")
+	}
+	ie := inv.Events[0]
+	e, ok := s.Eng.St.CalendarEvent(ie.UID)
+	if !ok {
+		return nil, errors.New("That event is not on your calendar.")
+	}
+	switch inv.Method {
+	case "REPLY":
+		got := 0
+		for _, a := range ie.Attendees {
+			r := map[string]string{"ACCEPTED": "yes", "DECLINED": "no", "TENTATIVE": "maybe"}[strings.ToUpper(a.PartStat)]
+			if r == "" {
+				continue
+			}
+			for i := range e.Attendees {
+				if strings.EqualFold(e.Attendees[i].Email, a.Email) {
+					e.Attendees[i].Response = r
+					got++
+				}
+			}
+		}
+		if got == 0 {
+			return nil, errors.New("That answer is from someone who is not a guest of the event.")
+		}
+		e.Dirty, e.Updated = true, time.Now()
+		return e, s.putEvents(e)
+	case "CANCEL":
+		now := time.Now()
+		e.Removed, e.Dirty, e.Updated = &now, true, now
+		return e, s.putEvents(e)
+	}
+	return nil, errors.New("Only an answer or a cancel is recorded this way.")
 }

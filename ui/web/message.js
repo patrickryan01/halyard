@@ -100,13 +100,15 @@ H.invite = function (slot, m) {
     const att = (ev.attendees || []).map(a => '<span class="chip" title="' + esc(a.email) + '">' + esc(a.name || a.email) + (a.partStat && a.partStat !== 'NEEDS-ACTION' ? ' &middot; ' + esc(a.partStat.toLowerCase()) : '') + '</span>').join(' ');
     host.innerHTML = '<div class="invtitle">' + esc(cancel ? 'Cancelled: ' : '') + esc(ev.summary || 'Event') + '</div><div>' + esc(when(ev)) + '</div>' + (ev.location && plainLoc(ev.location) !== joinLink(ev) ? '<div class="pill">' + esc(plainLoc(ev.location)) + '</div>' : '') + (joinLink(ev) ? '<div style="margin:6px 0"><button class="btn primary" data-join>Join the meeting</button></div>' : '') +
       (ev.organizer && ev.organizer.email ? '<div class="pill">' + esc(t('Organizer: {x}', { x: ev.organizer.name || ev.organizer.email })) + '</div>' : '') + (ev.recurrence ? '<div class="pill">' + esc(t('Repeats: {x}', { x: ev.recurrence })) + '</div>' : '') + (att ? '<div style="margin-top:4px">' + att + '</div>' : '') +
-      (reply ? '<div class="pill">This is an answer to an invitation.</div>' : cancel ? '' :
+      (reply ? '<div class="pill">This is an answer to an invitation.</div><div class="invbtns"><button class="btn" data-applyinv>Record this answer on your calendar</button></div>' : cancel ? '<div class="invbtns"><button class="btn" data-applyinv>Remove it from your calendar</button></div>' :
         '<div class="invbtns">' + [['ACCEPTED', 'Yes'], ['TENTATIVE', 'Maybe'], ['DECLINED', 'No']].map(([s, l]) => '<button class="btn ' + (me === s ? 'primary' : '') + '" data-rsvp="' + s + '">' + l + '</button>').join('') +
           '<button class="btn" data-addcal>Add to calendar</button>' + '</div>' + (me && me !== 'NEEDS-ACTION' ? '<div class="pill">' + esc(t('You answered: {x}', { x: t(({ ACCEPTED: 'yes', DECLINED: 'no', TENTATIVE: 'maybe' })[me] || me.toLowerCase()) })) + '</div>' : ''));
     $$('[data-rsvp]', host).forEach(b => b.onclick = async () => {
       b.disabled = true;
       try { await api('invite/respond', { id: m.id, status: b.dataset.rsvp }); delete H.cache['inv:' + m.id]; H.cache['inv:' + m.id] = Promise.resolve(Object.assign({}, inv, { me: Object.assign({}, inv.me || {}, { partStat: b.dataset.rsvp }) })); toast(t('Your answer was sent to {x}.', { x: ev.organizer.name || ev.organizer.email })); render(); } catch (e) { b.disabled = false; H.err(e); }
     });
+    const ap = $('[data-applyinv]', host);
+    if (ap) ap.onclick = async () => { try { await api('cal/invite/apply', { id: m.id }); toast(cancel ? t('Removed from your calendar.') : t('Answer recorded.')); if (H.calendar) H.calendar.reload(); } catch (e) { H.err(e); } };
     const jn = $('[data-join]', host);
     if (jn) jn.onclick = () => api('open', { url: joinLink(ev) }).catch(H.err);
     const ac = $('[data-addcal]', host);

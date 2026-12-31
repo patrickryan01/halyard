@@ -408,3 +408,19 @@ func parseDur(v string) (time.Duration, bool) {
 	}
 	return d, seen
 }
+
+// ICSInvite is one event as a message about it (iTIP, RFC 5546): METHOD:REQUEST asks guests to come or tells them what changed, and
+// METHOD:CANCEL tells them it is off. The organizer is the sender; every guest is asked for an answer.
+func ICSInvite(method string, e Event) string {
+	e.Changes = nil
+	if method == "CANCEL" {
+		e.Reminders = nil
+	}
+	text := ICS("", []Event{e})
+	text = strings.Replace(text, "VERSION:2.0\r\n", "VERSION:2.0\r\nMETHOD:"+method+"\r\n", 1)
+	text = strings.Replace(text, "ATTENDEE;PARTSTAT=NEEDS-ACTION", "ATTENDEE;ROLE=REQ-PARTICIPANT;RSVP=TRUE;PARTSTAT=NEEDS-ACTION", -1)
+	if method == "CANCEL" {
+		text = strings.Replace(text, "SUMMARY:", "STATUS:CANCELLED\r\nSUMMARY:", 1)
+	}
+	return text
+}

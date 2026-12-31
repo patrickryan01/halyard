@@ -222,3 +222,21 @@ func TestMovingASeriesAcrossDaysMovesItsRepeatDays(t *testing.T) {
 		t.Fatalf("the 14th: %q", r[0].Rule)
 	}
 }
+
+func TestInviteMessages(t *testing.T) {
+	e := weekly(t)
+	e.Organizer = "me@x.test"
+	e.Attendees = []Attendee{{Name: "Sam", Email: "sam@x.test"}}
+	req := ICSInvite("REQUEST", e)
+	if !strings.Contains(req, "METHOD:REQUEST") || !strings.Contains(req, "ORGANIZER:mailto:me@x.test") || !strings.Contains(req, "RSVP=TRUE") || !strings.Contains(req, "mailto:sam@x.test") {
+		t.Fatalf("a request asks every guest for an answer:\n%s", req)
+	}
+	c := ICSInvite("CANCEL", e)
+	if !strings.Contains(c, "METHOD:CANCEL") || !strings.Contains(c, "STATUS:CANCELLED") {
+		t.Fatalf("a cancel says it is cancelled:\n%s", c)
+	}
+	back, err := ParseICS(req, "c", time.UTC, time.Now())
+	if err != nil || back[0].Attendees[0].Email != "sam@x.test" {
+		t.Fatalf("%v %+v", err, back)
+	}
+}

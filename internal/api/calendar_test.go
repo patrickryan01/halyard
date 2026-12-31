@@ -197,3 +197,54 @@ func TestMoveKeepsEverythingButTheTime(t *testing.T) {
 		t.Fatal("an event cannot end before it starts")
 	}
 }
+
+// A standalone calendar sends real invitations: a request to each guest, an update when the event changes, a cancel when a guest is taken off or
+// the event is removed, and a guest's answer by mail is recorded on the event.
+func TestInvitationsByMail(t *testing.T) {
+	s, st := newServer(t)
+	if err := st.PutAccount(mailtypes.Account{ID: "a", Kind: "imap", Email: "me@x.test", Name: "Sam Rivera"}); err != nil {
+		t.Fatal(err)
+	}
+	sent := func() []string {
+		ob, _ := st.Outbox()
+		var subj []string
+		for _, o := range ob {
+			subj = append(subj, o.Subject)
+		}
+		return subj
+	}
+	start := time.Now().Add(48 * time.Hour).UTC().Truncate(time.Minute)
+	body := `{"title":"Line 3 kickoff","start":"` + start.Format(time.RFC3339) + `","end":"` + start.Add(time.Hour).Format(time.RFC3339) + `","tz":"UTC","guests":[{"email":"pat@y.test","name":"Pat"},{"email":"lee@y.test"}]}`
+	code, b := calDo(t, s, "POST", "/api/cal/event/save", body)
+	if code != 200 {
+		t.Fatalf("%d %s", code, b)
+	}
+	var ev struct{ ID string }
+	_ = json.Unmarshal(b, &ev)
+	if got := sent(); len(got) != 1 || got[0] != "Invitation: Line 3 kickoff" {
+		t.Fatalf("one invitation to both guests: %v", got)
+	}
+	// guest Lee is taken off: Pat hears the update, Lee a cancel
+	upd := strings.Replace(body, `,{"email":"lee@y.test"}`, ``, 1)
+	upd = strings.Replace(upd, `{"title"`, `{"key":"`+ev.ID+`","title"`, 1)
+	if code, b = calDo(t, s, "POST", "/api/cal/event/save", upd); code != 200 {
+		t.Fatalf("%d %s", code, b)
+	}
+	got := strings.Join(sent(), "|")
+	if !strings.Contains(got, "Updated invitation: Line 3 kickoff") || !strings.Contains(got, "Cancelled: Line 3 kickoff") {
+		t.Fatalf("update for Pat, cancel for Lee: %s", got)
+	}
+	// Pat answers by mail: the answer is on the event
+	reply := "BEGIN:VCALENDAR\r\nMETHOD:REPLY\r\nBEGIN:VEVENT\r\nUID:" + ev.ID + "\r\nDTSTART:20300101T100000Z\r\nSUMMARY:Line 3 kickoff\r\nORGANIZER:mailto:me@x.test\r\nATTENDEE;PARTSTAT=ACCEPTED:mailto:pat@y.test\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
+	if err := st.UpsertMessages([]mailtypes.Message{{ID: "a/9", AccountID: "a", RemoteID: "9", ThreadID: "a/t9", Subject: "Accepted", ICS: reply, Folders: []string{"INBOX"}}}); err != nil {
+		t.Fatal(err)
+	}
+	if code, b = calDo(t, s, "POST", "/api/cal/invite/apply", `{"id":"a/9"}`); code != 200 || !strings.Contains(string(b), `"response":"yes"`) {
+		t.Fatalf("the answer is recorded: %d %s", code, b)
+	}
+	// removing the event cancels it for the guests
+	calDo(t, s, "POST", "/api/cal/event/remove", `{"key":"`+ev.ID+`","scope":"all"}`)
+	if got := strings.Join(sent(), "|"); strings.Count(got, "Cancelled: Line 3 kickoff") != 2 {
+		t.Fatalf("a cancel to the remaining guest as well: %s", got)
+	}
+}
