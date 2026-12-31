@@ -105,6 +105,11 @@ H.assistant = (function () {
           row.appendChild(u); row.appendChild(hint);
           if (ev.sendsInSeconds) setTimeout(() => { if (u.isConnected) { u.remove(); hint.textContent = ''; } }, ev.sendsInSeconds * 1000);
         }
+        if (ev.undoKind && ev.ok && ev.threadIds && ev.threadIds.length) {
+          const u = document.createElement('button'); u.className = 'btn'; u.textContent = t(W().undo);
+          u.onclick = async () => { u.disabled = true; await doAct(ev.undoKind, ev.threadIds, { quiet: true }); u.remove(); const h = document.createElement('span'); h.className = 'asst-hint'; h.textContent = t(W().undone); row.appendChild(h); };
+          row.appendChild(u);
+        }
       } else if (ev.type === 'error') add('err', plain(ev.text));
     }
     think.remove(); busy = null; $('#asst-go', p).textContent = t(W().send);

@@ -34,6 +34,36 @@ func caller(r *mcp.CallToolRequest) string {
 	return ""
 }
 
+// changes are the tools that alter mail without sending it. Each is recorded under the caller's name with a phrase the Connections page
+// shows, so a person can see what a connected app or the assistant did, not only what it sent.
+func describeChange(tool string, args json.RawMessage) (string, int) {
+	var in struct {
+		Kind      string   `json:"kind"`
+		ThreadIDs []string `json:"threadIds"`
+	}
+	_ = json.Unmarshal(args, &in)
+	n := len(in.ThreadIDs)
+	switch tool {
+	case "thread_action":
+		switch in.Kind {
+		case "trash":
+			return "Moved {n} conversations to Trash", n
+		case "archive":
+			return "Archived {n} conversations", n
+		case "delete":
+			return "Deleted {n} conversations forever", n
+		}
+		return "Changed {n} conversations", n
+	case "move_threads", "label_threads", "unlabel_threads", "snooze_threads":
+		return "Changed {n} conversations", n
+	case "save_rule", "delete_rule", "move_rule":
+		return "Changed a filter rule", 0
+	case "empty_folder", "delete_folder", "create_folder", "rename_folder":
+		return "Changed folders or labels", 0
+	}
+	return "", 0
+}
+
 func (s *Server) audit(next mcp.MethodHandler) mcp.MethodHandler {
 	return func(ctx context.Context, method string, req mcp.Request) (mcp.Result, error) {
 		res, err := next(ctx, method, req)
@@ -41,11 +71,19 @@ func (s *Server) audit(next mcp.MethodHandler) mcp.MethodHandler {
 			return res, err
 		}
 		r, ok := req.(*mcp.CallToolRequest)
-		if !ok || r.Params == nil || !sends[r.Params.Name] {
+		if !ok || r.Params == nil {
 			return res, err
 		}
 		out, ok := res.(*mcp.CallToolResult)
 		if !ok || out.IsError {
+			return res, err
+		}
+		if !sends[r.Params.Name] {
+			if text, n := describeChange(r.Params.Name, r.Params.Arguments); text != "" {
+				if who := caller(r); who != "" {
+					s.Conns.LogChange(who, text, n)
+				}
+			}
 			return res, err
 		}
 		who := caller(r)

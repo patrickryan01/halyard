@@ -271,3 +271,78 @@ func TestAssistantFindsToolsOnDemand(t *testing.T) {
 		}
 	}
 }
+
+// An assistant trash lands in the Trash, is named in the activity the person sees, is offered with the one action that puts it back, and that
+// action puts it back where the window's own Undo would.
+func TestAssistantTrashIsTraceableAndReversible(t *testing.T) {
+	r := newRig(t, nil)
+	acct, err := r.eng.ImportAccount(r.ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	mb := filepath.Join(r.dir, "t.mbox")
+	if err := os.WriteFile(mb, []byte(hostile), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	r.call("import_mbox", map[string]any{"path": mb, "folder": "Inbox"})
+	th := list(r.call("search_threads", map[string]any{"query": "Invoice 4471", "accountId": acct.ID}), "threads")
+	if len(th) == 0 {
+		t.Fatal("no thread")
+	}
+	id := th[0]["id"].(string)
+	turn := 0
+	model := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		turn++
+		if turn == 1 {
+			a, _ := json.Marshal(map[string]any{"kind": "trash", "threadIds": []string{id}})
+			_ = json.NewEncoder(w).Encode(map[string]any{"choices": []map[string]any{{"message": map[string]any{"tool_calls": []map[string]any{{"id": "c1", "type": "function", "function": map[string]any{"name": "thread_action", "arguments": string(a)}}}}}}})
+			return
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{"choices": []map[string]any{{"message": map[string]any{"content": "done"}}}})
+	}))
+	defer model.Close()
+	m, _ := assistant.NewModel(assistant.Providers[5], model.URL, "", "x")
+	var ev assistant.Event
+	if err := assistant.Run(context.Background(), r.srv, m, nil, "tidy", func(e assistant.Event) {
+		if e.Type == "action" {
+			ev = e
+		}
+	}); err != nil {
+		t.Fatal(err)
+	}
+	inTrash := func() bool {
+		ms, _ := r.st.Thread(id)
+		fs, _ := r.st.Folders(acct.ID)
+		for _, f := range fs {
+			if f.Role == mailtypes.RoleTrash {
+				for _, m := range ms {
+					for _, fid := range m.Folders {
+						if fid == f.RemoteID {
+							return true
+						}
+					}
+				}
+			}
+		}
+		return false
+	}
+	if !inTrash() {
+		t.Fatal("the assistant's trash did not land in the Trash folder")
+	}
+	if ev.UndoKind != "untrash" || len(ev.ThreadIDs) != 1 || ev.ThreadIDs[0] != id {
+		t.Fatalf("the action carries no one-tap undo: %+v", ev)
+	}
+	var found bool
+	for _, a := range r.conns.Activity(map[string]string{}) {
+		if a.Name == connections.AssistantName && a.Text == "Moved {n} conversations to Trash" && a.N == 1 {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("the activity does not show it: %+v", r.conns.Activity(map[string]string{}))
+	}
+	r.call("thread_action", map[string]any{"kind": ev.UndoKind, "threadIds": ev.ThreadIDs})
+	if inTrash() {
+		t.Fatal("undo did not take it out of the Trash")
+	}
+}

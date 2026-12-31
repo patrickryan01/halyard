@@ -71,7 +71,10 @@ type Entry struct {
 	OutboxID string `json:"outboxId"`
 	To       string `json:"to"`
 	Subject  string `json:"subject"`
-	State    string `json:"state"` // waiting, sent, failed, undone
+	State    string `json:"state"` // waiting, sent, failed, undone, or done for a change that is not a send
+	// Text and N describe a change to mail that is not a send, as a phrase with {n} in it and how many conversations it touched.
+	Text string `json:"text,omitempty"`
+	N    int    `json:"n,omitempty"`
 }
 
 // Manager keeps the connections in the app's settings table.
@@ -425,4 +428,35 @@ func (m *Manager) Watch(subscribe func() (chan engine.Event, func())) {
 			}
 		}
 	}()
+}
+
+// LogChange records that a connection or the assistant changed mail without sending it, such as moving conversations to the Trash.
+func (m *Manager) LogChange(connID, text string, n int) {
+	if connID == "" {
+		return
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	name := m.nameLocked(connID)
+	log := m.loadLog()
+	log = append(log, Entry{At: time.Now().UnixMilli(), ConnID: connID, Name: name, State: "done", Text: text, N: n})
+	if len(log) > maxLog {
+		log = log[len(log)-maxLog:]
+	}
+	m.saveLog(log)
+}
+
+func (m *Manager) nameLocked(connID string) string {
+	switch connID {
+	case AssistantID:
+		return AssistantName
+	case OriginalID:
+		return "Original"
+	}
+	for _, r := range m.load().Items {
+		if r.ID == connID {
+			return r.Name
+		}
+	}
+	return "A connection"
 }

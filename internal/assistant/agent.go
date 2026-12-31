@@ -45,7 +45,13 @@ type Event struct {
 	OK       bool   `json:"ok,omitempty"`
 	OutboxID string `json:"outboxId,omitempty"`
 	Sends    int    `json:"sendsInSeconds,omitempty"`
+	// UndoKind and ThreadIDs let the panel offer one tap that puts a change back: the same inverse action the window's own Undo uses.
+	UndoKind  string   `json:"undoKind,omitempty"`
+	ThreadIDs []string `json:"threadIds,omitempty"`
 }
+
+// inverse is the action that puts a conversation action back; delete forever has none.
+var inverse = map[string]string{"archive": "untrash", "trash": "untrash", "spam": "untrash", "read": "unread", "unread": "read", "star": "unstar", "unstar": "star"}
 
 // Turn is a past message of the conversation, kept by the panel and sent back each time.
 type Turn struct {
@@ -201,6 +207,18 @@ func RunOpts(ctx context.Context, srv *mcp.Server, m Model, history []Turn, prom
 				}
 			}
 			ev.OK = !isErr
+			if c.Name == "thread_action" && !isErr {
+				if inv := inverse[str(args, "kind")]; inv != "" {
+					ev.UndoKind = inv
+					if ids, ok := args["threadIds"].([]any); ok {
+						for _, x := range ids {
+							if id, ok := x.(string); ok {
+								ev.ThreadIDs = append(ev.ThreadIDs, id)
+							}
+						}
+					}
+				}
+			}
 			if isErr {
 				ev.Text += ": " + short(out, 160)
 			}
