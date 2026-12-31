@@ -46,8 +46,9 @@ pg.on('pageerror', e => errors.push('pageerror ' + e.message));
 const shot = async n => { if (process.env.SHOTS) await pg.screenshot({ path: path.join(process.env.SHOTS, n + '.png') }); };
 await pg.goto(url); await pg.waitForSelector('#rail');
 await pg.keyboard.press('Control+6');
+await pg.waitForSelector('[data-fconnect]'); await pg.click('[data-fconnect]');
 await pg.waitForSelector('.fconn');
-ok(true, 'Ctrl+6 opens Files and asks to connect Hearth');
+ok(true, 'Ctrl+6 opens Files, and Connect Hearth asks for the address and token');
 // a wrong token is refused with a plain message
 await pg.fill('#hurl', H); await pg.fill('#htok', 'not-a-token'); await pg.click('#hgo');
 await pg.waitForSelector('.ferr'); ok(/token/i.test(await pg.textContent('.ferr')), 'a wrong token is refused: ' + (await pg.textContent('.ferr')));
