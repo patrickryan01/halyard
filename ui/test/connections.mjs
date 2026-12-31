@@ -18,7 +18,7 @@ const grok = path.join(dir, 'grok.toml');
 writeFileSync(grok, '# mine\nmodel = "x"\n');
 const shots = process.env.SHOTS || dir;
 // the stand-in model: asks for a search, then a send, then answers
-let acct = '', turn = 0, sawResult = false;
+let acct = '', tid = '', turn = 0, sawResult = false;
 const model = http.createServer((req, res) => {
   let body = ''; req.on('data', d => body += d); req.on('end', () => {
     res.setHeader('Content-Type', 'application/json');
@@ -28,6 +28,10 @@ const model = http.createServer((req, res) => {
     if (last.role === 'user') turn = 0;
     turn++;
     const call = (name, args) => res.end(JSON.stringify({ choices: [{ message: { content: '', tool_calls: [{ id: 'c' + turn, type: 'function', function: { name, arguments: JSON.stringify(args) } }] } }] }));
+    if (/trash/i.test(m.filter(x => x.role === 'user').pop().content)) {
+      if (turn === 1) return call('thread_action', { kind: 'trash', threadIds: [tid] });
+      return res.end(JSON.stringify({ choices: [{ message: { content: 'I moved that conversation to the Trash.' } }] }));
+    }
     if (/send/i.test(m.filter(x => x.role === 'user').pop().content)) {
       if (turn === 1) return call('send_message', { accountId: acct, to: ['sam@example.com'], subject: 'Lunch Friday', bodyText: 'Noon works for me.' });
       return res.end(JSON.stringify({ choices: [{ message: { content: 'I queued the note to Sam. It leaves in a few seconds and you can undo it until then.' } }] }));
@@ -52,6 +56,7 @@ for (const [label, vp] of [['desktop', { width: 1300, height: 850 }], ['narrow',
   pg.on('dialog', d => d.accept());
   await pg.goto(url); await pg.waitForSelector('#settings'); await idle(pg);
   acct = await pg.evaluate(() => S.data.accounts[0].id);
+  tid = await pg.evaluate(() => S.threads[0].id);
   await pg.click('#settings'); await pg.waitForSelector('.dialog.settingsdlg');
   await pg.click('.settingsdlg [data-settab="mcp"]'); await pg.waitForSelector('#connbox .conncard'); await idle(pg);
   must((await pg.locator('.conncard').count()) === 5, label + ': five apps to connect');
@@ -100,6 +105,17 @@ for (const [label, vp] of [['desktop', { width: 1300, height: 850 }], ['narrow',
   await pg.waitForFunction(() => /Undone/.test(document.querySelector('#asst-log').innerText), null, { timeout: 8000 }).catch(() => {});
   must(/Undone/.test(await pg.locator('#asst-log').innerText()), label + ': Undo takes the queued message back');
   await pg.screenshot({ path: path.join(shots, label + '-8-assistant-undone.png') });
+  // a trash by the assistant is listed, can be put back with one tap, and shows in the activity on the Connections page
+  await pg.fill('#asst-in', 'Trash the first conversation'); await pg.click('#asst-go');
+  await pg.waitForFunction(() => /Trash/.test(document.querySelector('#asst-log').innerText) && document.querySelectorAll('#asst-log .asst-act button').length >= 2, null, { timeout: 20000 });
+  must(/Changed conversations: trash/.test(await pg.locator('#asst-log').innerText()), label + ': the trash is listed as an action');
+  await pg.screenshot({ path: path.join(shots, label + '-9-assistant-trash-undo.png') });
+  await pg.locator('#asst-log .asst-act').last().locator('button').click();
+  await pg.waitForFunction(() => /Undone/.test(document.querySelector('#asst-log').innerText), null, { timeout: 8000 });
+  must(/Undone/.test(await pg.locator('#asst-log').innerText()), label + ': one tap puts the trashed conversation back');
+  await pg.click('#settings'); await pg.waitForSelector('.dialog.settingsdlg'); await pg.click('.settingsdlg [data-settab="mcp"]'); await pg.waitForSelector('#connact'); await idle(pg);
+  must(/Moved 1 conversations to Trash/.test(await pg.locator('#connact').innerText()), label + ': the activity on the Connections page shows the trash with the assistant name');
+  await pg.screenshot({ path: path.join(shots, label + '-10-activity.png') });
   await pg.close();
 }
 await b.close(); p.kill(); model.close();
