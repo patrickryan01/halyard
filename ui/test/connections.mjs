@@ -113,6 +113,7 @@ for (const [label, vp] of [['desktop', { width: 1300, height: 850 }], ['narrow',
   await pg.locator('#asst-log .asst-act').last().locator('button').click();
   await pg.waitForFunction(() => /Undone/.test(document.querySelector('#asst-log').innerText), null, { timeout: 8000 });
   must(/Undone/.test(await pg.locator('#asst-log').innerText()), label + ': one tap puts the trashed conversation back');
+  await pg.click('#asst-x');
   await pg.click('#settings'); await pg.waitForSelector('.dialog.settingsdlg'); await pg.click('.settingsdlg [data-settab="mcp"]'); await pg.waitForSelector('#connact'); await idle(pg);
   must(/Moved 1 conversations to Trash/.test(await pg.locator('#connact').innerText()), label + ': the activity on the Connections page shows the trash with the assistant name');
   await pg.screenshot({ path: path.join(shots, label + '-10-activity.png') });
