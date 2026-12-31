@@ -15,6 +15,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 
 	"github.com/wailsapp/wails/v2"
 	"github.com/wailsapp/wails/v2/pkg/options"
@@ -124,6 +125,38 @@ func main() {
 			}
 		}
 	}
+	// on a Mac the files and links arrive as events, possibly before the window is up: they wait until the page says it is ready
+	var early struct {
+		sync.Mutex
+		files  []string
+		mailto string
+	}
+	macFile := func(p string) {
+		if ctx == nil {
+			early.Lock()
+			early.files = append(early.files, p)
+			early.Unlock()
+			return
+		}
+		runtime.WindowUnminimise(ctx)
+		runtime.Show(ctx)
+		openFiles([]string{p})
+	}
+	macURL := func(u string) {
+		m := mailtoArg([]string{u})
+		if m == "" {
+			return
+		}
+		if ctx == nil {
+			early.Lock()
+			early.mailto = m
+			early.Unlock()
+			return
+		}
+		runtime.WindowUnminimise(ctx)
+		runtime.Show(ctx)
+		runtime.EventsEmit(ctx, "mailto", m)
+	}
 	wvDir, err := webviewDir()
 	if err != nil {
 		log.Fatal(err)
@@ -191,6 +224,18 @@ func main() {
 					}
 				}
 			}()
+			runtime.EventsOn(c, "ready", func(...interface{}) {
+				early.Lock()
+				files, m := early.files, early.mailto
+				early.files, early.mailto = nil, ""
+				early.Unlock()
+				if len(files) > 0 {
+					openFiles(files)
+				}
+				if m != "" {
+					runtime.EventsEmit(c, "mailto", m)
+				}
+			})
 			if len(fileArgs(os.Args[1:])) > 0 {
 				runtime.EventsOn(c, "ready", func(...interface{}) { openFiles(os.Args[1:]) })
 			}
@@ -199,6 +244,7 @@ func main() {
 				runtime.EventsOn(c, "ready", func(...interface{}) { runtime.EventsEmit(c, "mailto", startMailto) })
 			}
 		},
+		Mac:     macOptions(brand.Name, "Email that does its job and gets out of your way.", macFile, macURL),
 		Linux:   &linux.Options{ProgramName: brand.Slug, Icon: tray.AppIcon(), WebviewGpuPolicy: linux.WebviewGpuPolicyOnDemand},
 		Windows: &windows.Options{WebviewIsTransparent: false, DisableWindowIcon: false, WebviewUserDataPath: wvDir},
 	})
