@@ -8,9 +8,11 @@ H.chat = (function () {
   let unread = 0, root = null, timer = null, st = { connected: false };
   const state = {
     icon: ICON,
-    unread: () => unread,
-    connected: () => !!st.connected,
-    name: () => (st.connected && st.name) || '',
+    unread: () => (state.hidden() ? 0 : unread),
+    // Hiding Chat is one setting, kept with the person's other settings so an upgrade keeps it: the button, the badge and the notifications all go.
+    hidden: () => !!(typeof S !== 'undefined' && S.data && S.data.settings && S.data.settings.chatHidden === 'true'),
+    connected: () => !!st.connected && !state.hidden(),
+    name: () => (st.connected && !state.hidden() && st.name) || '',
     // Asks Hearth for the number again, now. A message that rang, or the window coming forward, calls this.
     async refresh() {
       try { st = await api('hearth/chat'); } catch (e) { st = { connected: false }; }
@@ -26,6 +28,10 @@ H.chat = (function () {
       '<details><summary>Use a Hearth token instead</summary><p class="hint">Your channels and direct messages are Hearth\'s own chat, the same ones you see in Hearth, EmberOps and Thoth. In Hearth, open your account page and choose Connect Halyard (Account, API tokens), then paste the token here with your Hearth address.</p><label class="l" for="chtok">Token</label><input id="chtok" type="password" autocomplete="off"><div class="btns"><button class="btn" id="chgo">Connect Hearth</button></div></details></div>';
     // a Fireball account gets Fireball's Hearth filled in, so signing in is one click
     if (!$('#churl', host).value && ((typeof S !== 'undefined' && S.data && S.data.accounts) || []).some(a => /@fireballz[.]ai$/i.test(a.email || ''))) $('#churl', host).value = 'https://hearth.fireballz.ai';
+    const hb = document.createElement('p'); hb.className = 'hint';
+    hb.innerHTML = 'Not using Hearth? <button class="btn" id="chhide">Hide Chat</button> You can bring it back in Settings.';
+    host.append(hb);
+    $('#chhide', host).onclick = async () => { await api('settings', { chatHidden: 'true' }); await refreshState(); H.tools.draw(); H.tools.show('mail'); };
     $('#chvord', host).onclick = async () => {
       const b = $('#chvord', host); b.disabled = true;
       try {
@@ -57,7 +63,8 @@ H.chat = (function () {
   }
   H.tools.add({
     id: 'chat', name: 'Chat', key: 7, order: 1.5, icon: ICON,
-    badge: () => unread,
+    hidden: () => state.hidden(),
+    badge: () => state.unread(),
     mount(el) {
       root = el;
       el.innerHTML = '<div class="toolmain"><div class="chathost tabhost"></div></div>';

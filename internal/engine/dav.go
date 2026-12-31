@@ -405,3 +405,21 @@ func (e *Engine) groupMembers(as []mailtypes.Address) []mailtypes.Address {
 	}
 	return out
 }
+
+// CalendarServers lists the accounts that have a calendar server set, with a client for each, for the calendar's sync.
+func (e *Engine) CalendarServers() map[string]*dav.Client {
+	out := map[string]*dav.Client{}
+	as, err := e.St.Accounts()
+	if err != nil {
+		return out
+	}
+	for _, a := range as {
+		if a.Settings[SDAVURL] == "" {
+			continue
+		}
+		if c, err := e.davFor(a); err == nil {
+			out[a.ID] = c
+		}
+	}
+	return out
+}

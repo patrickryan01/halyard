@@ -57,6 +57,9 @@ CREATE TABLE IF NOT EXISTS saved_searches(id TEXT PRIMARY KEY, name TEXT NOT NUL
 CREATE TABLE IF NOT EXISTS raw_messages(account_id TEXT NOT NULL, remote_id TEXT NOT NULL, data BLOB NOT NULL, PRIMARY KEY(account_id, remote_id));
 CREATE TABLE IF NOT EXISTS contact_groups(id TEXT PRIMARY KEY, name TEXT NOT NULL, members TEXT NOT NULL DEFAULT '[]');
 CREATE TABLE IF NOT EXISTS settings(k TEXT PRIMARY KEY, v TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS cal_calendars(id TEXT PRIMARY KEY, data TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS cal_events(id TEXT PRIMARY KEY, calendar_id TEXT NOT NULL, removed INTEGER NOT NULL DEFAULT 0, dirty INTEGER NOT NULL DEFAULT 0, data TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS cal_events_cal ON cal_events(calendar_id);
 `
 
 func Open(path string) (*Store, error) {

@@ -6,10 +6,14 @@ H.tools.add({
   id: 'files', name: 'Files', key: 6, icon: FILES_ICON,
   mount(root) {
     root.innerHTML = '<aside class="toolside"><button class="btn primary newbtn" data-fup aria-label="Upload a PDF" title="Upload a PDF"><b class="plus">+</b><span class="lbl">Upload a PDF</span></button><input type="file" accept="application/pdf,.pdf" multiple hidden data-fupfile>' +
-      '<nav class="ftree lbl" aria-label="Folders"></nav><p class="hint lbl fwho"></p><button class="btn lbl fdisc" hidden>Disconnect Hearth</button></aside>' +
+      '<nav class="flocal lbl" aria-label="This computer"></nav><h3 class="fhead lbl fhh" hidden>Hearth</h3><nav class="ftree lbl" aria-label="Hearth folders"></nav><p class="hint lbl fwho"></p><button class="btn lbl fdisc" hidden>Disconnect Hearth</button></aside>' +
       '<div class="toolmain"><div class="fbar"><h2 class="fpath"></h2><select class="fkind" aria-label="Show"><option value="">All files</option><option value="doc">Documents</option><option value="sheet">Sheets</option><option value="deck">Slides</option><option value="pdf">PDF</option><option value="attached">Attached files</option></select><input class="fsearch" type="search" placeholder="Search" aria-label="Search files"></div><div class="fbody"></div></div>';
     const tree = $('.ftree', root), body = $('.fbody', root), pathEl = $('.fpath', root), who = $('.fwho', root);
     let spaces = [], cur = '', files = [], connected = false, hearthUrl = '';
+    // which files are on show: the ones on this computer, or Hearth's. With Hearth connected both are in the left list, each under its own name.
+    let mode = 'local', modeSet = false;
+    const setMode = m => { mode = m; try { localStorage.setItem('halyard.files.mode', m); } catch (e) { /* storage may be off */ } };
+    const showMode = () => { $('.fbar', root).hidden = mode !== 'hearth'; $('.newbtn', root).hidden = !(connected && mode === 'hearth'); $('.fhh', root).hidden = !connected; };
     const KIND = { doc: 'Documents', sheet: 'Sheets', deck: 'Slides', pdf: 'PDF' };
     const size = n => !n ? '' : n < 1024 ? n + ' B' : n < 1 << 20 ? Math.round(n / 1024) + ' KB' : (n / (1 << 20)).toFixed(1) + ' MB';
     // a stored file that hangs on a task, a work order, a page or a report: shown beside the documents, with its author and what it is attached to
@@ -27,10 +31,11 @@ H.tools.add({
         catch (e) { connectForm(e.message); }
       };
     }
+    function quietConnect() { tree.innerHTML = '<button class="fnode fadd" data-fconnect>' + esc(t('Connect Hearth')) + '</button>'; who.textContent = ''; $('.fdisc', root).hidden = true; $('.fhh', root).hidden = true; }
     function drawTree() {
       const kids = id => spaces.filter(s => (s.parent_id || '') === id);
-      const row = (s, d) => '<button class="fnode' + (cur === s.id ? ' on' : '') + '" data-space="' + esc(s.id) + '" style="padding-left:' + (10 + d * 14) + 'px"><span>' + esc(s.name) + '</span><i>' + (s.documents || '') + '</i></button>' + kids(s.id).map(k => row(k, d + 1)).join('');
-      tree.innerHTML = '<button class="fnode' + (cur === '' ? ' on' : '') + '" data-space="" style="padding-left:10px"><span>All files</span></button>' + kids('').map(s => row(s, 0)).join('');
+      const row = (s, d) => '<button class="fnode' + (mode === 'hearth' && cur === s.id ? ' on' : '') + '" data-space="' + esc(s.id) + '" style="padding-left:' + (10 + d * 14) + 'px"><span>' + esc(s.name) + '</span><i>' + (s.documents || '') + '</i></button>' + kids(s.id).map(k => row(k, d + 1)).join('');
+      tree.innerHTML = '<button class="fnode' + (mode === 'hearth' && cur === '' ? ' on' : '') + '" data-space="" style="padding-left:10px"><span>All files</span></button>' + kids('').map(s => row(s, 0)).join('');
     }
     function attRow(f, folder) {
       const url = '/api/hearth/attachment?doc=' + encodeURIComponent(f.doc) + '&id=' + encodeURIComponent(f.id) + '&name=' + encodeURIComponent(f.title) + (TOKEN ? '&token=' + encodeURIComponent(TOKEN) : '');
@@ -50,7 +55,7 @@ H.tools.add({
       const folder = id => (spaces.find(s => s.id === id) || {}).name || '';
       body.innerHTML = '<table class="ftable"><thead><tr><th>Name</th><th>Author</th><th>Folder</th><th>Type</th><th>Size</th><th>Updated</th><th><span class="sr">Actions</span></th></tr></thead><tbody>' +
         list.map(f => f.attached ? attRow(f, folder) : '<tr data-id="' + esc(f.id) + '"><td><button class="flink" data-open="' + esc(f.id) + '" data-no-i18n>' + esc(f.title || 'Untitled') + '</button></td><td data-no-i18n>' + esc(f.author) + '</td><td data-no-i18n>' + esc(folder(f.space_id)) + '</td><td>' + esc(KIND[f.kind] || f.kind) + '</td><td>' + size(f.size) + '</td><td>' + when(f.updated_at) + '</td>' +
-          '<td class="facts"><button class="btn" data-move="' + esc(f.id) + '">Move</button> <button class="btn" data-rename="' + esc(f.id) + '">Rename</button> <button class="btn" data-archive="' + esc(f.id) + '">Archive</button></td></tr>').join('') + '</tbody></table>';
+          '<td class="facts"><button class="btn" data-move="' + esc(f.id) + '">Move</button> <button class="btn" data-rename="' + esc(f.id) + '">Rename</button> <button class="btn" data-archive="' + esc(f.id) + '">Archive</button> <button class="btn" data-lcopy="' + esc(f.id) + '">' + esc(t('Copy to this computer')) + '</button></td></tr>').join('') + '</tbody></table>';
     }
     async function loadFiles() {
       const kind = $('.fkind', root).value;
@@ -65,10 +70,13 @@ H.tools.add({
     async function load() {
       const st = await api('hearth/status');
       connected = !!st.connected; hearthUrl = st.url || '';
-      if (!connected) return connectForm(st.error || '');
+      // first look: with Hearth connected its files show first, as they always did, unless the person last chose this computer's
+      if (!modeSet) { modeSet = true; let saved = ''; try { saved = localStorage.getItem('halyard.files.mode') || ''; } catch (e) { /* off */ } mode = connected && saved !== 'local' ? 'hearth' : 'local'; }
+      if (!connected) { showMode(); if (mode === 'hearth') return connectForm(st.error || ''); quietConnect(); return H.localFiles.show(); }
       who.textContent = t('Signed in to Hearth as {x}', { x: st.name }) + (st.offline ? ' ' + t('Hearth is not reachable. Showing what was kept.') : '') + (st.queued ? ' ' + t('{n} waiting to send', { n: st.queued }) : ''); $('.fdisc', root).hidden = false;
       try { spaces = await api('hearth/tree'); } catch (e) { spaces = []; }
-      drawTree(); await loadFiles();
+      showMode(); drawTree();
+      if (mode === 'hearth') await loadFiles(); else await H.localFiles.show();
     }
     async function openFile(f) {
       if (f.kind !== 'pdf') { await H.tools.openEditor(f); return; }
@@ -247,11 +255,13 @@ H.tools.add({
     document.addEventListener('pointerdown', e => { lastDown = Date.now(); if (menuEl && !menuEl.contains(e.target)) closeMenu(); }, true);
     window.addEventListener('blur', closeMenu);
     root.addEventListener('click', async e => {
-      const n = e.target.closest('[data-space]'); if (n) { cur = n.dataset.space; drawTree(); return loadFiles(); }
+      const n = e.target.closest('[data-space]'); if (n) { setMode('hearth'); cur = n.dataset.space; showMode(); drawTree(); H.localFiles.redraw(); return loadFiles(); }
+      if (e.target.closest('[data-fconnect]')) { setMode('hearth'); showMode(); H.localFiles.redraw(); return connectForm(''); }
       const find = i => files.find(f => f.id === i);
       let b;
       if ((b = e.target.closest('[data-open-parent]'))) return H.tools.openEditor({ id: b.dataset.openParent, kind: b.dataset.pk });
       if ((b = e.target.closest('[data-open]'))) return openFile(find(b.dataset.open));
+      if ((b = e.target.closest('[data-lcopy]'))) return H.localFiles.copyFromHearth(find(b.dataset.lcopy));
       if ((b = e.target.closest('[data-move]'))) return chooseFolder('Move to', async v => { try { await api('hearth/move', { id: b.dataset.move, space: v }); await load(); } catch (x) { toast(x.message, { err: true }); } });
       if ((b = e.target.closest('[data-rename]'))) { const f = find(b.dataset.rename); const el = dialog('<h2>Rename</h2><input id="fnew" style="width:100%" data-no-i18n><div class="btns"><button class="btn" data-close>Cancel</button><button class="btn primary" id="fok">Rename</button></div>'); $('#fnew', el).value = f.title; $('#fok', el).onclick = async () => { const v = $('#fnew', el).value.trim(); el.remove(); if (!v) return; try { await api('hearth/rename', { id: f.id, title: v }); await loadFiles(); } catch (x) { toast(x.message, { err: true }); } }; return; }
       if ((b = e.target.closest('[data-archive]'))) { try { await api('hearth/archive', { id: b.dataset.archive }); toast(t('Archived. You can restore it in Hearth.'), {}); await load(); } catch (x) { toast(x.message, { err: true }); } return; }
@@ -259,9 +269,10 @@ H.tools.add({
     const input = $('[data-fupfile]', root);
     $('[data-fup]', root).onclick = () => { if (!connected) return toast(t('Connect Hearth first'), { err: true }); input.click(); };
     input.onchange = async () => { for (const f of Array.from(input.files)) await upload(f); input.value = ''; await loadFiles(); };
-    $('.fdisc', root).onclick = async () => { await api('hearth/disconnect', {}); connected = false; connectForm(''); };
+    $('.fdisc', root).onclick = async () => { await api('hearth/disconnect', {}); connected = false; setMode('local'); await load(); };
     $('.fkind', root).onchange = loadFiles;
     $('.fsearch', root).oninput = drawList;
+    H.localFiles.init({ side: $('.flocal', root), body, pathEl, active: () => mode === 'local', pick: () => { setMode('local'); showMode(); if (connected) drawTree(); else quietConnect(); }, reloadHearth: load });
     H.tools.filesReload = load;
     root.__load = load;
   },
