@@ -32,7 +32,8 @@ func localeCountry() string {
 			return c
 		}
 	}
-	return ""
+	// Windows and macOS keep the person's region in the system, not in the environment
+	return localcal.CountryOfLocale(platformLocale())
 }
 
 // calendars lists every calendar: the person's own, then the built-in holiday calendars. Both are made the first time they are asked for,

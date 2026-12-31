@@ -21,7 +21,7 @@ H.localFiles = (function () {
   function drawSide() {
     if (!ctx) return;
     ctx.side.innerHTML = '<h3 class="fhead">This computer</h3>' + (st.roots.length ? st.roots.map(r => '<span class="fnoderow"><button class="fnode' + (ctx.active() && st.root === r.id && !st.path ? ' on' : '') + '" data-lroot="' + esc(r.id) + '" title="' + esc(r.path) + '"><span data-no-i18n>' + esc(r.name) + '</span></button><button class="fx" data-lunroot="' + esc(r.id) + '" aria-label="' + esc(t('Remove {x} from the list', { x: r.name })) + '" title="' + esc(t('Remove from this list. Nothing in it is deleted.')) + '">&times;</button></span>').join('') : '<p class="hint small">' + esc(t('No folders yet.')) + '</p>') +
-      '<button class="fnode fadd" data-ladd>+ ' + esc(t('Add a folder')) + '</button>' +
+      '<button class="fnode fadd" data-ladd><span aria-hidden="true">+</span> ' + esc(t('Add a folder')) + '</button>' +
       (st.sug.length ? '<div class="fsug">' + st.sug.map(s => '<button class="btn small" data-lsug="' + esc(s.id) + '">' + esc(s.name) + '</button>').join(' ') + '</div>' : '');
   }
   function crumbs() {

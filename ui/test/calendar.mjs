@@ -151,6 +151,31 @@ await shot('cal-month-narrow');
 must(await pg.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'the narrow month does not scroll sideways');
 await pg.click('button[data-view=week]'); await idle(pg); await shot('cal-week-narrow');
 
+if (process.env.SHOTS) {
+  // every phrase the calendar and Files show, so the catalogs can be checked against what is really on the screen
+  const grab = () => pg.evaluate(() => { const out = new Set(); const add = v => { v = (v || '').replace(/\s+/g, ' ').trim(); if (v.length > 1) out.add(v); };
+    const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT); let n; while ((n = w.nextNode())) { if (n.parentElement && !n.parentElement.closest('script,style,[data-no-i18n]')) add(n.nodeValue); }
+    document.querySelectorAll('[title],[placeholder],[aria-label]').forEach(e => ['title', 'placeholder', 'aria-label'].forEach(a => add(e.getAttribute(a)))); return [...out]; });
+  const all = new Set();
+  await pg.setViewportSize({ width: 1440, height: 900 }); await pg.reload(); await pg.waitForSelector('.row'); await idle(pg);
+  await pg.click('#rail [data-tool=calendar]'); await pg.waitForSelector('[data-cal]'); await idle(pg);
+  for (const v of ['month', 'week', 'day']) { await pg.click('button[data-view=' + v + ']'); await idle(pg); (await grab()).forEach(x => all.add(x)); }
+  await pg.click('[data-add]'); await pg.waitForSelector('[data-form]'); (await grab()).forEach(x => all.add(x)); await pg.click('.dialog [data-close]');
+  await pg.click('[data-removed]'); await pg.waitForSelector('.dialog'); (await grab()).forEach(x => all.add(x)); await pg.click('.dialog [data-close]');
+  await pg.click('button[data-view=month]'); await idle(pg); await pg.locator('[data-grid=month] .cev').first().click(); await pg.waitForSelector('.evpop'); (await grab()).forEach(x => all.add(x)); await pg.click('.dialog [data-del]'); await pg.waitForSelector('.scope'); (await grab()).forEach(x => all.add(x)); await pg.click('.dialog [data-close]');
+  await pg.click('[data-newcal]'); await pg.waitForSelector('.dialog'); (await grab()).forEach(x => all.add(x)); await pg.click('.dialog [data-close]');
+  await pg.click('#rail [data-tool=files]'); await idle(pg); (await grab()).forEach(x => all.add(x));
+  const { writeFileSync } = await import('node:fs'); writeFileSync(path.join(process.env.SHOTS, 'phrases.json'), JSON.stringify([...all]));
+  // and again in German: what is still English there is a phrase no catalog carries
+  await call('settings', { language: 'de' }); await pg.reload(); await pg.waitForSelector('.row'); await idle(pg);
+  const de = new Set();
+  await pg.click('#rail [data-tool=calendar]'); await pg.waitForSelector('[data-cal]'); await idle(pg); (await grab()).forEach(x => de.add(x));
+  await pg.click('[data-add]'); await pg.waitForSelector('[data-form]'); (await grab()).forEach(x => de.add(x)); await pg.click('.dialog [data-close]');
+  await pg.click('[data-removed]'); await pg.waitForSelector('.dialog'); (await grab()).forEach(x => de.add(x)); await pg.click('.dialog [data-close]');
+  await pg.click('#rail [data-tool=files]'); await idle(pg); (await grab()).forEach(x => de.add(x));
+  writeFileSync(path.join(process.env.SHOTS, 'phrases-de.json'), JSON.stringify([...de]));
+  await call('settings', { language: 'auto' });
+}
 await b.close(); p.kill();
 if (errors.length) { console.log(errors.join('\n')); process.exit(1); }
 console.log('calendar ok');

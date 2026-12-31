@@ -5,8 +5,10 @@
 (function () {
   const ICON = '<svg viewBox="0 0 24 24"><path d="M19 4h-1V2h-2v2H8V2H6v2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2zm0 16H5V10h14v10zm0-12H5V6h14v2z"/></svg>';
   const HOUR_PX = 48, DAY = 1440, MORE = 3;
-  const DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-  const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  // month and weekday names come from the browser in the app's own language, so no catalog has to carry them
+  const loc = () => (window.H && H.i18n && H.i18n.locale) || undefined;
+  const MONTHS = new Proxy([], { get: (_, i) => (/^\d+$/.test(i) ? new Date(2021, +i, 1).toLocaleDateString(loc(), { month: 'long' }) : i === 'length' ? 12 : i === 'map' ? fn => Array.from({ length: 12 }, (_, k) => fn(new Date(2021, k, 1).toLocaleDateString(loc(), { month: 'long' }), k)) : undefined) });
+  const DOW = new Proxy([], { get: (_, i) => (/^\d+$/.test(i) ? new Date(2021, 0, 3 + +i).toLocaleDateString(loc(), { weekday: 'short' }) : i === 'map' ? fn => Array.from({ length: 7 }, (_, k) => fn(new Date(2021, 0, 3 + k).toLocaleDateString(loc(), { weekday: 'short' }), k)) : undefined) });
   const TZ = (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) { return ''; } })();
   const z = n => String(n).padStart(2, '0');
   const ymd = d => d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate());
@@ -17,8 +19,8 @@
   // an all-day event is a date, not an instant: its text is read as the date it names, never through the zone
   const allDayDate = s => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s); return new Date(+m[1], +m[2] - 1, +m[3]); };
   const short = d => { const h = d.getHours(), m = d.getMinutes(); return (h % 12 || 12) + (m ? ':' + z(m) : '') + (h < 12 ? 'a' : 'p'); };
-  const clock = d => d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
-  const fullDate = d => d.toLocaleDateString(undefined, { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+  const clock = d => d.toLocaleTimeString(loc(), { hour: 'numeric', minute: '2-digit' });
+  const fullDate = d => d.toLocaleDateString(loc(), { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
 
   const st = { view: 'month', date: day0(new Date()), cals: [], occ: [], side: true, agenda: true, hearth: false, err: '', where: 'halyard' };
   try { const v = localStorage.getItem('halyard.cal.view'); if (/^(month|week|day)$/.test(v)) st.view = v; st.side = localStorage.getItem('halyard.cal.side') !== '0'; const ag = localStorage.getItem('halyard.cal.agenda'); st.agenda = ag === null ? window.innerWidth >= 1700 : ag === '1'; } catch (e) { /* storage may be off */ }
@@ -71,7 +73,8 @@
     if (st.view === 'month') return MONTHS[d.getMonth()] + ' ' + d.getFullYear();
     if (st.view === 'day') return fullDate(d);
     const [a, b] = range(), l = addDays(b, -1);
-    return a.getMonth() === l.getMonth() ? MONTHS[a.getMonth()] + ' ' + a.getDate() + ' to ' + l.getDate() + ', ' + l.getFullYear() : MONTHS[a.getMonth()].slice(0, 3) + ' ' + a.getDate() + ' to ' + MONTHS[l.getMonth()].slice(0, 3) + ' ' + l.getDate() + ', ' + l.getFullYear();
+    const fmtD = d => d.toLocaleDateString(loc(), { month: 'short', day: 'numeric' });
+    return t('{x} to {y}', { x: fmtD(a), y: fmtD(l) }) + ', ' + l.getFullYear();
   };
   async function load() {
     try {
@@ -198,12 +201,12 @@
     const el = dialog('<h2>' + (edit ? 'Change event' : 'Add event') + '</h2><form class="stack addform" data-form>' +
       '<input name="title" required placeholder="Add title" aria-label="Title" class="bigtitle" value="' + esc(edit ? o.title : '') + '">' +
       '<div class="crow wrap"><input name="start" type="' + (allDay ? 'date' : 'datetime-local') + '" required aria-label="From" value="' + esc(allDay ? dateVal(s0) : dtVal(s0)) + '"> <span class="muted">to</span> <input name="end" type="' + (allDay ? 'date' : 'datetime-local') + '" aria-label="To" value="' + esc(allDay ? dateVal(lastDay) : dtVal(e0)) + '"> <label class="key"><input type="checkbox" name="allDay"' + (allDay ? ' checked' : '') + '> All day</label></div>' +
-      '<p class="muted small">Times are in your time zone' + (TZ ? ' (' + esc(TZ) + ')' : '') + '.</p>' +
+      '<p class="muted small">' + esc(TZ ? t('Times are in your time zone ({x}).', { x: TZ }) : t('Times are in your time zone.')) + '</p>' +
       '<div class="crow wrap"><label for="rp">Repeat</label><select id="rp" name="freq" aria-label="Repeat">' + [['none', 'Does not repeat'], ['daily', 'Daily'], ['weekdays', 'Every weekday'], ['weekly', 'Weekly'], ['monthly', 'Monthly'], ['yearly', 'Yearly']].map(x => '<option value="' + x[0] + '">' + x[1] + '</option>').join('') + '</select> <label for="ri">every</label><input id="ri" name="interval" type="number" min="1" max="999" value="1" style="width:4.5rem" aria-label="Every how many"></div>' +
       '<details class="small"><summary class="muted">Custom repeat</summary><div class="crow wrap"><span class="muted small">Weekly on</span>' + ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'].map(x => '<label class="key"><input type="checkbox" name="days" value="' + x + '"> ' + x + '</label>').join('') +
       '<select name="monthMode" aria-label="Monthly on"><option value="day">Monthly on the same date</option><option value="weekday">Monthly on the same weekday</option></select></div>' +
       '<div class="crow wrap"><label for="re">Ends</label><select id="re" name="rend" aria-label="Ends"><option value="never">Never</option><option value="on">On a day</option><option value="after">After a number of times</option></select><input name="until" type="date" aria-label="Last day"><input name="count" type="number" min="1" max="1000" placeholder="Times" style="width:6rem" aria-label="How many times"></div></details>' +
-      '<input name="place" placeholder="Add location" aria-label="Where" value="' + esc(edit ? o.place || '' : '') + '"><textarea name="notes" placeholder="Add description" aria-label="Notes" rows="3">' + esc(edit ? o.notes || '' : '') + '</textarea>' +
+      '<input name="place" placeholder="Add location" aria-label="Where" value="' + esc(edit ? o.place || '' : '') + '"><textarea name="notes" placeholder="' + esc(t('Add description')) + '" aria-label="Notes" rows="3">' + esc(edit ? o.notes || '' : '') + '</textarea>' +
       '<input name="guests" placeholder="Add guests (email addresses, separated by commas)" aria-label="Guests" value="' + esc(edit && o.attendees ? o.attendees.map(g => g.email).join(', ') : '') + '">' +
       ((S.data && S.data.accounts && S.data.accounts.length > 1) ? '<div class="crow wrap"><label for="gf">Send invitations from</label><select id="gf" name="from">' + S.data.accounts.map(a => '<option value="' + esc(a.id) + '">' + esc(a.email) + '</option>').join('') + '</select></div>' : '') +
       '<div class="crow wrap"><label for="rm">Reminder</label><select id="rm" name="reminder" aria-label="Reminder">' + [[-1, 'None'], [0, 'When it starts'], [5, '5 minutes before'], [10, '10 minutes before'], [15, '15 minutes before'], [30, '30 minutes before'], [60, '1 hour before'], [1440, '1 day before']].map(x => '<option value="' + x[0] + '"' + (x[0] === (edit ? (o.reminders && o.reminders.length ? o.reminders[0] : -1) : (allDay ? -1 : 10)) ? ' selected' : '') + '>' + x[1] + '</option>').join('') + '</select></div>' +
