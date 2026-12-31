@@ -28,6 +28,10 @@ func (e *Engine) ActThreads(kind string, threadIDs []string, folderID, accountID
 		if err != nil {
 			return err
 		}
+		if len(ms) == 0 {
+			// an id that names nothing is an error, never a success that did nothing: a caller that guessed an id must not be told it worked
+			return fmt.Errorf("no such conversation: %s", tid)
+		}
 		for _, m := range ms {
 			switch kind {
 			case mailtypes.ActRead:

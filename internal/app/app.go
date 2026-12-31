@@ -14,7 +14,9 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/patrickryan01/halyard/internal/api"
+	"github.com/patrickryan01/halyard/internal/assistant"
 	"github.com/patrickryan01/halyard/internal/brand"
+	"github.com/patrickryan01/halyard/internal/connections"
 	"github.com/patrickryan01/halyard/internal/engine"
 	"github.com/patrickryan01/halyard/internal/hearthfiles"
 	"github.com/patrickryan01/halyard/internal/mcpserver"
@@ -39,6 +41,7 @@ type App struct {
 	cancel    context.CancelFunc
 	MCP       mcpserver.Info
 	MCPServer *mcp.Server
+	Conns     *connections.Manager
 	stopMCP   func()
 }
 
@@ -88,14 +91,22 @@ func StartWith(dir, token string, front http.Handler, mcpOn bool) (*App, error) 
 	srv.StartHearthSync(ctx)
 	srv.StartHearthChat(ctx)
 	a := &App{Dir: dir, Store: st, Engine: eng, API: srv, cancel: cancel}
-	a.MCPServer = mcpserver.New(eng, srv, brand.Slug, brand.Version)
+	tok, err := mcpserver.Token(dir)
+	if err != nil {
+		cancel()
+		return nil, err
+	}
+	conns := connections.New(st, dir, tok)
+	a.Conns = conns
+	srv.Via = conns.Via
+	a.MCPServer = mcpserver.New(eng, srv, brand.Slug, brand.Version, conns)
 	// the MCP server is on by default; HALYARD_MCP_ADDR moves it
 	if mcpOn && st.Setting("mcp", "true") == "true" && os.Getenv("HALYARD_NO_MCP_HTTP") == "" {
 		addr := os.Getenv("HALYARD_MCP_ADDR")
 		if addr == "" {
 			addr = "127.0.0.1:8765"
 		}
-		info, stop, err := mcpserver.Serve(dir, addr, a.MCPServer)
+		info, stop, err := mcpserver.Serve(dir, addr, a.MCPServer, conns)
 		if err != nil {
 			cancel()
 			return nil, fmt.Errorf("mcp: %w", err)
@@ -103,6 +114,9 @@ func StartWith(dir, token string, front http.Handler, mcpOn bool) (*App, error) 
 		a.MCP, a.stopMCP = info, stop
 		srv.MCPURL, srv.MCPToken = info.URL, info.Token
 	}
+	connections.Mount(srv, connections.Host{Mgr: conns, Dir: dir, URL: func() string { return a.MCP.URL }, Queued: func() map[string]string { return queuedStates(st) }})
+	conns.Watch(eng.Subscribe)
+	(&assistant.Service{St: st, Sec: sec, Srv: a.MCPServer, Eng: eng}).Mount(srv)
 	return a, nil
 }
 
@@ -119,4 +133,18 @@ func NewToken() string {
 	b := make([]byte, 24)
 	_, _ = rand.Read(b)
 	return hex.EncodeToString(b)
+}
+
+// queuedStates maps each message still in the outbox to waiting or failed, for the activity list on the Connections page.
+func queuedStates(st *store.Store) map[string]string {
+	out := map[string]string{}
+	items, _ := st.Outbox()
+	for _, it := range items {
+		if it.State == "failed" {
+			out[it.ID] = "failed"
+		} else {
+			out[it.ID] = "waiting"
+		}
+	}
+	return out
 }

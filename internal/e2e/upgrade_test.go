@@ -33,9 +33,14 @@ type daemon struct {
 }
 
 func startDaemon(t *testing.T, bin, dir string) *daemon {
+	return startDaemonEnv(t, bin, dir, "HALYARD_NO_MCP_HTTP=1")
+}
+
+// startDaemonEnv starts a daemon with extra environment; the connections test turns the MCP server on.
+func startDaemonEnv(t *testing.T, bin, dir string, extra ...string) *daemon {
 	t.Helper()
 	cmd := exec.Command(bin, "--data", dir)
-	cmd.Env = append(os.Environ(), "HALYARD_NO_KEYRING=1", "HALYARD_NO_MCP_HTTP=1")
+	cmd.Env = append(append(os.Environ(), "HALYARD_NO_KEYRING=1"), extra...)
 	out, err := cmd.StdoutPipe()
 	if err != nil {
 		t.Fatal(err)
