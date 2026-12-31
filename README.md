@@ -59,6 +59,12 @@ Conversations stay together like a family that actually likes each other. Search
 
 ![A conversation open, with reply, forward, print and view source one click away](docs/img/reading.png)
 
+Right-click any message in the list and you get the whole menu: reply, reply all, forward, move or label, read, star, archive, delete. You sort a full inbox without opening a single thing, which is the only reasonable way to treat the 40 messages that were never going to be read.
+
+![The right-click menu on a message in the list](docs/img/menu.png)
+
+Big mailboxes don't scare it. The list shows 100 conversations a page, newest first, so a mailbox with twelve thousand of them pages as fast as a fresh one. A first sync on a monster Gmail account pulls the newest mail first, so you read today while ten years of history loads behind it, and a restart picks up right where it stopped. When Gmail tells Halyard to slow down, it waits, tells you why and for how long, and carries on, instead of dying halfway and leaving you to wonder. You get your inbox now, and the archive when it's ready.
+
 Writing is just as quick. Rich text. Drag or paste attachments. Drafts kept on the server so your laptop dying doesn't eat your masterpiece. **Undo send**, for when you hit send and immediately realize you said what you actually think. Schedule for later, so you can write at 3 AM like me and send at 9 AM like a person with a life. Templates. Signatures per identity. Spell check. OpenPGP or S/MIME when the message has to stay private, and I mean *private*, not "private-ish, pending our updated privacy policy."
 
 ![The composer, with formatting, templates and attachments](docs/img/compose.png)
@@ -75,6 +81,16 @@ I got tired of opening five apps to deal with one attachment, so I put the edito
 - They're the same editors Hearth gives your team, so a file feels the same everywhere you open it.
 - Nothing about this needs a login screen, which means nothing about this can tell you your "session expired" while you're
   typing paragraph three of the thing you were about to lose. In this house, paragraph three survives.
+- Open a customer's Word, Excel or PowerPoint file, change one line, and everything you didn't touch comes back exactly the way its author built it: the comments, the diagrams, the tables, the fonts. The people you send it to never see a layout you didn't mean to touch.
+- Open files save themselves a minute after you stop typing, and closing a window never drops your work.
+- Documents and Sheets run scripts on the files on your computer, kept in the app's own data folder, so the monthly report you automate once keeps running every time you open the file, with no connection.
+- Halyard can be the default app for the documents, spreadsheets, presentations and PDFs you open all day. Say yes once, and a double-click lands in the right editor instead of whatever program grabbed the file first.
+
+![A document open in Documents, with the menu bar, toolbar and ruler](docs/img/documents.png)
+
+![A workbook in Sheets, working out its formulas on your machine](docs/img/sheets.png)
+
+![A deck in Slides, with the slide strip and speaker notes](docs/img/slides.png)
 
 ---
 
@@ -90,6 +106,8 @@ Somebody emails you a PDF. You have to sign it. In the year of our lord 2026, he
 6. For the overachievers: they reply "great, can you also initial pages 3, 7 and 11?" Pages 3, 7 and 11 are the ones you
    just scanned. The copier is making a noise now. It is not a noise a copier should make. Check the copier. Check it for fire.
 
+![A PDF open in the window with Annotate, Shapes, Insert, Form and Redact in one bar](docs/img/pdf.png)
+
 Or there's the e-signature service, which bills you per *envelope*, like it's the Pony Express. And Adobe made cancelling its subscription so miserable that the US government sued them over it. I'm not making that up. That's a real lawsuit. About cancelling a PDF app. Fuck all of that.
 
 **Halyard opens the PDF right in the window, and you just... do the thing.** No other app. No download. No upsell. No envelope.
@@ -99,6 +117,7 @@ Or there's the e-signature service, which bills you per *envelope*, like it's th
 - **Fill in the form.** The real form fields, not a text box floating vaguely near the line hoping for the best.
 - **Sign it three ways.** Draw your name, type it in a handwriting style, or drop in an image of your signature. Put it where it goes. Done.
 - **Redact it for real.** The text is removed from the file, not just covered with a black box. You know those court filings where somebody drew a black rectangle over the secret part and the whole internet copied the text right out from underneath it? Not here. Gone means gone.
+- **Sign over somebody else's signature.** Open a PDF that someone already signed, add yours, and theirs stays valid. Wrecking the first signature is a terrible way to start a contract.
 - **Reply with the signed copy.** Sign it, send it back, never touch your Downloads folder. Your Downloads folder has suffered enough.
 - **Scan paper on your phone.** Point the camera at a page and Halyard finds the edges, straightens it, cleans up the light, and turns it into a clean PDF. Not a crooked photo of a desk with a coffee ring. A document.
 - **Pictures in, PDF out.** Turn a stack of images into one PDF, because somebody always sends the receipts as twelve separate photos.
@@ -115,16 +134,33 @@ there. It's the pen's understudy, and unlike the pen, it can redact.
 
 ## 🧰 Everything It Does (It's a Lot. I Have ADHD. I Kept Going.)
 
-* **Accounts:** Gmail and Google Workspace (Gmail API, or IMAP with an app password), Microsoft 365 and Outlook.com (Graph, one click sign in), IMAP and SMTP, POP3, and JMAP. Several at once, one combined inbox.
-* **Reading:** conversations, full text search, saved searches, snooze, labels and folders, calendar invitations you can answer, one-click unsubscribe, read receipts, print, view source, save as .eml or mbox.
+* **Accounts:** Gmail and Google Workspace (Gmail API, or IMAP with an app password), Microsoft 365 and Outlook.com (Graph, one click sign in), IMAP and SMTP, POP3, and JMAP. Several at once, one combined inbox. When a provider turns down a saved sign-in, a bar over your mail says Sign in again, and your mail stays where it is.
+* **Reading:** conversations, full text search, saved searches, snooze, labels and folders, a right-click menu on every message, 100 conversations a page, calendar invitations you can answer, one-click unsubscribe, read receipts, print, view source, save as .eml or mbox.
 * **Writing:** rich text, attachments by drop and paste, drafts kept on the server, undo send, schedule for later, templates, several identities and signatures, spell check, sign and encrypt with OpenPGP or S/MIME.
 * **Organizing:** filters that run on new mail, server side Sieve filters (ManageSieve), vacation replies kept on the server, folders you can rename and delete, mark all read, empty trash. Inbox zero is a choice. Make it.
 * **Contacts and calendar:** an address book and calendars from any CardDAV and CalDAV server.
 * **Moving in:** import mbox files and Thunderbird profiles, so your old mail comes with you. All of it. Even the embarrassing ones from 2011.
-* **Office:** Documents, Sheets and Slides on your own files, offline.
-* **PDF:** open, mark up, fill in, sign three ways, truly redact, reply signed, scan with the camera, images to PDF, Save to Hearth.
-* **Everywhere:** a command palette and keyboard shortcuts you can change, light and dark themes, an icon in the notification area, desktop notifications, an offline cache that replays your changes when the network comes back, English and thirteen other languages.
-* **Automation:** the `halyard` command line (send, search, list, read and the rest) and a built in MCP server that reads and writes every account. See `docs/MCP.md`. Script your inbox. Become ungovernable.
+* **Office:** Documents, Sheets and Slides on your own files, offline, with autosave, scripts, and Word, Excel and PowerPoint files that keep every part you didn't touch.
+* **Chat:** if your team runs Hearth, its channels and direct messages sit one click under your Inbox, with an unread count and a notification when a message lands.
+* **PDF:** open, mark up, fill in, sign three ways, sign a file that is already signed, truly redact, reply signed, scan with the camera, images to PDF, Save to Hearth.
+* **Everywhere:** a command palette and keyboard shortcuts you can change, light and dark themes, an icon in the notification area, desktop notifications, an offline cache that replays your changes when the network comes back, an About screen with your version, your license and every bundled notice, English and thirteen other languages. It makes itself the default app for your documents and PDFs if you ask, and on Windows and installer-based Linux it installs its own updates quietly in the background after checking them against the release hash.
+* **Automation:** the `halyard` command line (send, search, list, read and the rest) and a built in MCP server with 91 tools that reads and writes every account. See `docs/MCP.md`. Script your inbox. Become ungovernable.
+* **Your own assistant:** point any assistant that speaks MCP at Halyard and it works your mail for you. See the next section.
+
+---
+
+## 🤖 Bring Your Own Brain. It Does the Work, Not Just the Talking.
+
+A chatbot that reads your inbox, says something chipper, and then hands you a draft to paste yourself isn't an assistant. It's a very confident intern who isn't allowed to touch the keyboard.
+
+Halyard has an MCP server built in, **on by default and read and write**, so the assistant you already use can actually do the job. Ask it to find every invoice from the supplier who won't quit, label them, and move them out of your way. Ask it to answer the three messages that need a yes, schedule the one that should land at 9 AM, set your vacation reply, or build a filter that runs on new mail from now on. It uses the same 91 tools the command line uses, across every account you've added, and it works as you.
+
+- **Point any assistant at it.** Claude, Grok, or any tool or script that speaks MCP. Settings has an MCP server tab with the address, a ready client config, and a Copy button. For clients that launch their own server, `halyardd --mcp-stdio` does the same thing.
+- **It stays on your machine.** The server only answers on your own computer (loopback), and every call needs your token. Halyard doesn't have an AI account, doesn't run a model for you, and sends nothing to anybody. The assistant you choose sees what its own tool calls bring back, and nothing else.
+- **Sends are not a mystery.** A message leaves through the outbox after the undo window, same as when you press Send, unless you tell it to go now. You can still cancel what's waiting.
+- **Everything is a tool.** Accounts, folders, search, reading, sending, drafts, filters (including server side Sieve), templates, identities, vacation replies, invitations, contacts and calendars, keys, import and export, and settings. If the app can do it, your assistant can ask for it.
+
+You get an assistant that clears your inbox the way you'd clear it, minus the part where you do it. The tools and the config are in `docs/MCP.md`.
 
 ---
 
@@ -151,7 +187,7 @@ Absolutely not, Gary. Park the car and give me the ticket.
 * **Windows:** run `halyard-<version>-setup.exe` from the release page. The installer is signed. Every binary in it is signed. The build refuses to ship anything unsigned. Yes, I'm like this about everything.
 * **By hand:** the release page also has `halyard-<version>-1-x86_64.pkg.tar.zst` (`pacman -U`), `halyard-<version>-0.x86_64.rpm` and `halyard_<version>_amd64.deb` if you'd rather drive the package manager yourself, you beautiful control freak.
 
-Open it from your application menu, or start it with `halyard`. On Linux, run the one-liner again for the next release. On Windows, Halyard tells you when a newer release is out and checks the installer before you run it.
+Open it from your application menu, or start it with `halyard`. A Windows install, and a Linux install set up with the one-liner, downloads each new release in the background, checks it against the release hash (on Windows it also has to carry the signature), and installs it quietly. Halyard stays open while it happens and the new version starts next time. On Arch and EmberRTOS Desktop, your package manager keeps you current, which is what you picked it for.
 
 ---
 
@@ -169,7 +205,7 @@ Open it from your application menu, or start it with `halyard`. On Linux, run th
 
 ## 🗺️ Layout
 
-`cmd/halyard` the window and the command line, `cmd/halyardd` the headless daemon, `cmd/halyardctl` the command line alone, `internal/` the core (`plugin` and `providers` for each kind of account, `store`, `engine`, `api`, `mcpserver`, `secure`, `sieve`, `dav`, `ical`, `rules`, `oauth`, `discover`), `ui/web` the front end and its translations, `pdftools` the PDF tool, `packaging` the three builds, `lab` the local mail server, `design` the art.
+`cmd/halyard` the window and the command line, `cmd/halyardd` the headless daemon, `cmd/halyardctl` the command line alone, `internal/` the core (`plugin` and `providers` for each kind of account, `store`, `engine`, `api`, `mcpserver`, `secure`, `sieve`, `dav`, `ical`, `rules`, `oauth`, `discover`), `ui/web` the front end and its translations, `office` and `pdftools` the editors and the PDF tool, `android` and `ios` the phone apps, `packaging` the three builds, `lab` the local mail server, `design` the art.
 
 ---
 
@@ -191,7 +227,7 @@ See `LICENSE`.
 
 ---
 
-**TL;DR**: Every mail client on Earth pissed me off, so I wrote one. In Go. It handles every account you have in one window, keeps your mail on your machine, opens your Word and Excel files without asking you to sign into anything, signs your PDFs, and never, ever phones home. Type your address, and you're done. Rope go up. Boat go.
+**TL;DR**: Every mail client on Earth pissed me off, so I wrote one. In Go. It handles every account you have in one window, keeps your mail on your machine, opens your Word and Excel files without asking you to sign into anything, signs your PDFs, lets your own assistant work the inbox for you, and never, ever phones home. Type your address, and you're done. Rope go up. Boat go.
 
 *Last updated: 3 AM, obviously. With a White Monster, an inbox at zero, and a deep, abiding contempt for "Upgrade to Premium."*
 
