@@ -178,7 +178,7 @@ Settings has a Connections tab for the apps that already do your thinking. One c
 
 ![Settings, Connections: connect Claude, Grok, ChatGPT or anything that speaks MCP](docs/img/ai-connections.png)
 
-- **It stays on your machine.** The server answers only on your own computer (loopback), and every call needs a key. For clients that launch their own server, `halyardd --mcp-stdio` does the same job, and `the `mcp-bridge` command` bridges a client that only speaks stdio.
+- **It stays on your machine.** The server answers only on your own computer (loopback), and every call needs a key. For clients that launch their own server, `halyardd --mcp-stdio` does the same job, and `halyardctl mcp-bridge` bridges a client that only speaks stdio.
 - **Sends are not a mystery.** A message leaves through the outbox after the undo window, same as when you press Send, unless you tell it to go now, and you can still cancel what's waiting.
 - **Everything is a tool.** Accounts, folders, search, reading, sending, drafts, filters (including server side Sieve), templates, identities, vacation replies, invitations, contacts and calendars, keys, import and export, documents, and settings. If the app can do it, your assistant can ask for it.
 
