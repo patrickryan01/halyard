@@ -11,6 +11,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"log"
 	"os"
 	"path/filepath"
@@ -100,6 +101,13 @@ func main() {
 		}
 	})
 
+	a.API.PickFolder = func() (string, error) {
+		c := ctx
+		if c == nil {
+			return "", errors.New("the window is not ready yet")
+		}
+		return runtime.OpenDirectoryDialog(c, runtime.OpenDialogOptions{Title: "Choose a folder to show in Files"})
+	}
 	oh, err := newOfficeHost(dir, func() context.Context { return ctx })
 	if err != nil {
 		log.Printf("files from this computer are not available: %v", err)

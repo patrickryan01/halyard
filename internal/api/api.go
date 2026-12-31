@@ -37,12 +37,14 @@ type Server struct {
 	// Offline keeps what was opened from Hearth Files and what could not be sent yet (nil leaves both off).
 	Offline *hearthfiles.Offline
 	// Office opens Documents, Sheets and Slides on files on this computer; nil where the window cannot show an open or save window.
-	Office   OfficeHost
-	Eng      *engine.Engine
-	Token    string // empty when served in process to the native window
-	Version  string
-	UI       http.Handler
-	Discover *discover.Discoverer
+	Office OfficeHost
+	// PickFolder shows the computer's own folder chooser and returns what was chosen (empty when closed); nil where the window has none.
+	PickFolder func() (string, error)
+	Eng        *engine.Engine
+	Token      string // empty when served in process to the native window
+	Version    string
+	UI         http.Handler
+	Discover   *discover.Discoverer
 	// MCPURL and MCPToken describe the built in MCP server, shown in Settings.
 	MCPURL, MCPToken string
 	// Via names the connected program or the assistant that queued an outbox message, when one did.
@@ -160,6 +162,7 @@ func (s *Server) Handler() http.Handler {
 	s.vordRoutes(h)
 	s.officeRoutes(h)
 	s.calendarRoutes(h)
+	s.localFileRoutes(h)
 	s.defaultAppRoutes(h)
 	s.aboutRoutes(h)
 	if s.UI != nil {
