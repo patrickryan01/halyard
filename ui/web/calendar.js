@@ -20,7 +20,7 @@
   const clock = d => d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
   const fullDate = d => d.toLocaleDateString(undefined, { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
 
-  const st = { view: 'month', date: day0(new Date()), cals: [], occ: [], side: true, agenda: true, hearth: false, err: '' };
+  const st = { view: 'month', date: day0(new Date()), cals: [], occ: [], side: true, agenda: true, hearth: false, err: '', where: 'halyard' };
   try { const v = localStorage.getItem('halyard.cal.view'); if (/^(month|week|day)$/.test(v)) st.view = v; st.side = localStorage.getItem('halyard.cal.side') !== '0'; const ag = localStorage.getItem('halyard.cal.agenda'); st.agenda = ag === null ? window.innerWidth >= 1700 : ag === '1'; } catch (e) { /* storage may be off */ }
   if (window.innerWidth < 900) { st.side = false; st.agenda = false; }
   const overlay = () => window.innerWidth > 1100 && window.innerWidth < 1700;
@@ -150,11 +150,25 @@
     const d = st.date, list = st.occ.filter(o => onDay(o, d)).sort((a, b) => (stripEv(b) - stripEv(a)) || a.s - b.s);
     return '<h2>' + esc(fullDate(d)) + (overlay() ? '<button class="iconbtn closeday" data-agendatoggle aria-label="Close the day list">&times;</button>' : '') + '</h2><ul class="agenda">' + (list.length ? list.map(o => '<li style="--c:' + esc(colorOf(o)) + '"><span class="when muted">' + esc(when(o)) + '</span>' + chip(o) + '</li>').join('') : '<li class="muted">Nothing on this day.</li>') + '</ul>';
   }
+  // With Hearth connected, its own calendar page is one click away: guests, find a time, sharing and the executive views are Hearth's service
+  async function drawHearth() {
+    root.innerHTML = '<div class="calwrap"><header class="calbar"><h1>Calendar</h1>' + whereSwitch() + '</header><div class="hearthcal"><p class="muted">Opening Hearth\'s calendar...</p></div></div>';
+    const host = $('.hearthcal', root);
+    try {
+      const r = await api('hearth/calendar');
+      if (!r.connected) { st.where = 'halyard'; return draw(); }
+      host.innerHTML = '';
+      const f = document.createElement('iframe'); f.className = 'edframe'; f.title = "Hearth's calendar"; f.src = r.frame;
+      f.setAttribute('allow', 'clipboard-read; clipboard-write; fullscreen'); host.append(f);
+    } catch (e) { host.innerHTML = '<p class="ferr" role="alert">' + esc(e.message) + '</p>'; }
+  }
+  const whereSwitch = () => st.hearth ? '<span class="views" role="group" aria-label="Which calendar"><button class="tab' + (st.where === 'halyard' ? ' on' : '') + '" data-where="halyard" aria-pressed="' + (st.where === 'halyard') + '">This app</button><button class="tab' + (st.where === 'hearth' ? ' on' : '') + '" data-where="hearth" aria-pressed="' + (st.where === 'hearth') + '">Hearth</button></span>' : '';
   function draw() {
     if (!root) return;
+    if (st.where === 'hearth' && st.hearth) return drawHearth();
     const keepScroll = $('.tscroll', root) ? $('.tscroll', root).scrollTop : null;
     root.innerHTML = '<div class="calwrap' + (st.side ? '' : ' noside') + (st.agenda ? '' : ' noagenda') + (overlay() ? ' over' : '') + '" data-cal data-view="' + st.view + '">' +
-      '<header class="calbar"><button class="iconbtn" data-side aria-label="Show or hide the calendar list" aria-expanded="' + st.side + '">&#9776;</button><h1>Calendar</h1>' +
+      '<header class="calbar"><button class="iconbtn" data-side aria-label="Show or hide the calendar list" aria-expanded="' + st.side + '">&#9776;</button><h1>Calendar</h1>' + whereSwitch() +
       '<button class="flink todaylink" data-today>Today</button><span class="stepper"><button class="iconbtn" data-step="-1" aria-label="Previous ' + st.view + '">&lsaquo;</button><button class="iconbtn" data-step="1" aria-label="Next ' + st.view + '">&rsaquo;</button></span>' +
       '<span class="pickmy"><select data-pickm aria-label="Month">' + MONTHS.map((m, i) => '<option value="' + i + '"' + (i === st.date.getMonth() ? ' selected' : '') + '>' + m + '</option>').join('') + '</select><select data-picky aria-label="Year">' + Array.from({ length: 21 }, (_, i) => st.date.getFullYear() - 10 + i).map(y => '<option' + (y === st.date.getFullYear() ? ' selected' : '') + '>' + y + '</option>').join('') + '</select></span>' +
       '<span class="when" data-heading aria-live="polite">' + esc(heading()) + '</span>' +
@@ -270,6 +284,7 @@
     if ((b = e.target.closest('[data-ev]'))) { const o = find(b.dataset.ev); if (o) openEvent(o); return; }
     if ((b = e.target.closest('[data-goday]'))) { e.preventDefault(); st.date = parseYmd(b.dataset.goday); if (b.matches('.cnum, .cmore, .thead')) { st.view = 'day'; try { localStorage.setItem('halyard.cal.view', 'day'); } catch (x) { /* storage may be off */ } } return load(); }
     if ((b = e.target.closest('[data-mini]'))) { const d = st.date; return setDate(new Date(d.getFullYear(), d.getMonth() + +b.dataset.mini, 1)); }
+    if ((b = e.target.closest('[data-where]'))) { st.where = b.dataset.where; return draw(); }
     if (e.target.closest('[data-today]')) return setDate(day0(new Date()));
     if ((b = e.target.closest('[data-step]'))) return step(+b.dataset.step);
     if ((b = e.target.closest('button[data-view]'))) { st.view = b.dataset.view; try { localStorage.setItem('halyard.cal.view', st.view); } catch (x) { /* off */ } return load(); }

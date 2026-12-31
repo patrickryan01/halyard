@@ -448,3 +448,13 @@ body.hasrail #app{margin-left:64px;height:100%}
 .thead{white-space:nowrap;line-height:1.6}
 .thead.on b{display:inline-block;line-height:1.4}
 .tgrid .thead{padding:4px 0}
+.hearthcal{height:calc(100vh - 90px);display:flex}
+.hearthcal .edframe{flex:1;border:0;width:100%;height:100%}
+@media (max-width:700px){
+  .tgrid{grid-template-columns:52px repeat(var(--n),minmax(84px,1fr));min-width:calc(52px + var(--n) * 84px)}
+  .tcorner,.tlabel,.thours{position:sticky;left:0;z-index:4;background:var(--panel)}
+  .tcorner{z-index:6}
+  .thead{display:flex;flex-direction:column;align-items:center;justify-content:center;height:46px;box-sizing:border-box;padding:0;line-height:1.2}
+  .thead.on b{padding:1px 7px;line-height:1.3}
+  .tlabel,.tallday{top:46px}
+}

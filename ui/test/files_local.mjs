@@ -53,6 +53,7 @@ await pg.reload(); await pg.waitForSelector('.row'); await idle(pg);
 await pg.click('#rail [data-tool=files]'); await pg.waitForSelector('[data-lroot]'); await pg.click('[data-lroot]'); await pg.waitForSelector('table[data-local]'); await idle(pg);
 const names = await pg.$$eval('table[data-local] [data-lopen]', els => els.map(e => e.textContent.trim()));
 must(names.some(n => /Line 3/.test(n)) && names.some(n => /Quotes/.test(n)) && names.some(n => /readme\.txt/.test(n)), 'the folder lists its files: ' + names.join('|'));
+must(await pg.locator('tr.fblocked').count() === 1 && await pg.locator('tr.fblocked button').count() === 0, 'a link out of the folder is listed as a link that cannot be opened, with no buttons');
 await shot('files-local-light');
 await pg.evaluate(() => document.documentElement.dataset.theme = 'dark'); await shot('files-local-dark'); await pg.evaluate(() => document.documentElement.dataset.theme = 'light');
 

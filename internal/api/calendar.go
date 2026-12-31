@@ -222,6 +222,20 @@ func (s *Server) calendarRoutes(h func(string, func(http.ResponseWriter, *http.R
 		}
 		return out, nil
 	}))
+	// Hearth's own calendar page, for what only Hearth's service can do (guests, find a time, sharing, the executive views): the same loopback
+	// door the chat and the editors use, so it is Hearth's page itself and follows Hearth's releases.
+	h("GET /api/hearth/calendar", func(w http.ResponseWriter, r *http.Request) {
+		if _, err := s.hearth(); err != nil {
+			writeJSON(w, map[string]any{"connected": false})
+			return
+		}
+		d, err := s.editorDoor()
+		if err != nil {
+			fail(w, 400, err)
+			return
+		}
+		writeJSON(w, map[string]any{"connected": true, "frame": d.URL("/calendar?v=month")})
+	})
 	h("POST /api/cal/invite", call(s, func(ctx context.Context, in struct{ ID, Calendar string }) (any, error) {
 		return s.addInvite(ctx, in.ID, in.Calendar)
 	}))

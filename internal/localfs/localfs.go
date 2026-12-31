@@ -34,7 +34,9 @@ type Entry struct {
 	Size int64     `json:"size"`
 	Mod  time.Time `json:"mod"`
 	Link bool      `json:"link,omitempty"` // a symlink; it opens only when it points inside the folder
-	Kind string    `json:"kind"`           // doc, sheet, deck, pdf, image, text or file
+	// Blocked is a link that points outside the folder (or nowhere): it is listed so nothing hides, and nothing can be done to it from here.
+	Blocked bool   `json:"blocked,omitempty"`
+	Kind    string `json:"kind"` // doc, sheet, deck, pdf, image, text or file
 }
 
 // Hit is one search result: the path inside the folder and what it is.
@@ -159,6 +161,8 @@ func entryOf(rt *os.Root, dir string, d fs.DirEntry) Entry {
 		// what a link points at counts only if it resolves inside the folder; Stat through the root says so
 		if fi, err := rt.Stat(filepath.Join(dir, d.Name())); err == nil {
 			e.Dir, e.Size, e.Mod = fi.IsDir(), fi.Size(), fi.ModTime()
+		} else {
+			e.Blocked = true
 		}
 	} else if fi, err := d.Info(); err == nil {
 		e.Size, e.Mod = fi.Size(), fi.ModTime()

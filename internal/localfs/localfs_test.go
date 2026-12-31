@@ -88,7 +88,7 @@ func TestSymlinkOutIsNotFollowed(t *testing.T) {
 			esc = &es[i]
 		}
 	}
-	if esc == nil || !esc.Link || esc.Dir {
+	if esc == nil || !esc.Link || esc.Dir || !esc.Blocked {
 		t.Fatalf("a link out must show as a link and not as a folder: %+v", esc)
 	}
 }
