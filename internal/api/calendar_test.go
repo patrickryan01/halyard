@@ -4,8 +4,11 @@ import (
 	"encoding/json"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"testing"
+	"time"
 
+	"github.com/patrickryan01/halyard/internal/engine"
 	"github.com/patrickryan01/halyard/internal/mailtypes"
 )
 
@@ -114,5 +117,43 @@ func TestInvitationToLocalCalendar(t *testing.T) {
 	_ = json.Unmarshal(b, &os)
 	if len(os) != 1 || os[0].Title != "Line 3 kickoff" {
 		t.Fatalf("one event, not two copies: %s", b)
+	}
+}
+
+// A timed event gets the usual ten minutes' reminder, the reminder rings once however often it is looked at, and a copy of the same event
+// from a server never rings a second time.
+func TestRemindersRingOnce(t *testing.T) {
+	s, _ := newServer(t)
+	var mu sync.Mutex
+	var rung []string
+	s.OnEvent(func(ev engine.Event) {
+		if ev.Type == "reminder" {
+			mu.Lock()
+			rung = append(rung, ev.From)
+			mu.Unlock()
+		}
+	})
+	count := func() int { time.Sleep(300 * time.Millisecond); mu.Lock(); defer mu.Unlock(); return len(rung) }
+	start := time.Now().Add(5 * time.Minute).UTC().Truncate(time.Minute)
+	body := `{"title":"Safety walk","start":"` + start.Format(time.RFC3339) + `","end":"` + start.Add(time.Hour).Format(time.RFC3339) + `","tz":"UTC"}`
+	if code, b := calDo(t, s, "POST", "/api/cal/event/save", body); code != 200 || !strings.Contains(string(b), `"reminders":[10]`) {
+		t.Fatalf("a timed event gets ten minutes: %d %s", code, b)
+	}
+	now := time.Now()
+	s.raiseReminders(now.Add(-6*time.Minute), now)
+	s.raiseReminders(now.Add(-6*time.Minute), now)
+	if count() != 1 || rung[0] != "Safety walk" {
+		t.Fatalf("it rings once: %v", rung)
+	}
+	// the same event arriving again from a server under another id, in the same calendar, is the same moment and stays quiet
+	body2 := strings.Replace(body, `"title":"Safety walk"`, `"title":"Safety walk"`, 1)
+	calDo(t, s, "POST", "/api/cal/event/save", body2)
+	s.raiseReminders(now.Add(-6*time.Minute), now)
+	if count() != 1 {
+		t.Fatalf("a second copy must not ring again: %v", rung)
+	}
+	// an all day event has no reminder unless one is asked for
+	if code, b := calDo(t, s, "POST", "/api/cal/event/save", `{"title":"Audit week","allDay":true,"start":"2027-03-02","end":"2027-03-02"}`); code != 200 || strings.Contains(string(b), `"reminders":[10]`) {
+		t.Fatalf("%d %s", code, b)
 	}
 }

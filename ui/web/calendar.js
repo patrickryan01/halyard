@@ -141,7 +141,7 @@
     const row = c => '<li><input type="color" class="swatch" value="' + esc(/^#/.test(c.color) ? c.color : '#4f8df7') + '" data-color="' + esc(c.id) + '" aria-label="' + esc('Colour of ' + c.name) + '" title="Change colour">' +
       '<label class="key" title="' + esc(c.name) + '"><input type="checkbox" data-show="' + esc(c.id) + '"' + (c.hidden ? '' : ' checked') + ' style="accent-color:' + esc(c.color) + '"> <span class="nm">' + esc(c.name) + '</span>' +
       (c.source === 'hearth' || c.source === 'dav' ? ' <span class="tag">' + esc(c.source === 'hearth' ? 'Hearth' : 'Server') + '</span>' : '') + '</label></li>';
-    const mine = st.cals.filter(c => !c.source || c.source === 'local'), other = st.cals.filter(c => c.source && c.source !== 'local');
+    const isOther = c => c.source === 'holiday' || /\/shared-/.test(c.remote || ''), mine = st.cals.filter(c => !isOther(c)), other = st.cals.filter(isOther);
     return mini() + '<h2 class="listhead">My calendars</h2><ul class="callist" data-cals>' + mine.map(row).join('') + '</ul>' +
       (other.length ? '<h2 class="listhead">Other calendars</h2><ul class="callist" data-other>' + other.map(row).join('') + '</ul>' : '') +
       '<div class="calact"><button class="btn small" data-newcal>New calendar</button> <button class="btn small" data-import>Import .ics</button> <button class="btn small" data-export>Export .ics</button> <button class="btn small" data-removed>Removed events</button></div><input type="file" accept=".ics,text/calendar" hidden data-icsfile>';
@@ -202,6 +202,7 @@
       '<select name="monthMode" aria-label="Monthly on"><option value="day">Monthly on the same date</option><option value="weekday">Monthly on the same weekday</option></select></div>' +
       '<div class="crow wrap"><label for="re">Ends</label><select id="re" name="rend" aria-label="Ends"><option value="never">Never</option><option value="on">On a day</option><option value="after">After a number of times</option></select><input name="until" type="date" aria-label="Last day"><input name="count" type="number" min="1" max="1000" placeholder="Times" style="width:6rem" aria-label="How many times"></div></details>' +
       '<input name="place" placeholder="Add location" aria-label="Where" value="' + esc(edit ? o.place || '' : '') + '"><textarea name="notes" placeholder="Add description" aria-label="Notes" rows="3">' + esc(edit ? o.notes || '' : '') + '</textarea>' +
+      '<div class="crow wrap"><label for="rm">Reminder</label><select id="rm" name="reminder" aria-label="Reminder">' + [[-1, 'None'], [0, 'When it starts'], [5, '5 minutes before'], [10, '10 minutes before'], [15, '15 minutes before'], [30, '30 minutes before'], [60, '1 hour before'], [1440, '1 day before']].map(x => '<option value="' + x[0] + '"' + (x[0] === (edit ? (o.reminders && o.reminders.length ? o.reminders[0] : -1) : (allDay ? -1 : 10)) ? ' selected' : '') + '>' + x[1] + '</option>').join('') + '</select></div>' +
       '<div class="crow wrap"><label for="cl">Calendar</label><select id="cl" name="calendar">' + st.cals.filter(c => c.source !== 'holiday').map(c => '<option value="' + esc(c.id) + '"' + (c.id === cal ? ' selected' : '') + '>' + esc(c.name) + '</option>').join('') + '</select></div>' +
       (rep ? '<fieldset class="scope"><legend class="muted small">Change</legend><label><input type="radio" name="scope" value="this" checked> This event</label> <label><input type="radio" name="scope" value="following"> This and following events</label> <label><input type="radio" name="scope" value="all"> All events</label></fieldset>' : '') +
       '<div class="btns"><button type="button" class="btn" data-close>Cancel</button><button class="btn primary" type="submit">Save</button></div></form>', d => {
@@ -214,7 +215,7 @@
         ev.preventDefault();
         const body = { key: edit ? o.key : '', scope: rep ? (f.elements.scope.value || 'this') : '', calendar: f.elements.calendar.value, title: f.elements.title.value, notes: f.elements.notes.value, place: f.elements.place.value,
           start: f.start.value, end: f.end.value, allDay: f.allDay.checked, tz: TZ,
-          repeat: { freq: f.freq.value, interval: +f.interval.value || 1, days: $$('[name=days]:checked', f).map(x => x.value), monthMode: f.monthMode.value, end: f.rend.value, until: f.until.value, count: +f.count.value || 0 } };
+          reminders: +f.elements.reminder.value < 0 ? [] : [+f.elements.reminder.value], repeat: { freq: f.freq.value, interval: +f.interval.value || 1, days: $$('[name=days]:checked', f).map(x => x.value), monthMode: f.monthMode.value, end: f.rend.value, until: f.until.value, count: +f.count.value || 0 } };
         try { await api('cal/event/save', body); d.remove(); toast(edit ? 'Saved' : 'Event added'); await load(); } catch (e) { toast(e.message, { err: true }); }
       };
       setTimeout(() => f.elements.title.focus(), 0);

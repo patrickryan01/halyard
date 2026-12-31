@@ -91,6 +91,7 @@ func StartWith(dir, token string, front http.Handler, mcpOn bool) (*App, error) 
 	srv.StartHearthSync(ctx)
 	srv.StartHearthChat(ctx)
 	srv.StartCalendarSync(ctx)
+	srv.StartReminders(ctx)
 	a := &App{Dir: dir, Store: st, Engine: eng, API: srv, cancel: cancel}
 	tok, err := mcpserver.Token(dir)
 	if err != nil {

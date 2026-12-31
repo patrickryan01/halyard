@@ -468,3 +468,28 @@ func Between(events []Event, from, to time.Time) []Occurrence {
 	sort.SliceStable(out, func(i, j int) bool { return out[i].Start.Before(out[j].Start) })
 	return out
 }
+
+// Reminder is one reminder that comes due: the occurrence it is for, when it fires, and how many minutes before the start it was set for.
+type Reminder struct {
+	Key   string    `json:"key"`
+	Title string    `json:"title"`
+	At    time.Time `json:"at"`
+	Start time.Time `json:"start"`
+	Mins  int       `json:"mins"`
+}
+
+// DueReminders lists the reminders that fire in [from, to), soonest first. A reminder belongs to an occurrence, so a repeating event reminds
+// before each of its days.
+func DueReminders(events []Event, from, to time.Time) []Reminder {
+	var out []Reminder
+	for _, o := range Between(events, from, to.Add(7*24*time.Hour)) {
+		for _, m := range o.Reminders {
+			at := o.Start.Add(-time.Duration(m) * time.Minute)
+			if !at.Before(from) && at.Before(to) {
+				out = append(out, Reminder{Key: o.Key, Title: o.Title, At: at, Start: o.Start, Mins: m})
+			}
+		}
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].At.Before(out[j].At) })
+	return out
+}

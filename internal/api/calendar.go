@@ -106,6 +106,8 @@ type eventIn struct {
 		Count     int      `json:"count"`
 	} `json:"repeat"`
 	Guests []localcal.Attendee `json:"guests"`
+	// Reminders are minutes before the start. Left out, a new timed event is given the usual ten minutes; an empty list is no reminder.
+	Reminders *[]int `json:"reminders"`
 }
 
 func parseWhen(v string, allDay bool, loc *time.Location) (time.Time, error) {
@@ -427,6 +429,12 @@ func (s *Server) saveEvent(in eventIn) (any, error) {
 		}
 		e := localcal.Event{ID: localcal.NewID(), Calendar: cal, Title: title, Notes: in.Notes, Place: in.Place, Start: start, End: end, AllDay: in.AllDay,
 			TZ: tz, Rule: rule, Attendees: in.Guests, Dirty: true, Updated: now}
+		switch {
+		case in.Reminders != nil:
+			e.Reminders = cleanReminders(*in.Reminders)
+		case !in.AllDay:
+			e.Reminders = []int{10}
+		}
 		return e, s.putEvents(e)
 	}
 	key := in.Key
@@ -444,6 +452,10 @@ func (s *Server) saveEvent(in eventIn) (any, error) {
 	p := localcal.Patch{Title: &title, Notes: &in.Notes, Place: &in.Place, Start: &start, End: &end, AllDay: &in.AllDay, Rule: &rule}
 	if in.Guests != nil {
 		p.Attendees = &in.Guests
+	}
+	if in.Reminders != nil {
+		rs := cleanReminders(*in.Reminders)
+		p.Reminders = &rs
 	}
 	if in.Calendar != "" && in.Calendar != e.Calendar && !rep {
 		cs, _ := s.calendars()
@@ -535,4 +547,18 @@ func (s *Server) putEvents(es ...localcal.Event) error {
 	}
 	kickCalendarSync()
 	return nil
+}
+
+// cleanReminders keeps sensible, distinct lead times: none longer than four weeks, none negative.
+func cleanReminders(in []int) []int {
+	seen := map[int]bool{}
+	out := []int{}
+	for _, m := range in {
+		if m < 0 || m > 4*7*24*60 || seen[m] {
+			continue
+		}
+		seen[m] = true
+		out = append(out, m)
+	}
+	return out
 }

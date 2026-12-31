@@ -1199,6 +1199,10 @@ function handleEvent(ev) {
       if (H.chat) H.chat.refresh();
       if (S.data && S.data.settings.notifications === 'true' && !window.__native && window.Notification && Notification.permission === 'granted' && document.hidden) new Notification(ev.from, { body: ev.subject });
       break;
+    case 'reminder':
+      toast(ev.from + ': ' + ev.subject, { ms: 12000 });
+      if (S.data && S.data.settings.notifications === 'true' && !window.__native && window.Notification && Notification.permission === 'granted' && document.hidden) new Notification(ev.from, { body: ev.subject });
+      break;
     case 'new':
       if (S.data && S.data.settings.notifications === 'true' && !window.__native && window.Notification && Notification.permission === 'granted' && document.hidden) new Notification(ev.from, { body: ev.subject });
       break;

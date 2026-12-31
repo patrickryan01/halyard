@@ -173,3 +173,26 @@ func TestHolidays(t *testing.T) {
 		t.Fatal("locale country")
 	}
 }
+
+func TestDueRemindersFireOncePerOccurrence(t *testing.T) {
+	e := weekly(t)
+	e.Reminders = []int{10, 0}
+	l := ny(t)
+	mon := time.Date(2026, 3, 9, 9, 0, 0, 0, l)
+	got := DueReminders([]Event{e}, mon.Add(-11*time.Minute), mon.Add(time.Minute))
+	if len(got) != 2 || got[0].Mins != 10 || got[1].Mins != 0 || !got[0].At.Equal(mon.Add(-10*time.Minute)) {
+		t.Fatalf("%+v", got)
+	}
+	if got[0].Key == got[1].Key && got[0].Mins == got[1].Mins {
+		t.Fatal("two reminders are two entries")
+	}
+	if n := len(DueReminders([]Event{e}, mon.Add(time.Minute), mon.Add(time.Hour))); n != 0 {
+		t.Fatalf("a reminder that already passed does not fire again: %d", n)
+	}
+	removed := e
+	now := time.Now()
+	removed.Removed = &now
+	if len(DueReminders([]Event{removed}, mon.Add(-time.Hour), mon)) != 0 {
+		t.Fatal("a removed event reminds nobody")
+	}
+}
