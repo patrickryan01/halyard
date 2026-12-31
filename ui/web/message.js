@@ -102,7 +102,7 @@ H.invite = function (slot, m) {
       (ev.organizer && ev.organizer.email ? '<div class="pill">' + esc(t('Organizer: {x}', { x: ev.organizer.name || ev.organizer.email })) + '</div>' : '') + (ev.recurrence ? '<div class="pill">' + esc(t('Repeats: {x}', { x: ev.recurrence })) + '</div>' : '') + (att ? '<div style="margin-top:4px">' + att + '</div>' : '') +
       (reply ? '<div class="pill">This is an answer to an invitation.</div>' : cancel ? '' :
         '<div class="invbtns">' + [['ACCEPTED', 'Yes'], ['TENTATIVE', 'Maybe'], ['DECLINED', 'No']].map(([s, l]) => '<button class="btn ' + (me === s ? 'primary' : '') + '" data-rsvp="' + s + '">' + l + '</button>').join('') +
-          (davAccountsFor(m) ? '<button class="btn" data-addcal>Add to calendar</button>' : '') + '</div>' + (me && me !== 'NEEDS-ACTION' ? '<div class="pill">' + esc(t('You answered: {x}', { x: t(({ ACCEPTED: 'yes', DECLINED: 'no', TENTATIVE: 'maybe' })[me] || me.toLowerCase()) })) + '</div>' : ''));
+          '<button class="btn" data-addcal>Add to calendar</button>' + '</div>' + (me && me !== 'NEEDS-ACTION' ? '<div class="pill">' + esc(t('You answered: {x}', { x: t(({ ACCEPTED: 'yes', DECLINED: 'no', TENTATIVE: 'maybe' })[me] || me.toLowerCase()) })) + '</div>' : ''));
     $$('[data-rsvp]', host).forEach(b => b.onclick = async () => {
       b.disabled = true;
       try { await api('invite/respond', { id: m.id, status: b.dataset.rsvp }); delete H.cache['inv:' + m.id]; H.cache['inv:' + m.id] = Promise.resolve(Object.assign({}, inv, { me: Object.assign({}, inv.me || {}, { partStat: b.dataset.rsvp }) })); toast(t('Your answer was sent to {x}.', { x: ev.organizer.name || ev.organizer.email })); render(); } catch (e) { b.disabled = false; H.err(e); }
@@ -110,7 +110,7 @@ H.invite = function (slot, m) {
     const jn = $('[data-join]', host);
     if (jn) jn.onclick = () => api('open', { url: joinLink(ev) }).catch(H.err);
     const ac = $('[data-addcal]', host);
-    if (ac) ac.onclick = async () => { try { await api('invite/add', { id: m.id, accountId: davAccountsFor(m) }); toast('Added to your calendar.'); } catch (e) { H.err(e); } };
+    if (ac) ac.onclick = async () => { try { if (davAccountsFor(m)) await api('invite/add', { id: m.id, accountId: davAccountsFor(m) }); else await api('cal/invite', { id: m.id }); toast('Added to your calendar.'); if (H.calendar) H.calendar.reload(); } catch (e) { H.err(e); } };
   });
 };
 function davAccountsFor(m) {

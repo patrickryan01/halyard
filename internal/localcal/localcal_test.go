@@ -149,3 +149,27 @@ func TestBadScopeIsOnlyThis(t *testing.T) {
 		t.Fatal("scope words")
 	}
 }
+
+func TestHolidays(t *testing.T) {
+	from, to := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC), time.Date(2027, 1, 5, 0, 0, 0, 0, time.UTC)
+	us := HolidayOccurrences(HolidaysUS, from, to)
+	var names []string
+	for _, o := range us {
+		names = append(names, o.Title+" "+o.Start.Format("01-02"))
+		if !o.AllDay || !o.Holiday {
+			t.Fatal("a holiday is an all day, built in entry")
+		}
+	}
+	got := strings.Join(names, "|")
+	if !strings.Contains(got, "Christmas Day 12-25") || !strings.Contains(got, "New Year's Day 01-01") {
+		t.Fatalf("US holidays: %s", got)
+	}
+	// 1 January 2028 is a Saturday: the office is closed on Friday 31 December 2027, and that day shows too
+	obs := HolidayOccurrences(HolidaysUS, time.Date(2027, 12, 20, 0, 0, 0, 0, time.UTC), time.Date(2028, 1, 5, 0, 0, 0, 0, time.UTC))
+	if len(obs) < 3 {
+		t.Fatalf("an observed day shows beside the holiday: %+v", obs)
+	}
+	if CountryOfLocale("es_MX.UTF-8") != "MX" || CountryOfLocale("en-US") != "US" || CountryOfLocale("C") != "" || CountryOfLocale("en_GB") != "" {
+		t.Fatal("locale country")
+	}
+}

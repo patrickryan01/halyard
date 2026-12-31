@@ -425,3 +425,22 @@ body.hasrail #app{margin-left:64px;height:100%}
 .fcrumbs{font-size:15px}
 .fplace{margin:0 0 6px}
 .pdlg .plist{max-height:260px;overflow:auto;display:grid;gap:2px;margin-top:6px}
+/* the look of Hearth's calendar: chips with a full line in the calendar's colour, round add button, plain Today */
+.cev{border:1px solid var(--c);border-left-width:1px;border-radius:4px;background:color-mix(in srgb,var(--c) 22%,transparent);white-space:normal;overflow:hidden;text-overflow:clip}
+.cev b{font-weight:500}
+.cev.hol{font-style:italic;background:color-mix(in srgb,var(--c) 12%,transparent)}
+.tev .cev{height:100%}
+.cnum{color:var(--accent)}
+.ccell.other .cnum{color:var(--muted)}
+.todaylink{border:0;background:none;color:var(--text);font:inherit;font-size:13px;font-weight:600;padding:6px 8px;border-radius:6px;cursor:pointer}
+.todaylink:hover{background:var(--panel2)}
+.plusbtn{width:42px;height:42px;border-radius:50%;border:0;background:var(--accent);color:var(--accent-fg);font-size:26px;line-height:1;cursor:pointer;display:inline-grid;place-items:center;padding:0 0 3px}
+.plusbtn:hover{filter:brightness(1.08)}
+.pickmy{display:inline-flex;gap:6px}
+.pickmy select{width:auto;min-width:120px;padding:7px 10px}
+.calwrap.over .calgrid{grid-template-columns:240px minmax(0,1fr);position:relative}
+.calwrap.over.noside .calgrid{grid-template-columns:minmax(0,1fr)}
+.calwrap.over .calagenda{position:absolute;right:0;top:0;width:260px;max-height:calc(100vh - 160px);overflow:auto;z-index:30;box-shadow:0 10px 30px rgba(0,0,0,.35)}
+.closeday{float:right;min-width:28px;min-height:28px}
+@media (max-width:700px){.calbar{gap:6px}.pickmy{width:100%}.pickmy select{flex:1}.calbar .when{width:100%;margin:0}.calbar h1{display:inline}}
+.calwrap .calbar h1{font-size:20px}

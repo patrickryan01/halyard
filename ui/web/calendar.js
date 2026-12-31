@@ -21,8 +21,9 @@
   const fullDate = d => d.toLocaleDateString(undefined, { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
 
   const st = { view: 'month', date: day0(new Date()), cals: [], occ: [], side: true, agenda: true, hearth: false, err: '' };
-  try { const v = localStorage.getItem('halyard.cal.view'); if (/^(month|week|day)$/.test(v)) st.view = v; st.side = localStorage.getItem('halyard.cal.side') !== '0'; st.agenda = localStorage.getItem('halyard.cal.agenda') !== '0'; } catch (e) { /* storage may be off */ }
+  try { const v = localStorage.getItem('halyard.cal.view'); if (/^(month|week|day)$/.test(v)) st.view = v; st.side = localStorage.getItem('halyard.cal.side') !== '0'; const ag = localStorage.getItem('halyard.cal.agenda'); st.agenda = ag === null ? window.innerWidth >= 1700 : ag === '1'; } catch (e) { /* storage may be off */ }
   if (window.innerWidth < 900) { st.side = false; st.agenda = false; }
+  const overlay = () => window.innerWidth > 1100 && window.innerWidth < 1700;
   let root = null;
 
   // ---- the occurrences, read from what the core sent
@@ -87,7 +88,7 @@
   // ---- drawing
   function chip(o, ctx) {
     const t = !o.allDay && !o.multi ? short(o.s) + ' ' : '';
-    return '<button type="button" class="cev' + (o.allDay || o.multi ? ' all' : '') + '" data-ev="' + esc(o.key) + '" data-at="' + o.s.getTime() + '" style="--c:' + esc(colorOf(o)) + '" title="' + esc(o.title) + '" aria-label="' + esc(o.title + ', ' + when(o)) + '">' + (t ? '<b>' + esc(t) + '</b>' : '') + esc(o.title) + '</button>';
+    return '<button type="button" class="cev' + (o.allDay || o.multi ? ' all' : '') + (o.holiday ? ' hol' : '') + '" data-ev="' + esc(o.key) + '" data-at="' + o.s.getTime() + '" style="--c:' + esc(colorOf(o)) + '" title="' + esc(o.title) + '" aria-label="' + esc(o.title + ', ' + when(o)) + '">' + (t ? '<b>' + esc(t) + '</b>' : '') + esc(o.title) + '</button>';
   }
   const when = o => o.allDay ? 'all day' : clock(o.s) + ' to ' + clock(o.e);
   function monthGrid() {
@@ -137,29 +138,32 @@
     return h + '</div></div>';
   }
   function side() {
-    return mini() + '<h2 class="listhead">My calendars</h2><ul class="callist" data-cals>' + st.cals.map(c =>
-      '<li><input type="color" class="swatch" value="' + esc(/^#/.test(c.color) ? c.color : '#4f8df7') + '" data-color="' + esc(c.id) + '" aria-label="' + esc('Colour of ' + c.name) + '" title="Change colour">' +
+    const row = c => '<li><input type="color" class="swatch" value="' + esc(/^#/.test(c.color) ? c.color : '#4f8df7') + '" data-color="' + esc(c.id) + '" aria-label="' + esc('Colour of ' + c.name) + '" title="Change colour">' +
       '<label class="key" title="' + esc(c.name) + '"><input type="checkbox" data-show="' + esc(c.id) + '"' + (c.hidden ? '' : ' checked') + ' style="accent-color:' + esc(c.color) + '"> <span class="nm">' + esc(c.name) + '</span>' +
-      (c.source && c.source !== 'local' ? ' <span class="tag">' + esc(c.source === 'hearth' ? 'Hearth' : 'Server') + '</span>' : '') + '</label></li>').join('') + '</ul>' +
+      (c.source === 'hearth' || c.source === 'dav' ? ' <span class="tag">' + esc(c.source === 'hearth' ? 'Hearth' : 'Server') + '</span>' : '') + '</label></li>';
+    const mine = st.cals.filter(c => !c.source || c.source === 'local'), other = st.cals.filter(c => c.source && c.source !== 'local');
+    return mini() + '<h2 class="listhead">My calendars</h2><ul class="callist" data-cals>' + mine.map(row).join('') + '</ul>' +
+      (other.length ? '<h2 class="listhead">Other calendars</h2><ul class="callist" data-other>' + other.map(row).join('') + '</ul>' : '') +
       '<div class="calact"><button class="btn small" data-newcal>New calendar</button> <button class="btn small" data-import>Import .ics</button> <button class="btn small" data-export>Export .ics</button> <button class="btn small" data-removed>Removed events</button></div><input type="file" accept=".ics,text/calendar" hidden data-icsfile>';
   }
   function agenda() {
     const d = st.date, list = st.occ.filter(o => onDay(o, d)).sort((a, b) => (stripEv(b) - stripEv(a)) || a.s - b.s);
-    return '<h2>' + esc(fullDate(d)) + '</h2><ul class="agenda">' + (list.length ? list.map(o => '<li style="--c:' + esc(colorOf(o)) + '"><span class="when muted">' + esc(when(o)) + '</span>' + chip(o) + '</li>').join('') : '<li class="muted">Nothing on this day.</li>') + '</ul>';
+    return '<h2>' + esc(fullDate(d)) + (overlay() ? '<button class="iconbtn closeday" data-agendatoggle aria-label="Close the day list">&times;</button>' : '') + '</h2><ul class="agenda">' + (list.length ? list.map(o => '<li style="--c:' + esc(colorOf(o)) + '"><span class="when muted">' + esc(when(o)) + '</span>' + chip(o) + '</li>').join('') : '<li class="muted">Nothing on this day.</li>') + '</ul>';
   }
   function draw() {
     if (!root) return;
     const keepScroll = $('.tscroll', root) ? $('.tscroll', root).scrollTop : null;
-    root.innerHTML = '<div class="calwrap' + (st.side ? '' : ' noside') + (st.agenda ? '' : ' noagenda') + '" data-cal data-view="' + st.view + '">' +
+    root.innerHTML = '<div class="calwrap' + (st.side ? '' : ' noside') + (st.agenda ? '' : ' noagenda') + (overlay() ? ' over' : '') + '" data-cal data-view="' + st.view + '">' +
       '<header class="calbar"><button class="iconbtn" data-side aria-label="Show or hide the calendar list" aria-expanded="' + st.side + '">&#9776;</button><h1>Calendar</h1>' +
-      '<button class="btn small" data-today>Today</button><span class="stepper"><button class="iconbtn" data-step="-1" aria-label="Previous ' + st.view + '">&lsaquo;</button><button class="iconbtn" data-step="1" aria-label="Next ' + st.view + '">&rsaquo;</button></span>' +
+      '<button class="flink todaylink" data-today>Today</button><span class="stepper"><button class="iconbtn" data-step="-1" aria-label="Previous ' + st.view + '">&lsaquo;</button><button class="iconbtn" data-step="1" aria-label="Next ' + st.view + '">&rsaquo;</button></span>' +
+      '<span class="pickmy"><select data-pickm aria-label="Month">' + MONTHS.map((m, i) => '<option value="' + i + '"' + (i === st.date.getMonth() ? ' selected' : '') + '>' + m + '</option>').join('') + '</select><select data-picky aria-label="Year">' + Array.from({ length: 21 }, (_, i) => st.date.getFullYear() - 10 + i).map(y => '<option' + (y === st.date.getFullYear() ? ' selected' : '') + '>' + y + '</option>').join('') + '</select></span>' +
       '<span class="when" data-heading aria-live="polite">' + esc(heading()) + '</span>' +
       '<span class="views" role="group" aria-label="View">' + ['month', 'week', 'day'].map(v => '<button class="tab' + (st.view === v ? ' on' : '') + '" data-view="' + v + '" aria-pressed="' + (st.view === v) + '">' + v[0].toUpperCase() + v.slice(1) + '</button>').join('') + '</span>' +
-      '<button class="iconbtn" data-agendatoggle aria-label="Show or hide the day list" aria-expanded="' + st.agenda + '">&#9636;</button><button class="btn primary" data-add title="Add an event (c)">+ Add event</button></header>' +
+      '<button class="iconbtn" data-agendatoggle aria-label="Show or hide the day list" aria-expanded="' + st.agenda + '">&#9636;</button><button class="plusbtn" data-add title="Add an event (c)" aria-label="Add event">+</button></header>' +
       (st.err ? '<div class="banner err">' + esc(st.err) + '</div>' : '') +
       '<div class="calgrid"><aside class="calside" aria-label="Calendars"' + (st.side ? '' : ' hidden') + '>' + side() + '</aside><div class="calmain">' + (st.view === 'month' ? monthGrid() : hourGrid()) + '</div><aside class="calagenda" aria-label="The day"' + (st.agenda ? '' : ' hidden') + '>' + agenda() + '</aside></div></div>';
     const sc = $('.tscroll', root);
-    if (sc) sc.scrollTop = keepScroll != null ? keepScroll : 7 * HOUR_PX;
+    if (sc) { sc.scrollTop = keepScroll != null ? keepScroll : 7 * HOUR_PX; const on = $('.thead.on', sc); if (on && window.innerWidth <= 700) sc.scrollLeft = Math.max(0, on.offsetLeft - 3.2 * 16); }
   }
 
   // ---- changes
@@ -235,7 +239,8 @@
       (m.summary ? '<p class="notes">' + esc(m.summary) + '</p>' : '') + (m.original ? '<details class="small"><summary>The original invitation</summary><pre class="notes">' + esc(m.original) + '</pre></details>' : '') +
       (o.attendees && o.attendees.length ? '<ul class="attendees small">' + o.attendees.map(a => '<li class="ans ' + esc(a.response || 'needs') + '"><span class="dotans" aria-hidden="true"></span>' + esc(a.name || a.email) + ' <span class="muted">' + ({ yes: 'is going', no: 'is not going', maybe: 'might go' }[a.response] || 'has not answered') + '</span></li>').join('') + '</ul>' : '') +
       (o.repeats ? '<p class="muted small">' + esc(o.repeats) + (o.changed ? ' &middot; this one was changed' : '') + '</p>' : '') +
-      '<div class="btns"><button class="btn" data-del>Delete</button><button class="btn" data-edit>Change</button><button class="btn" data-close>Close</button></div></div>', d => {
+      (o.holiday ? '<div class="btns"><button class="btn" data-close>Close</button></div>' : '<div class="btns"><button class="btn" data-del>Delete</button><button class="btn" data-edit>Change</button><button class="btn" data-close>Close</button></div>') + '</div>', d => {
+      if (o.holiday) return;
       $('[data-edit]', d).onclick = () => { d.remove(); const full = Object.assign({}, o); fetchRule(o).then(r => { full.rule = r; eventDialog(full); }); };
       $('[data-del]', d).onclick = () => { d.remove(); if (o.repeats) scopeDialog('Delete "' + o.title + '"', 'Delete', s => remove(o, s)); else remove(o, 'this'); };
     });
@@ -301,6 +306,7 @@
   }
   function onChange(e) {
     let b;
+    if (e.target.matches('[data-pickm], [data-picky]')) { const m = +$('[data-pickm]', root).value, y = +$('[data-picky]', root).value; return setDate(new Date(y, m, Math.min(st.date.getDate(), 28))); }
     if ((b = e.target.closest('[data-show]'))) { const c = st.cals.find(x => x.id === b.dataset.show); if (c) api('cal/calendar/save', Object.assign({}, c, { hidden: !b.checked })).then(load).catch(x => toast(x.message, { err: true })); }
     else if ((b = e.target.closest('[data-color]'))) { const c = st.cals.find(x => x.id === b.dataset.color); if (c) api('cal/calendar/save', Object.assign({}, c, { color: b.value })).then(load).catch(x => toast(x.message, { err: true })); }
     else if (e.target.matches('[data-icsfile]') && e.target.files[0]) { importIcs(e.target.files[0]); e.target.value = ''; }

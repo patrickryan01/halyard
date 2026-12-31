@@ -9,7 +9,7 @@ import { idle } from './wait.mjs';
 
 const dir = mkdtempSync(path.join(tmpdir(), 'ui-cal-'));
 const demo = process.env.CAL_DEMO_ACCOUNTS || '3';
-const p = spawn(process.argv[2], ['--data', dir, '--demo', demo], { env: { ...process.env, HALYARD_NO_KEYRING: '1', HALYARD_MCP_ADDR: '127.0.0.1:0' } });
+const p = spawn(process.argv[2], ['--data', dir, '--demo', demo], { env: { ...process.env, HALYARD_NO_KEYRING: '1', HALYARD_MCP_ADDR: '127.0.0.1:0', LANG: 'en_US.UTF-8' } });
 let buf = '';
 const url = await new Promise(r => p.stdout.on('data', d => { buf += d; const m = buf.match(/open (http:\/\/\S+)/); if (m) r(m[1]); }));
 const b = await chromium.launch({ executablePath: process.env.CHROME });
@@ -57,6 +57,8 @@ await pg.click('button[data-view=week]'); await pg.waitForSelector('[data-grid=w
 must(await pg.locator('[data-grid=week] .tcol').count() === 7, 'the week has seven days');
 await shot('cal-week-light');
 await pg.evaluate(() => document.documentElement.dataset.theme = 'dark'); await shot('cal-week-dark'); await pg.evaluate(() => document.documentElement.dataset.theme = 'light');
+await pg.evaluate(y => { H.calendar.state.date = new Date(+y.slice(0, 4), +y.slice(5, 7) - 1, 8); H.calendar.reload(); }, ym); await idle(pg);
+await shot('cal-week-d8-light');
 await pg.click('button[data-view=day]'); await pg.waitForSelector('[data-grid=day]'); await idle(pg);
 await shot('cal-day-light');
 await pg.click('button[data-view=month]'); await idle(pg);

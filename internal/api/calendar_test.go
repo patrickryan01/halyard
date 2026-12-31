@@ -5,6 +5,8 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+
+	"github.com/patrickryan01/halyard/internal/mailtypes"
 )
 
 func calDo(t *testing.T, s *Server, method, path, body string) (int, []byte) {
@@ -89,5 +91,28 @@ func TestCalendarCannotBeDeletedDown(t *testing.T) {
 	calDo(t, s, "GET", "/api/cal/state", "")
 	if code, _ := calDo(t, s, "POST", "/api/cal/calendar/remove", `{"id":"mine"}`); code == 200 {
 		t.Fatal("the last calendar must stay")
+	}
+}
+
+// An invitation from a mail message goes onto the person's own calendar with no calendar server, and the same invitation again replaces it.
+func TestInvitationToLocalCalendar(t *testing.T) {
+	s, st := newServer(t)
+	if err := st.PutAccount(mailtypes.Account{ID: "a", Kind: "imap", Email: "me@x.test"}); err != nil {
+		t.Fatal(err)
+	}
+	ics := "BEGIN:VCALENDAR\r\nMETHOD:REQUEST\r\nBEGIN:VEVENT\r\nUID:inv1@x.test\r\nDTSTART:20260310T140000Z\r\nDTEND:20260310T150000Z\r\nSUMMARY:Line 3 kickoff\r\nORGANIZER:mailto:boss@x.test\r\nATTENDEE;PARTSTAT=NEEDS-ACTION:mailto:me@x.test\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
+	if err := st.UpsertMessages([]mailtypes.Message{{ID: "a/1", AccountID: "a", RemoteID: "1", ThreadID: "a/t1", Subject: "Invitation", ICS: ics, Folders: []string{"INBOX"}}}); err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 2; i++ {
+		if code, b := calDo(t, s, "POST", "/api/cal/invite", `{"id":"a/1"}`); code != 200 {
+			t.Fatalf("add %d: %d %s", i, code, b)
+		}
+	}
+	_, b := calDo(t, s, "GET", "/api/cal/events?from=2026-03-01T00:00:00Z&to=2026-04-01T00:00:00Z", "")
+	var os []struct{ Title string }
+	_ = json.Unmarshal(b, &os)
+	if len(os) != 1 || os[0].Title != "Line 3 kickoff" {
+		t.Fatalf("one event, not two copies: %s", b)
 	}
 }

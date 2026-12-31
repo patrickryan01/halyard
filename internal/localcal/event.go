@@ -92,6 +92,7 @@ type Occurrence struct {
 	Reminders []int      `json:"reminders,omitempty"`
 	Attendees []Attendee `json:"attendees,omitempty"`
 	Organizer string     `json:"organizer,omitempty"`
+	Holiday   bool       `json:"holiday,omitempty"` // a built-in holiday: it cannot be changed or removed
 }
 
 // ErrNoEvent is the answer to a change or removal that names nothing this event has.

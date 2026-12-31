@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"os"
+	"sort"
 	"strings"
 	"time"
 
@@ -20,20 +22,58 @@ const defaultCalendarID = "mine"
 
 var calendarColors = []string{"#4f8df7", "#e8710a", "#188038", "#a142f4", "#d93025", "#12b5cb", "#f538a0", "#7cb342"}
 
+var holidayColors = map[string]string{localcal.HolidaysUS: "#0b8043", localcal.HolidaysMX: "#e8710a", localcal.HolidaysAR: "#12b5cb", localcal.HolidaysCL: "#a142f4", localcal.HolidaysBO: "#9e9d24"}
+
+func localeCountry() string {
+	for _, k := range []string{"LC_ALL", "LC_MESSAGES", "LANG"} {
+		if c := localcal.CountryOfLocale(os.Getenv(k)); c != "" {
+			return c
+		}
+	}
+	return ""
+}
+
+// calendars lists every calendar: the person's own, then the built-in holiday calendars. Both are made the first time they are asked for,
+// so the calendar opens ready to use. The holiday calendars start ticked for the country the computer is set to.
 func (s *Server) calendars() ([]store.Calendar, error) {
 	cs, err := s.Eng.St.Calendars()
 	if err != nil {
 		return nil, err
 	}
-	if len(cs) == 0 {
-		// first run: one calendar of the person's own, so the calendar opens ready to use
-		c := store.Calendar{ID: defaultCalendarID, Name: "My calendar", Color: calendarColors[0], Source: "local"}
+	have := map[string]bool{}
+	local := false
+	for _, c := range cs {
+		have[c.ID] = true
+		local = local || c.Source == "local" || c.Source == ""
+	}
+	var add []store.Calendar
+	if !local {
+		add = append(add, store.Calendar{ID: defaultCalendarID, Name: "My calendar", Color: calendarColors[0], Source: "local"})
+	}
+	here := localeCountry()
+	for _, h := range localcal.HolidayCalendars {
+		if !have[h.Key] {
+			add = append(add, store.Calendar{ID: h.Key, Name: h.Name, Color: holidayColors[h.Key], Source: "holiday", Hidden: h.Country != here})
+		}
+	}
+	for _, c := range add {
 		if err := s.Eng.St.PutCalendar(c); err != nil {
 			return nil, err
 		}
-		cs = []store.Calendar{c}
+	}
+	if len(add) > 0 {
+		return s.Eng.St.Calendars()
 	}
 	return cs, nil
+}
+
+func localCalendars(cs []store.Calendar) (n int) {
+	for _, c := range cs {
+		if c.Source == "local" || c.Source == "" {
+			n++
+		}
+	}
+	return
 }
 
 func (s *Server) zone(name string) *time.Location {
@@ -138,7 +178,11 @@ func (s *Server) calendarRoutes(h func(string, func(http.ResponseWriter, *http.R
 		if !ok {
 			return nil, errors.New("That calendar is not here.")
 		}
-		if len(cs) == 1 {
+		if c.Source == "holiday" {
+			// a holiday calendar is only ever unticked, which the calendar's own save does
+			return nil, errors.New("Holiday calendars stay on the list. Untick one to hide it.")
+		}
+		if localCalendars(cs) == 1 {
 			return nil, errors.New("Keep at least one calendar.")
 		}
 		c.Gone = true
@@ -160,18 +204,26 @@ func (s *Server) calendarRoutes(h func(string, func(http.ResponseWriter, *http.R
 				shown = append(shown, c.ID)
 			}
 		}
-		if len(shown) == 0 {
-			return []localcal.Occurrence{}, nil
-		}
-		evs, err := s.Eng.St.CalendarEvents(false, shown...)
-		if err != nil {
-			return nil, err
+		var evs []localcal.Event
+		if len(shown) > 0 {
+			if evs, err = s.Eng.St.CalendarEvents(false, shown...); err != nil {
+				return nil, err
+			}
 		}
 		out := localcal.Between(evs, from, to)
+		for _, c := range cs {
+			if c.Source == "holiday" && !c.Hidden {
+				out = append(out, localcal.HolidayOccurrences(c.ID, from, to)...)
+			}
+		}
+		sort.SliceStable(out, func(i, j int) bool { return out[i].Start.Before(out[j].Start) })
 		if out == nil {
 			out = []localcal.Occurrence{}
 		}
 		return out, nil
+	}))
+	h("POST /api/cal/invite", call(s, func(ctx context.Context, in struct{ ID, Calendar string }) (any, error) {
+		return s.addInvite(ctx, in.ID, in.Calendar)
 	}))
 	h("GET /api/cal/event", view(s, func(ctx context.Context, q func(string) string) (any, error) {
 		e, ok := s.Eng.St.CalendarEvent(q("id"))
@@ -401,10 +453,66 @@ func (s *Server) saveEvent(in eventIn) (any, error) {
 
 // serverCalendarWritable says whether an event can be put on a calendar a server holds. Until the sync for that server is on, it cannot.
 func (s *Server) serverCalendarWritable(c store.Calendar) error {
+	if c.Source == "holiday" {
+		return errors.New("Holidays are built in and cannot be changed.")
+	}
 	return fmt.Errorf("%s is kept by a server. Add the event to one of your own calendars for now.", c.Name)
 }
 
 func (s *Server) hearthConnected() bool {
 	_, err := s.hearth()
 	return err == nil
+}
+
+// addInvite puts the event of a message's invitation on a calendar of the person's own, so an invitation works with no calendar server.
+// The event keeps the sender's id, so adding it again, or a changed invitation, replaces it and never makes a second copy.
+func (s *Server) addInvite(ctx context.Context, messageID, calendarID string) (any, error) {
+	inv, err := s.Eng.Invite(ctx, messageID)
+	if err != nil {
+		return nil, err
+	}
+	if len(inv.Events) == 0 {
+		return nil, errors.New("That message has no event in it.")
+	}
+	cs, err := s.calendars()
+	if err != nil {
+		return nil, err
+	}
+	var cal *store.Calendar
+	for i := range cs {
+		if (calendarID == "" || cs[i].ID == calendarID) && (cs[i].Source == "local" || cs[i].Source == "") {
+			cal = &cs[i]
+			break
+		}
+	}
+	if cal == nil {
+		return nil, errors.New("Pick one of your own calendars.")
+	}
+	ie := inv.Events[0]
+	e := localcal.Event{ID: ie.UID, Calendar: cal.ID, Title: ie.Summary, Notes: ie.Description, Place: ie.Location, Start: ie.Start, End: ie.End, AllDay: ie.AllDay,
+		Rule: strings.TrimPrefix(ie.Recurrence, "RRULE:"), Organizer: ie.Organizer.Email, Sequence: ie.Sequence, Dirty: true, Updated: time.Now()}
+	if e.ID == "" {
+		e.ID = localcal.NewID()
+	}
+	if !e.AllDay {
+		if n := ie.Start.Location().String(); n != "UTC" && n != "Local" {
+			e.TZ = n
+		}
+	}
+	if e.Title == "" {
+		e.Title = "(no title)"
+	}
+	for _, a := range ie.Attendees {
+		r := map[string]string{"ACCEPTED": "yes", "DECLINED": "no", "TENTATIVE": "maybe"}[strings.ToUpper(a.PartStat)]
+		if r == "" {
+			r = "needs"
+		}
+		e.Attendees = append(e.Attendees, localcal.Attendee{Name: a.Name, Email: a.Email, Response: r})
+	}
+	if old, ok := s.Eng.St.CalendarEvent(e.ID); ok {
+		// the same invitation again: the sender's changes replace the event, and what this person changed on a repeat stays
+		e.Calendar, e.Changes, e.Skips, e.Reminders, e.RemoteHref, e.RemoteETag = old.Calendar, old.Changes, old.Skips, old.Reminders, old.RemoteHref, old.RemoteETag
+		e.Removed = nil
+	}
+	return e, s.Eng.St.PutCalendarEvents(e)
 }
