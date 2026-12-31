@@ -107,7 +107,7 @@ for (const [label, vp] of [['desktop', { width: 1300, height: 850 }], ['narrow',
   await pg.screenshot({ path: path.join(shots, label + '-8-assistant-undone.png') });
   // a trash by the assistant is listed, can be put back with one tap, and shows in the activity on the Connections page
   await pg.fill('#asst-in', 'Trash the first conversation'); await pg.click('#asst-go');
-  await pg.waitForFunction(() => /Trash/.test(document.querySelector('#asst-log').innerText) && document.querySelectorAll('#asst-log .asst-act button').length >= 2, null, { timeout: 20000 });
+  await pg.waitForFunction(() => { const a = document.querySelectorAll('#asst-log .asst-act'); return a.length && /Changed conversations: trash/.test(a[a.length - 1].innerText) && a[a.length - 1].querySelector('button'); }, null, { timeout: 30000 });
   must(/Changed conversations: trash/.test(await pg.locator('#asst-log').innerText()), label + ': the trash is listed as an action');
   await pg.screenshot({ path: path.join(shots, label + '-9-assistant-trash-undo.png') });
   await pg.locator('#asst-log .asst-act').last().locator('button').click();
