@@ -346,3 +346,11 @@ func TestAssistantTrashIsTraceableAndReversible(t *testing.T) {
 		t.Fatal("undo did not take it out of the Trash")
 	}
 }
+
+// A conversation id that names nothing is an error, not a success that did nothing.
+func TestThreadActionOnAnIdThatIsNotThereFails(t *testing.T) {
+	r := newRig(t, nil)
+	if !r.callErr("thread_action", map[string]any{"kind": "trash", "threadIds": []string{"nope/t:<x@y>"}}) {
+		t.Fatal("trashing a conversation that does not exist said it worked")
+	}
+}
