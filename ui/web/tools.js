@@ -13,11 +13,11 @@ H.tools = (function () {
   document.body.classList.add('hasrail');
 
   function draw() {
-    rail.innerHTML = list.map(t => '<button class="railbtn' + (t.id === cur ? ' on' : '') + '" data-tool="' + t.id + '" title="' + esc(t.name) + '" aria-label="' + esc(t.name) + '"' + (t.id === cur ? ' aria-current="page"' : '') + '>' + t.icon + '<span' + (t.plain ? ' data-no-i18n' : '') + '>' + esc(t.name) + '</span>' + (t.badge && t.badge() > 0 ? '<i class="railbadge" aria-label="' + t.badge() + ' unread">' + (t.badge() > 99 ? '99+' : t.badge()) + '</i>' : '') + '</button>').join('');
+    rail.innerHTML = list.filter(t => !(t.hidden && t.hidden())).map(t => '<button class="railbtn' + (t.id === cur ? ' on' : '') + '" data-tool="' + t.id + '" title="' + esc(t.name) + '" aria-label="' + esc(t.name) + '"' + (t.id === cur ? ' aria-current="page"' : '') + '>' + t.icon + '<span' + (t.plain ? ' data-no-i18n' : '') + '>' + esc(t.name) + '</span>' + (t.badge && t.badge() > 0 ? '<i class="railbadge" aria-label="' + t.badge() + ' unread">' + (t.badge() > 99 ? '99+' : t.badge()) + '</i>' : '') + '</button>').join('');
   }
   function show(id) {
     const t = list.find(x => x.id === id);
-    if (!t) return;
+    if (!t || (t.hidden && t.hidden())) return;
     if (id !== cur) prev = cur;
     cur = id;
     view.hidden = id === 'mail';

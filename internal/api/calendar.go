@@ -173,6 +173,13 @@ func (s *Server) calendarRoutes(h func(string, func(http.ResponseWriter, *http.R
 		}
 		return out, nil
 	}))
+	h("GET /api/cal/event", view(s, func(ctx context.Context, q func(string) string) (any, error) {
+		e, ok := s.Eng.St.CalendarEvent(q("id"))
+		if !ok {
+			return nil, localcal.ErrNoEvent
+		}
+		return e, nil
+	}))
 	h("POST /api/cal/event/save", call(s, func(ctx context.Context, in eventIn) (any, error) {
 		return s.saveEvent(in)
 	}))

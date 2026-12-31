@@ -191,7 +191,7 @@ function render() {
     if (k.startsWith('role:') && !roles.has(k) && k !== 'role:inbox') continue;
     side += nav(k, l, ic, k === 'role:inbox' || k === 'role:drafts' ? folderCount(k, '') : 0);
     // Chat sits right under the Inbox for everyone, connected or not: not connected, it opens the Sign in with Vord screen
-    if (k === 'role:inbox' && H.chat) side += '<button class="nav" id="chatnav" aria-label="Chat' + (H.chat.unread() ? ', ' + H.chat.unread() + ' unread' : '') + '">' + H.chat.icon + '<span>' + esc(t('Chat')) + '</span>' + (H.chat.unread() ? '<span class="n">' + H.chat.unread() + '</span>' : '') + '</button>';
+    if (k === 'role:inbox' && H.chat && !H.chat.hidden()) side += '<button class="nav" id="chatnav" aria-label="Chat' + (H.chat.unread() ? ', ' + H.chat.unread() + ' unread' : '') + '">' + H.chat.icon + '<span>' + esc(t('Chat')) + '</span>' + (H.chat.unread() ? '<span class="n">' + H.chat.unread() + '</span>' : '') + '</button>';
   }
   for (const a of d.accounts) {
     const fs = d.folders.filter(f => f.accountId === a.id && f.role === 'custom');
@@ -220,6 +220,7 @@ function render() {
     '<div class="main"><nav class="side ' + (S.side ? '' : 'closed') + '" aria-label="Folders">' + side + '</nav><section class="content">' + banner + (S.open ? convoHtml() : listHtml()) + '</section></div><button class="fab" id="fab" aria-label="Compose">' + IC.plus + '</button>';
   bindMain();
   if (S.open) mountBodies();
+  if (window.H && H.chat && H.tools) { const hd = H.chat.hidden(); if (hd !== H._chatHid) { H._chatHid = hd; H.tools.draw(); } }
   if (window.H && H.afterRender) H.afterRender();
 }
 function listTitle() {
@@ -829,7 +830,7 @@ function settingsDialog(tab) {
     panel('accounts', '<h3>Accounts</h3>' + accts + '<button class="btn" id="addacct">Add an account</button>') +
     panel('appearance', '<h3>Appearance</h3><div class="grid2" style="grid-template-columns:1fr 1fr"><div><label class="l">Theme</label><select id="theme"><option value="auto">Match system</option><option value="light">Light</option><option value="dark">Dark</option></select></div><div><label class="l">Density</label><select id="density"><option value="comfortable">Comfortable</option><option value="compact">Compact</option></select></div></div>') +
     panel('behavior', '<h3>Behavior</h3><div class="row2"><div><label class="l">Undo send delay</label><select id="undo"><option value="0">Off</option><option>5</option><option>10</option><option>20</option><option>30</option></select></div>' +
-      '<label><input type="checkbox" id="imgs" style="width:auto"> Always load remote images (they can tell the sender you read the message)</label><label><input type="checkbox" id="notif" style="width:auto"> Desktop notifications for new mail</label></div>') +
+      '<label><input type="checkbox" id="imgs" style="width:auto"> Always load remote images (they can tell the sender you read the message)</label><label><input type="checkbox" id="notif" style="width:auto"> Desktop notifications for new mail</label><label><input type="checkbox" id="chathide" style="width:auto"> Hide Chat (its button, its badge and its notifications)</label></div>') +
     panel('defaultapp', '<h3>Default app</h3><div class="row2"><label><input type="checkbox" id="defapp" style="width:auto"> Make Halyard the default app for documents, spreadsheets, presentations and PDFs</label><div class="pill" id="defstat" hidden></div><div><button class="btn" id="defnow" hidden>Make Halyard the default now</button></div></div>') +
     panel('mcp', H.connections.html()) +
     panel('assistant', H.assistant.settingsHtml()) +
@@ -869,7 +870,7 @@ function settingsDialog(tab) {
     if (st.mode === 'settings') p.textContent += ' ' + t('Windows asks you to confirm each file type on its Default apps page.');
     b.onclick = () => makeDefaultApp().then(r => { if (r) $('#defstat', el).textContent = t(r.default >= r.total ? 'Halyard is the default for these files.' : 'Halyard is not the default for every one of these files yet.') + (r.mode === 'settings' ? ' ' + t('Windows asks you to confirm each file type on its Default apps page.') : ''); });
   });
-  $('#theme', el).value = s.theme; $('#density', el).value = s.density; $('#undo', el).value = s.undoSeconds; $('#imgs', el).checked = s.loadImages === 'true'; $('#notif', el).checked = s.notifications === 'true';
+  $('#theme', el).value = s.theme; $('#density', el).value = s.density; $('#undo', el).value = s.undoSeconds; $('#imgs', el).checked = s.loadImages === 'true'; $('#notif', el).checked = s.notifications === 'true'; $('#chathide', el).checked = s.chatHidden === 'true';
   const sia = d.signInApps || {};
   $('#sg_id', el).value = (sia.google || {}).clientId || ''; $('#sm_id', el).value = (sia.microsoft || {}).clientId || ''; $('#sm_ten', el).value = (sia.microsoft || {}).tenant || '';
   $('#addacct', el).onclick = () => { el.remove(); openFromSettings('Add an account', cur(), addAccountDialog); };
@@ -881,7 +882,7 @@ function settingsDialog(tab) {
     for (const a of d.accounts) await api('accounts/update', { id: a.id, name: $('[data-name="' + a.id + '"]', el).value, signature: $('[data-sig="' + a.id + '"]', el).value });
     const apps = { oauth_google_client_id: $('#sg_id', el).value.trim(), oauth_microsoft_client_id: $('#sm_id', el).value.trim(), oauth_microsoft_tenant: $('#sm_ten', el).value.trim() };
     if ($('#sg_sec', el).value) apps.oauth_google_client_secret = $('#sg_sec', el).value;
-    await api('settings', { ...apps, theme: $('#theme', el).value, density: $('#density', el).value, undoSeconds: $('#undo', el).value, loadImages: String($('#imgs', el).checked), notifications: String($('#notif', el).checked), defaultApp: String($('#defapp', el).checked) });
+    await api('settings', { ...apps, theme: $('#theme', el).value, density: $('#density', el).value, undoSeconds: $('#undo', el).value, loadImages: String($('#imgs', el).checked), notifications: String($('#notif', el).checked), chatHidden: String($('#chathide', el).checked), defaultApp: String($('#defapp', el).checked) });
     if ($('#notif', el).checked && window.Notification && Notification.permission === 'default') Notification.requestPermission();
     await refreshState(); el.remove(); render(); toast('Saved');
   };

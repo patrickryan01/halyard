@@ -1,0 +1,328 @@
+// The calendar: month, week and day, a mini month and a list of calendars on the left, the day's list on the right. It is Hearth's calendar
+// drawn the same way (the same views, the same add and change box, the same repeat controls and scopes for a repeating event), and it
+// works with nothing else: the events are kept on this computer, and a calendar a server holds (Hearth, CalDAV) is one more entry in the list.
+// Times are shown in the person's own time zone.
+(function () {
+  const ICON = '<svg viewBox="0 0 24 24"><path d="M19 4h-1V2h-2v2H8V2H6v2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2zm0 16H5V10h14v10zm0-12H5V6h14v2z"/></svg>';
+  const HOUR_PX = 48, DAY = 1440, MORE = 3;
+  const DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  const TZ = (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) { return ''; } })();
+  const z = n => String(n).padStart(2, '0');
+  const ymd = d => d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate());
+  const ymdhm = d => ymd(d) + 'T' + z(d.getHours()) + ':' + z(d.getMinutes());
+  const day0 = d => new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  const addDays = (d, n) => { const x = new Date(d.getFullYear(), d.getMonth(), d.getDate() + n, d.getHours(), d.getMinutes()); return x; };
+  const parseYmd = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
+  // an all-day event is a date, not an instant: its text is read as the date it names, never through the zone
+  const allDayDate = s => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s); return new Date(+m[1], +m[2] - 1, +m[3]); };
+  const short = d => { const h = d.getHours(), m = d.getMinutes(); return (h % 12 || 12) + (m ? ':' + z(m) : '') + (h < 12 ? 'a' : 'p'); };
+  const clock = d => d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+  const fullDate = d => d.toLocaleDateString(undefined, { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+
+  const st = { view: 'month', date: day0(new Date()), cals: [], occ: [], side: true, agenda: true, hearth: false, err: '' };
+  try { const v = localStorage.getItem('halyard.cal.view'); if (/^(month|week|day)$/.test(v)) st.view = v; st.side = localStorage.getItem('halyard.cal.side') !== '0'; st.agenda = localStorage.getItem('halyard.cal.agenda') !== '0'; } catch (e) { /* storage may be off */ }
+  if (window.innerWidth < 900) { st.side = false; st.agenda = false; }
+  let root = null;
+
+  // ---- the occurrences, read from what the core sent
+  const norm = o => {
+    const allDay = !!o.allDay;
+    let s, e;
+    if (allDay) { s = allDayDate(o.start); e = allDayDate(o.end); } else { s = new Date(o.start); e = new Date(o.end); }
+    return Object.assign({}, o, { s, e, allDay, multi: allDay ? (e - s) > 24 * 3600e3 : ymd(s) !== ymd(new Date(e - 1)) && e > s });
+  };
+  const colorOf = o => { const c = st.cals.find(x => x.id === o.calendar); return (c && c.color) || 'var(--accent)'; };
+  // the minutes of a day an occurrence covers, for the hour grid
+  const span = (o, d) => {
+    const ds = d.getTime(), de = addDays(d, 1).getTime();
+    const s = Math.max(o.s.getTime(), ds), e = Math.min(o.e.getTime(), de);
+    let a = Math.round((s - ds) / 60000), b = Math.round((e - ds) / 60000);
+    if (b <= a) b = Math.min(DAY, a + 30);
+    return { start: a, end: b };
+  };
+  const onDay = (o, d) => { const ds = d.getTime(), de = addDays(d, 1).getTime(); return o.s.getTime() < de && (o.e.getTime() > ds || (o.e.getTime() === o.s.getTime() && o.s.getTime() >= ds)); };
+  const stripEv = o => o.allDay || o.multi;
+  // overlapping events share the width of the day, each cluster equally
+  function place(list, d) {
+    const items = list.filter(o => !stripEv(o)).map(o => Object.assign({ o }, span(o, d), { col: 0, cols: 1 })).sort((a, b) => a.start - b.start || b.end - a.end);
+    let cluster = [], end = -1;
+    const close = () => { const n = cluster.reduce((m, i) => Math.max(m, i.col + 1), 1); cluster.forEach(i => { i.cols = n; }); cluster = []; };
+    for (const it of items) {
+      if (cluster.length && it.start >= end) { close(); end = -1; }
+      const taken = new Set(cluster.filter(c => c.end > it.start).map(c => c.col));
+      let col = 0; while (taken.has(col)) col++;
+      it.col = col; cluster.push(it); end = Math.max(end, it.end);
+    }
+    close();
+    return items;
+  }
+
+  // ---- what the grid shows
+  function range() {
+    const d = st.date;
+    if (st.view === 'month') { const first = new Date(d.getFullYear(), d.getMonth(), 1); const from = addDays(first, -first.getDay()); return [from, addDays(from, 42)]; }
+    if (st.view === 'week') { const from = addDays(day0(d), -d.getDay()); return [from, addDays(from, 7)]; }
+    return [day0(d), addDays(day0(d), 1)];
+  }
+  const heading = () => {
+    const d = st.date;
+    if (st.view === 'month') return MONTHS[d.getMonth()] + ' ' + d.getFullYear();
+    if (st.view === 'day') return fullDate(d);
+    const [a, b] = range(), l = addDays(b, -1);
+    return a.getMonth() === l.getMonth() ? MONTHS[a.getMonth()] + ' ' + a.getDate() + ' to ' + l.getDate() + ', ' + l.getFullYear() : MONTHS[a.getMonth()].slice(0, 3) + ' ' + a.getDate() + ' to ' + MONTHS[l.getMonth()].slice(0, 3) + ' ' + l.getDate() + ', ' + l.getFullYear();
+  };
+  async function load() {
+    try {
+      const s = await api('cal/state'); st.cals = s.calendars || []; st.hearth = !!s.hearth;
+      const [a, b] = range();
+      // the mini month and the day list need the whole month around the picked day
+      const lo = new Date(Math.min(a, new Date(st.date.getFullYear(), st.date.getMonth(), 1) - 7 * 864e5)), hi = new Date(Math.max(b, new Date(st.date.getFullYear(), st.date.getMonth() + 1, 1).getTime() + 7 * 864e5));
+      st.occ = (await api('cal/events?from=' + encodeURIComponent(lo.toISOString()) + '&to=' + encodeURIComponent(hi.toISOString()))).map(norm);
+      st.err = '';
+    } catch (e) { st.err = e.message; }
+    draw();
+  }
+
+  // ---- drawing
+  function chip(o, ctx) {
+    const t = !o.allDay && !o.multi ? short(o.s) + ' ' : '';
+    return '<button type="button" class="cev' + (o.allDay || o.multi ? ' all' : '') + '" data-ev="' + esc(o.key) + '" data-at="' + o.s.getTime() + '" style="--c:' + esc(colorOf(o)) + '" title="' + esc(o.title) + '" aria-label="' + esc(o.title + ', ' + when(o)) + '">' + (t ? '<b>' + esc(t) + '</b>' : '') + esc(o.title) + '</button>';
+  }
+  const when = o => o.allDay ? 'all day' : clock(o.s) + ' to ' + clock(o.e);
+  function monthGrid() {
+    const [from] = range();
+    const today = ymd(new Date());
+    let h = '<table class="cgrid" data-grid="month"><thead><tr>' + DOW.map(d => '<th>' + d + '</th>').join('') + '</tr></thead><tbody>';
+    for (let w = 0; w < 6; w++) {
+      h += '<tr>';
+      for (let i = 0; i < 7; i++) {
+        const d = addDays(from, w * 7 + i), k = ymd(d);
+        const list = st.occ.filter(o => onDay(o, d)).sort((a, b) => (stripEv(b) - stripEv(a)) || a.s - b.s);
+        h += '<td class="ccell' + (d.getMonth() !== st.date.getMonth() ? ' other' : '') + (k === today ? ' today' : '') + (k === ymd(st.date) ? ' picked' : '') + '" data-day="' + k + '">' +
+          '<a href="#" class="cnum" data-goday="' + k + '" aria-label="' + esc(fullDate(d)) + '">' + d.getDate() + '</a>' +
+          list.slice(0, MORE).map(o => chip(o)).join('') + (list.length > MORE ? '<a href="#" class="cmore" data-goday="' + k + '">+' + (list.length - MORE) + ' more</a>' : '') + '</td>';
+      }
+      h += '</tr>';
+    }
+    return h + '</tbody></table>';
+  }
+  function hourGrid() {
+    const [from] = range(), n = st.view === 'week' ? 7 : 1, today = ymd(new Date());
+    const days = Array.from({ length: n }, (_, i) => addDays(from, i));
+    let h = '<div class="tscroll" tabindex="0" aria-label="Hours"><div class="tgrid" data-grid="' + st.view + '" style="--n:' + n + '"><div class="tcorner"></div>';
+    for (const d of days) h += '<a href="#" class="thead' + (ymd(d) === today ? ' on' : '') + '" data-goday="' + ymd(d) + '"><span class="muted">' + DOW[d.getDay()] + '</span> <b>' + d.getDate() + '</b></a>';
+    h += '<div class="tlabel">all day</div>';
+    for (const d of days) h += '<div class="tallday">' + st.occ.filter(o => onDay(o, d) && stripEv(o)).map(o => chip(o)).join('') + '</div>';
+    h += '<div class="thours">' + Array.from({ length: 24 }, (_, i) => '<span style="height:' + HOUR_PX + 'px">' + (i === 0 ? '' : i < 12 ? i + ' AM' : i === 12 ? '12 PM' : (i - 12) + ' PM') + '</span>').join('') + '</div>';
+    for (const d of days) {
+      h += '<div class="tcol' + (ymd(d) === today ? ' on' : '') + '" data-day="' + ymd(d) + '" style="height:' + (24 * HOUR_PX) + 'px">';
+      for (const p of place(st.occ.filter(o => onDay(o, d)), d)) {
+        const top = p.start / 60 * HOUR_PX, hgt = Math.max((p.end - p.start) / 60 * HOUR_PX, HOUR_PX / 2);
+        h += '<div class="tev' + (hgt < 40 ? ' short' : '') + '" style="top:' + top + 'px;height:' + hgt + 'px;left:' + (p.col * 100 / p.cols) + '%;width:calc(' + (100 / p.cols) + '% - 2px)">' + chip(p.o) + '</div>';
+      }
+      h += '</div>';
+    }
+    return h + '</div></div>';
+  }
+  function mini() {
+    const d = st.date, first = new Date(d.getFullYear(), d.getMonth(), 1), from = addDays(first, -first.getDay()), today = ymd(new Date());
+    const [ra, rb] = range();
+    let h = '<div class="mini"><div class="minihead"><b>' + MONTHS[d.getMonth()] + ' ' + d.getFullYear() + '</b><span><button class="iconbtn" data-mini="-1" aria-label="Previous month">&lsaquo;</button><button class="iconbtn" data-mini="1" aria-label="Next month">&rsaquo;</button></span></div><div class="minigrid">';
+    h += ['S', 'M', 'T', 'W', 'T', 'F', 'S'].map(x => '<span class="mname">' + x + '</span>').join('');
+    for (let i = 0; i < 42; i++) {
+      const x = addDays(from, i), k = ymd(x);
+      h += '<button class="mday' + (x.getMonth() !== d.getMonth() ? ' other' : '') + (k === today ? ' today' : '') + (k === ymd(d) ? ' picked' : '') + (x >= ra && x < rb && st.view !== 'month' ? ' infocus' : '') + '" data-goday="' + k + '" aria-label="' + esc(fullDate(x)) + '"' + (k === ymd(d) ? ' aria-current="date"' : '') + '>' + x.getDate() + '</button>';
+    }
+    return h + '</div></div>';
+  }
+  function side() {
+    return mini() + '<h2 class="listhead">My calendars</h2><ul class="callist" data-cals>' + st.cals.map(c =>
+      '<li><input type="color" class="swatch" value="' + esc(/^#/.test(c.color) ? c.color : '#4f8df7') + '" data-color="' + esc(c.id) + '" aria-label="' + esc('Colour of ' + c.name) + '" title="Change colour">' +
+      '<label class="key" title="' + esc(c.name) + '"><input type="checkbox" data-show="' + esc(c.id) + '"' + (c.hidden ? '' : ' checked') + ' style="accent-color:' + esc(c.color) + '"> <span class="nm">' + esc(c.name) + '</span>' +
+      (c.source && c.source !== 'local' ? ' <span class="tag">' + esc(c.source === 'hearth' ? 'Hearth' : 'Server') + '</span>' : '') + '</label></li>').join('') + '</ul>' +
+      '<div class="calact"><button class="btn small" data-newcal>New calendar</button> <button class="btn small" data-import>Import .ics</button> <button class="btn small" data-export>Export .ics</button> <button class="btn small" data-removed>Removed events</button></div><input type="file" accept=".ics,text/calendar" hidden data-icsfile>';
+  }
+  function agenda() {
+    const d = st.date, list = st.occ.filter(o => onDay(o, d)).sort((a, b) => (stripEv(b) - stripEv(a)) || a.s - b.s);
+    return '<h2>' + esc(fullDate(d)) + '</h2><ul class="agenda">' + (list.length ? list.map(o => '<li style="--c:' + esc(colorOf(o)) + '"><span class="when muted">' + esc(when(o)) + '</span>' + chip(o) + '</li>').join('') : '<li class="muted">Nothing on this day.</li>') + '</ul>';
+  }
+  function draw() {
+    if (!root) return;
+    const keepScroll = $('.tscroll', root) ? $('.tscroll', root).scrollTop : null;
+    root.innerHTML = '<div class="calwrap' + (st.side ? '' : ' noside') + (st.agenda ? '' : ' noagenda') + '" data-cal data-view="' + st.view + '">' +
+      '<header class="calbar"><button class="iconbtn" data-side aria-label="Show or hide the calendar list" aria-expanded="' + st.side + '">&#9776;</button><h1>Calendar</h1>' +
+      '<button class="btn small" data-today>Today</button><span class="stepper"><button class="iconbtn" data-step="-1" aria-label="Previous ' + st.view + '">&lsaquo;</button><button class="iconbtn" data-step="1" aria-label="Next ' + st.view + '">&rsaquo;</button></span>' +
+      '<span class="when" data-heading aria-live="polite">' + esc(heading()) + '</span>' +
+      '<span class="views" role="group" aria-label="View">' + ['month', 'week', 'day'].map(v => '<button class="tab' + (st.view === v ? ' on' : '') + '" data-view="' + v + '" aria-pressed="' + (st.view === v) + '">' + v[0].toUpperCase() + v.slice(1) + '</button>').join('') + '</span>' +
+      '<button class="iconbtn" data-agendatoggle aria-label="Show or hide the day list" aria-expanded="' + st.agenda + '">&#9636;</button><button class="btn primary" data-add title="Add an event (c)">+ Add event</button></header>' +
+      (st.err ? '<div class="banner err">' + esc(st.err) + '</div>' : '') +
+      '<div class="calgrid"><aside class="calside" aria-label="Calendars"' + (st.side ? '' : ' hidden') + '>' + side() + '</aside><div class="calmain">' + (st.view === 'month' ? monthGrid() : hourGrid()) + '</div><aside class="calagenda" aria-label="The day"' + (st.agenda ? '' : ' hidden') + '>' + agenda() + '</aside></div></div>';
+    const sc = $('.tscroll', root);
+    if (sc) sc.scrollTop = keepScroll != null ? keepScroll : 7 * HOUR_PX;
+  }
+
+  // ---- changes
+  const setDate = d => { st.date = d; load(); };
+  const step = n => { const d = st.date; setDate(st.view === 'month' ? new Date(d.getFullYear(), d.getMonth() + n, 1) : addDays(d, n * (st.view === 'week' ? 7 : 1))); };
+  const find = key => st.occ.find(o => o.key === key);
+  const saveBool = (k, v) => { try { localStorage.setItem(k, v ? '1' : '0'); } catch (e) { /* storage may be off */ } };
+
+  function eventDialog(o, startAt) {
+    const edit = !!o, rep = edit && !!o.repeats;
+    const cal = edit ? o.calendar : ((st.cals.find(c => !c.hidden && (!c.source || c.source === 'local')) || st.cals[0] || {}).id);
+    const s0 = edit ? o.s : (startAt || new Date(day0(st.date).getTime() + 9 * 3600e3)), e0 = edit ? o.e : new Date(s0.getTime() + 3600e3);
+    const allDay = edit && o.allDay;
+    const dateVal = d => ymd(d), dtVal = d => ymdhm(d);
+    const lastDay = allDay ? addDays(o.e, -1) : e0;
+    const el = dialog('<h2>' + (edit ? 'Change event' : 'Add event') + '</h2><form class="stack addform" data-form>' +
+      '<input name="title" required placeholder="Add title" aria-label="Title" class="bigtitle" value="' + esc(edit ? o.title : '') + '">' +
+      '<div class="crow wrap"><input name="start" type="' + (allDay ? 'date' : 'datetime-local') + '" required aria-label="From" value="' + esc(allDay ? dateVal(s0) : dtVal(s0)) + '"> <span class="muted">to</span> <input name="end" type="' + (allDay ? 'date' : 'datetime-local') + '" aria-label="To" value="' + esc(allDay ? dateVal(lastDay) : dtVal(e0)) + '"> <label class="key"><input type="checkbox" name="allDay"' + (allDay ? ' checked' : '') + '> All day</label></div>' +
+      '<p class="muted small">Times are in your time zone' + (TZ ? ' (' + esc(TZ) + ')' : '') + '.</p>' +
+      '<div class="crow wrap"><label for="rp">Repeat</label><select id="rp" name="freq" aria-label="Repeat">' + [['none', 'Does not repeat'], ['daily', 'Daily'], ['weekdays', 'Every weekday'], ['weekly', 'Weekly'], ['monthly', 'Monthly'], ['yearly', 'Yearly']].map(x => '<option value="' + x[0] + '">' + x[1] + '</option>').join('') + '</select> <label for="ri">every</label><input id="ri" name="interval" type="number" min="1" max="999" value="1" style="width:4.5rem" aria-label="Every how many"></div>' +
+      '<details class="small"><summary class="muted">Custom repeat</summary><div class="crow wrap"><span class="muted small">Weekly on</span>' + ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'].map(x => '<label class="key"><input type="checkbox" name="days" value="' + x + '"> ' + x + '</label>').join('') +
+      '<select name="monthMode" aria-label="Monthly on"><option value="day">Monthly on the same date</option><option value="weekday">Monthly on the same weekday</option></select></div>' +
+      '<div class="crow wrap"><label for="re">Ends</label><select id="re" name="rend" aria-label="Ends"><option value="never">Never</option><option value="on">On a day</option><option value="after">After a number of times</option></select><input name="until" type="date" aria-label="Last day"><input name="count" type="number" min="1" max="1000" placeholder="Times" style="width:6rem" aria-label="How many times"></div></details>' +
+      '<input name="place" placeholder="Add location" aria-label="Where" value="' + esc(edit ? o.place || '' : '') + '"><textarea name="notes" placeholder="Add description" aria-label="Notes" rows="3">' + esc(edit ? o.notes || '' : '') + '</textarea>' +
+      '<div class="crow wrap"><label for="cl">Calendar</label><select id="cl" name="calendar">' + st.cals.filter(c => !c.source || c.source === 'local').map(c => '<option value="' + esc(c.id) + '"' + (c.id === cal ? ' selected' : '') + '>' + esc(c.name) + '</option>').join('') + '</select></div>' +
+      (rep ? '<fieldset class="scope"><legend class="muted small">Change</legend><label><input type="radio" name="scope" value="this" checked> This event</label> <label><input type="radio" name="scope" value="following"> This and following events</label> <label><input type="radio" name="scope" value="all"> All events</label></fieldset>' : '') +
+      '<div class="btns"><button type="button" class="btn" data-close>Cancel</button><button class="btn primary" type="submit">Save</button></div></form>', d => {
+      const f = $('[data-form]', d);
+      // the repeat is read back from the event's own words, so changing a repeating event shows how it repeats now
+      if (rep && o.rule) readRule(f, o.rule);
+      const typeOf = () => { const ad = f.allDay.checked; for (const n of ['start', 'end']) { const was = f[n].value; f[n].type = ad ? 'date' : 'datetime-local'; f[n].value = was ? (ad ? was.slice(0, 10) : (was.length === 10 ? was + 'T' + (n === 'start' ? '09:00' : '10:00') : was)) : ''; } };
+      f.allDay.onchange = typeOf;
+      f.onsubmit = async ev => {
+        ev.preventDefault();
+        const body = { key: edit ? o.key : '', scope: rep ? (f.elements.scope.value || 'this') : '', calendar: f.elements.calendar.value, title: f.elements.title.value, notes: f.elements.notes.value, place: f.elements.place.value,
+          start: f.start.value, end: f.end.value, allDay: f.allDay.checked, tz: TZ,
+          repeat: { freq: f.freq.value, interval: +f.interval.value || 1, days: $$('[name=days]:checked', f).map(x => x.value), monthMode: f.monthMode.value, end: f.rend.value, until: f.until.value, count: +f.count.value || 0 } };
+        try { await api('cal/event/save', body); d.remove(); toast(edit ? 'Saved' : 'Event added'); await load(); } catch (e) { toast(e.message, { err: true }); }
+      };
+      setTimeout(() => f.elements.title.focus(), 0);
+    });
+    return el;
+  }
+  // the repeat controls from a rule such as FREQ=WEEKLY;BYDAY=MO,WE;COUNT=4
+  function readRule(f, rule) {
+    const p = {}; rule.split(';').forEach(x => { const i = x.indexOf('='); if (i > 0) p[x.slice(0, i)] = x.slice(i + 1); });
+    const by = p.BYDAY || '';
+    f.interval.value = p.INTERVAL || 1;
+    if (p.FREQ === 'WEEKLY' && by === 'MO,TU,WE,TH,FR') f.freq.value = 'weekdays';
+    else f.freq.value = { DAILY: 'daily', WEEKLY: 'weekly', MONTHLY: 'monthly', YEARLY: 'yearly' }[p.FREQ] || 'none';
+    if (p.FREQ === 'WEEKLY') by.split(',').forEach(x => { const c = $('[name=days][value=' + x + ']', f); if (c) c.checked = true; });
+    if (p.FREQ === 'MONTHLY' && /\d[A-Z]{2}$/.test(by)) f.monthMode.value = 'weekday';
+    if (p.COUNT) { f.rend.value = 'after'; f.count.value = p.COUNT; } else if (p.UNTIL) { f.rend.value = 'on'; const u = p.UNTIL; f.until.value = u.slice(0, 4) + '-' + u.slice(4, 6) + '-' + u.slice(6, 8); }
+  }
+
+  function scopeDialog(title, verb, fn) {
+    dialog('<h2>' + esc(title) + '</h2><fieldset class="scope"><label><input type="radio" name="sc" value="this" checked> This event</label><br><label><input type="radio" name="sc" value="following"> This and following events</label><br><label><input type="radio" name="sc" value="all"> All events</label></fieldset><div class="btns"><button class="btn" data-close>Cancel</button><button class="btn primary" data-go>' + esc(verb) + '</button></div>', d => {
+      $('[data-go]', d).onclick = async () => { const v = $('[name=sc]:checked', d).value; d.remove(); await fn(v); };
+    });
+  }
+  async function remove(o, scope) {
+    try {
+      await api('cal/event/remove', { key: o.key, scope });
+      await load();
+      // anything taken off the calendar is kept; for a whole event, Undo puts it back at once
+      toast('Removed "' + o.title + '"', { action: scope === 'all' || !o.repeats ? { label: 'Undo', fn: async () => { try { await api('cal/event/restore', { id: o.id }); await load(); } catch (e) { toast(e.message, { err: true }); } } } : { label: 'Removed events', fn: removedDialog } });
+    } catch (e) { toast(e.message, { err: true }); }
+  }
+  function openEvent(o) {
+    const m = describe(o.notes);
+    const el = dialog('<div class="evpop" style="--c:' + esc(colorOf(o)) + '"><h2>' + esc(o.title) + '</h2><p class="muted">' + esc(o.allDay ? fullDate(o.s) + ', all day' : fullDate(o.s) + ', ' + clock(o.s) + ' to ' + clock(o.e)) + '</p>' +
+      (o.place || m.place ? '<p>' + esc(o.place || m.place) + '</p>' : '') + (m.join ? '<p><a class="btn primary" href="' + esc(m.join) + '" target="_blank" rel="noopener noreferrer">Join the meeting</a></p>' : '') +
+      (m.summary ? '<p class="notes">' + esc(m.summary) + '</p>' : '') + (m.original ? '<details class="small"><summary>The original invitation</summary><pre class="notes">' + esc(m.original) + '</pre></details>' : '') +
+      (o.attendees && o.attendees.length ? '<ul class="attendees small">' + o.attendees.map(a => '<li class="ans ' + esc(a.response || 'needs') + '"><span class="dotans" aria-hidden="true"></span>' + esc(a.name || a.email) + ' <span class="muted">' + ({ yes: 'is going', no: 'is not going', maybe: 'might go' }[a.response] || 'has not answered') + '</span></li>').join('') + '</ul>' : '') +
+      (o.repeats ? '<p class="muted small">' + esc(o.repeats) + (o.changed ? ' &middot; this one was changed' : '') + '</p>' : '') +
+      '<div class="btns"><button class="btn" data-del>Delete</button><button class="btn" data-edit>Change</button><button class="btn" data-close>Close</button></div></div>', d => {
+      $('[data-edit]', d).onclick = () => { d.remove(); const full = Object.assign({}, o); fetchRule(o).then(r => { full.rule = r; eventDialog(full); }); };
+      $('[data-del]', d).onclick = () => { d.remove(); if (o.repeats) scopeDialog('Delete "' + o.title + '"', 'Delete', s => remove(o, s)); else remove(o, 'this'); };
+    });
+    return el;
+  }
+  // the occurrence does not carry the rule itself; the core hands it back with the event
+  async function fetchRule(o) { try { const r = await api('cal/event?id=' + encodeURIComponent(o.id)); return r.rule || ''; } catch (e) { return ''; } }
+
+  async function removedDialog() {
+    let list = []; try { list = await api('cal/removed'); } catch (e) { toast(e.message, { err: true }); return; }
+    dialog('<h2>Removed events</h2><p class="hint">Nothing you remove is lost. Put an event back and it returns to its calendar.</p><ul class="files">' + (list.length ? list.map(e => '<li class="crow spread"><span>' + esc(e.title) + ' <span class="muted small">' + esc(new Date(e.start).toLocaleDateString()) + '</span></span><button class="btn small" data-back="' + esc(e.id) + '">Put back</button></li>').join('') : '<li class="muted">Nothing has been removed.</li>') + '</ul><div class="btns"><button class="btn" data-close>Close</button></div>', d => {
+      $$('[data-back]', d).forEach(b => b.onclick = async () => { try { await api('cal/event/restore', { id: b.dataset.back }); b.closest('li').remove(); await load(); } catch (e) { toast(e.message, { err: true }); } });
+    });
+  }
+  function describe(notes) {
+    const full = String(notes || '').replace(/\r\n?/g, '\n').trim();
+    if (!full) return { summary: '', join: '', original: '', place: '' };
+    const meeting = /^https?:\/\/(?:[\w-]+\.)*(?:teams\.microsoft\.com\/l\/meetup-join|teams\.live\.com\/meet|zoom\.us\/(?:j|my)|meet\.google\.com|[\w-]+\.webex\.com|gotomeet\.me|gotomeeting\.com|whereby\.com)\//i;
+    let join = ''; for (const m of full.matchAll(/https?:\/\/[^\s<>"')]+/g)) { if (meeting.test(m[0])) { join = m[0]; break; } }
+    const summary = full.replace(/<?https?:\/\/\S+>?/g, '').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+    const clipped = summary.length > 700 ? summary.slice(0, 700).replace(/\s+\S*$/, '') + '...' : summary;
+    return { summary: clipped, join, original: clipped === full ? '' : full, place: '' };
+  }
+
+  function onClick(e) {
+    let b;
+    if ((b = e.target.closest('[data-ev]'))) { const o = find(b.dataset.ev); if (o) openEvent(o); return; }
+    if ((b = e.target.closest('[data-goday]'))) { e.preventDefault(); st.date = parseYmd(b.dataset.goday); if (b.matches('.cnum, .cmore, .thead')) { st.view = 'day'; try { localStorage.setItem('halyard.cal.view', 'day'); } catch (x) { /* storage may be off */ } } return load(); }
+    if ((b = e.target.closest('[data-mini]'))) { const d = st.date; return setDate(new Date(d.getFullYear(), d.getMonth() + +b.dataset.mini, 1)); }
+    if (e.target.closest('[data-today]')) return setDate(day0(new Date()));
+    if ((b = e.target.closest('[data-step]'))) return step(+b.dataset.step);
+    if ((b = e.target.closest('button[data-view]'))) { st.view = b.dataset.view; try { localStorage.setItem('halyard.cal.view', st.view); } catch (x) { /* off */ } return load(); }
+    if (e.target.closest('[data-side]')) { st.side = !st.side; saveBool('halyard.cal.side', st.side); return draw(); }
+    if (e.target.closest('[data-agendatoggle]')) { st.agenda = !st.agenda; saveBool('halyard.cal.agenda', st.agenda); return draw(); }
+    if (e.target.closest('[data-add]')) return eventDialog(null);
+    if ((b = e.target.closest('td[data-day]')) && !e.target.closest('a,button')) return eventDialog(null, new Date(parseYmd(b.dataset.day).getTime() + 9 * 3600e3));
+    if (e.target.closest('[data-newcal]')) return calDialog();
+    if (e.target.closest('[data-removed]')) return removedDialog();
+    if (e.target.closest('[data-import]')) return $('[data-icsfile]', root).click();
+    if (e.target.closest('[data-export]')) return exportIcs();
+  }
+  function calDialog() {
+    dialog('<h2>New calendar</h2><form class="stack"><input name="name" required placeholder="Name" aria-label="Name"><div class="btns"><button type="button" class="btn" data-close>Cancel</button><button class="btn primary">Create</button></div></form>', d => {
+      $('form', d).onsubmit = async ev => { ev.preventDefault(); try { await api('cal/calendar/save', { name: $('[name=name]', d).value }); d.remove(); await load(); } catch (e) { toast(e.message, { err: true }); } };
+      setTimeout(() => $('[name=name]', d).focus(), 0);
+    });
+  }
+  async function exportIcs() {
+    try {
+      const r = await fetch('/api/cal/export', { headers: TOKEN ? { 'X-Token': TOKEN } : {} });
+      if (!r.ok) throw new Error('could not export the calendar');
+      const a = document.createElement('a'); a.href = URL.createObjectURL(await r.blob()); a.download = 'halyard-calendar.ics'; document.body.append(a); a.click(); a.remove();
+    } catch (e) { toast(e.message, { err: true }); }
+  }
+  async function importIcs(file) {
+    try {
+      const first = st.cals.find(c => !c.source || c.source === 'local');
+      const r = await fetch('/api/cal/import?calendar=' + encodeURIComponent(first ? first.id : '') + '&tz=' + encodeURIComponent(TZ), { method: 'POST', body: await file.text(), headers: TOKEN ? { 'X-Token': TOKEN } : {} });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(j.error || 'could not read that file');
+      toast(j.imported + (j.imported === 1 ? ' event' : ' events') + ' added'); await load();
+    } catch (e) { toast(e.message, { err: true }); }
+  }
+  function onChange(e) {
+    let b;
+    if ((b = e.target.closest('[data-show]'))) { const c = st.cals.find(x => x.id === b.dataset.show); if (c) api('cal/calendar/save', Object.assign({}, c, { hidden: !b.checked })).then(load).catch(x => toast(x.message, { err: true })); }
+    else if ((b = e.target.closest('[data-color]'))) { const c = st.cals.find(x => x.id === b.dataset.color); if (c) api('cal/calendar/save', Object.assign({}, c, { color: b.value })).then(load).catch(x => toast(x.message, { err: true })); }
+    else if (e.target.matches('[data-icsfile]') && e.target.files[0]) { importIcs(e.target.files[0]); e.target.value = ''; }
+  }
+  // keys, as in Hearth: m w d switch the view, t is today, j and k (or n and p) step, c adds an event
+  document.addEventListener('keydown', e => {
+    if (!root || root.hidden || H.tools.current() !== 'calendar' || e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented) return;
+    if (/^(INPUT|TEXTAREA|SELECT)$/.test((e.target.tagName || '')) || e.target.isContentEditable || document.querySelector('.scrim')) return;
+    const k = e.key.toLowerCase();
+    if (k === 'm' || k === 'w' || k === 'd') { st.view = { m: 'month', w: 'week', d: 'day' }[k]; load(); }
+    else if (k === 't') setDate(day0(new Date()));
+    else if (k === 'j' || k === 'n') step(1);
+    else if (k === 'k' || k === 'p') step(-1);
+    else if (k === 'c') eventDialog(null);
+    else return;
+    e.preventDefault();
+  });
+
+  H.calendar = { state: st, reload: load };
+  H.tools.add({
+    id: 'calendar', name: 'Calendar', key: 8, order: 1.2, icon: ICON,
+    mount(el) { root = el; el.classList.add('calroot'); el.addEventListener('click', onClick); el.addEventListener('change', onChange); load(); },
+    shown() { if (root) load(); },
+  });
+})();
