@@ -86,9 +86,11 @@
   }
 
   // ---- drawing
+  // an event can be moved or stretched where the person may change it: not a holiday, and not on a calendar a colleague shared read only
+  const editable = o => { if (o.holiday) return false; const c = st.cals.find(x => x.id === o.calendar); return !(c && /\/shared-/.test(c.remote || '')); };
   function chip(o, ctx) {
     const t = !o.allDay && !o.multi ? short(o.s) + ' ' : '';
-    return '<button type="button" class="cev' + (o.allDay || o.multi ? ' all' : '') + (o.holiday ? ' hol' : '') + '" data-ev="' + esc(o.key) + '" data-at="' + o.s.getTime() + '" style="--c:' + esc(colorOf(o)) + '" title="' + esc(o.title) + '" aria-label="' + esc(o.title + ', ' + when(o)) + '">' + (t ? '<b>' + esc(t) + '</b>' : '') + esc(o.title) + '</button>';
+    return '<button type="button" class="cev' + (o.allDay || o.multi ? ' all' : '') + (o.holiday ? ' hol' : '') + '" data-ev="' + esc(o.key) + '" data-at="' + o.s.getTime() + '" style="--c:' + esc(colorOf(o)) + '" title="' + esc(o.title) + '" aria-label="' + esc(o.title + ', ' + when(o)) + '"' + (editable(o) ? ' data-edit="1" aria-keyshortcuts="Shift+ArrowUp Shift+ArrowDown Shift+ArrowLeft Shift+ArrowRight Alt+Shift+ArrowUp Alt+Shift+ArrowDown"' : '') + '>' + (t ? '<b>' + esc(t) + '</b>' : '') + esc(o.title) + '</button>';
   }
   const when = o => o.allDay ? 'all day' : clock(o.s) + ' to ' + clock(o.e);
   function monthGrid() {
@@ -120,7 +122,7 @@
       h += '<div class="tcol' + (ymd(d) === today ? ' on' : '') + '" data-day="' + ymd(d) + '" style="height:' + (24 * HOUR_PX) + 'px">';
       for (const p of place(st.occ.filter(o => onDay(o, d)), d)) {
         const top = p.start / 60 * HOUR_PX, hgt = Math.max((p.end - p.start) / 60 * HOUR_PX, HOUR_PX / 2);
-        h += '<div class="tev' + (hgt < 40 ? ' short' : '') + '" style="top:' + top + 'px;height:' + hgt + 'px;left:' + (p.col * 100 / p.cols) + '%;width:calc(' + (100 / p.cols) + '% - 2px)">' + chip(p.o) + '</div>';
+        h += '<div class="tev' + (hgt < 40 ? ' short' : '') + '" style="top:' + top + 'px;height:' + hgt + 'px;left:' + (p.col * 100 / p.cols) + '%;width:calc(' + (100 / p.cols) + '% - 2px)">' + chip(p.o) + (editable(p.o) ? '<span class="tresize" data-resize="' + esc(p.o.key) + '" aria-hidden="true" title="Drag to change the end"></span>' : '') + '</div>';
       }
       h += '</div>';
     }
@@ -167,7 +169,7 @@
     if (!root) return;
     if (st.where === 'hearth' && st.hearth) return drawHearth();
     const keepScroll = $('.tscroll', root) ? $('.tscroll', root).scrollTop : null;
-    root.innerHTML = '<div class="calwrap' + (st.side ? '' : ' noside') + (st.agenda ? '' : ' noagenda') + (overlay() ? ' over' : '') + '" data-cal data-view="' + st.view + '">' +
+    root.innerHTML = '<div class="sr" role="status" aria-live="polite" id="calannounce"></div><div class="calwrap' + (st.side ? '' : ' noside') + (st.agenda ? '' : ' noagenda') + (overlay() ? ' over' : '') + '" data-cal data-view="' + st.view + '">' +
       '<header class="calbar"><button class="iconbtn" data-side aria-label="Show or hide the calendar list" aria-expanded="' + st.side + '">&#9776;</button><h1>Calendar</h1>' + whereSwitch() +
       '<button class="flink todaylink" data-today>Today</button><span class="stepper"><button class="iconbtn" data-step="-1" aria-label="Previous ' + st.view + '">&lsaquo;</button><button class="iconbtn" data-step="1" aria-label="Next ' + st.view + '">&rsaquo;</button></span>' +
       '<span class="pickmy"><select data-pickm aria-label="Month">' + MONTHS.map((m, i) => '<option value="' + i + '"' + (i === st.date.getMonth() ? ' selected' : '') + '>' + m + '</option>').join('') + '</select><select data-picky aria-label="Year">' + Array.from({ length: 21 }, (_, i) => st.date.getFullYear() - 10 + i).map(y => '<option' + (y === st.date.getFullYear() ? ' selected' : '') + '>' + y + '</option>').join('') + '</select></span>' +
@@ -282,7 +284,7 @@
 
   function onClick(e) {
     let b;
-    if ((b = e.target.closest('[data-ev]'))) { const o = find(b.dataset.ev); if (o) openEvent(o); return; }
+    if ((b = e.target.closest('[data-ev]'))) { if (st.dragged) { st.dragged = false; return; } const o = find(b.dataset.ev); if (o) openEvent(o); return; }
     if ((b = e.target.closest('[data-goday]'))) { e.preventDefault(); st.date = parseYmd(b.dataset.goday); if (b.matches('.cnum, .cmore, .thead')) { st.view = 'day'; try { localStorage.setItem('halyard.cal.view', 'day'); } catch (x) { /* storage may be off */ } } return load(); }
     if ((b = e.target.closest('[data-mini]'))) { const d = st.date; return setDate(new Date(d.getFullYear(), d.getMonth() + +b.dataset.mini, 1)); }
     if ((b = e.target.closest('[data-where]'))) { st.where = b.dataset.where; return draw(); }
@@ -339,6 +341,98 @@
     else if (k === 'c') eventDialog(null);
     else return;
     e.preventDefault();
+  });
+
+
+  // ---- drag to move and resize, and the same by keyboard
+  const SNAP = 15; // minutes
+  const fmtIso = d => d.toISOString();
+  const announce = t => { const a = $('#calannounce', root); if (a) { a.textContent = ''; setTimeout(() => { a.textContent = t; }, 30); } };
+  const compact = d => d.getUTCFullYear() + z(d.getUTCMonth() + 1) + z(d.getUTCDate()) + 'T' + z(d.getUTCHours()) + z(d.getUTCMinutes()) + z(d.getUTCSeconds()) + 'Z';
+  const sameKey = (id, o) => o.id === id;
+  async function doMove(o, scope, s, e, undo) {
+    const body = { key: o.key, scope, allDay: o.allDay, start: o.allDay ? ymd(s) : fmtIso(s), end: o.allDay ? ymd(e) : fmtIso(e) };
+    try {
+      const r = await api('cal/event/move', body);
+      const back = o.allDay ? { start: ymd(o.s), end: ymd(o.e) } : { start: fmtIso(o.s), end: fmtIso(o.e) };
+      const undoKey = !o.repeats ? o.key : scope === 'this' ? o.key : r.id + '#' + compact(s);
+      await load();
+      announce(t('Moved {x} to {y}', { x: o.title, y: o.allDay ? fullDate(s) : fullDate(s) + ', ' + clock(s) }));
+      if (!undo) toast(t('Moved "{x}"', { x: o.title }), { action: { label: t('Undo'), fn: async () => { try { await api('cal/event/move', Object.assign({ key: undoKey, scope: scope === 'following' ? 'all' : scope, allDay: o.allDay }, back)); await load(); } catch (x) { toast(x.message, { err: true }); } } } });
+      const again = $('[data-ev][data-at="' + s.getTime() + '"]', root); if (again && kbd) again.focus();
+    } catch (x) { toast(x.message, { err: true }); await load(); }
+  }
+  let kbd = false;
+  function commitMove(o, s, e) {
+    if (+s === +o.s && +e === +o.e) return;
+    if (o.repeats) scopeDialog(t('Move "{x}"', { x: o.title }), t('Move'), sc => doMove(o, sc, s, e)); else doMove(o, 'this', s, e);
+  }
+  // the drag itself
+  let drag = null;
+  function startDrag(ev, o, mode, el) {
+    const cols = $$('.tcol', root).map(c => ({ el: c, r: c.getBoundingClientRect(), day: parseYmd(c.dataset.day) }));
+    drag = { o, mode, el, x0: ev.clientX, y0: ev.clientY, cols, cells: $$('td[data-day]', root).map(c => ({ el: c, r: c.getBoundingClientRect(), day: parseYmd(c.dataset.day) })), moved: false, pid: ev.pointerId, dm: 0, dd: 0 };
+    try { el.setPointerCapture(ev.pointerId); } catch (x) { /* a pointer that cannot be captured still drags */ }
+  }
+  root_on('pointerdown', e => {
+    if (e.button !== 0 || !root || H.tools.current() !== 'calendar') return;
+    const rz = e.target.closest('[data-resize]'), chipEl = e.target.closest('[data-ev][data-edit]');
+    const key = rz ? rz.dataset.resize : chipEl && chipEl.dataset.ev; const o = key && find(key); if (!o) return;
+    const go = () => startDrag(e, o, rz ? 'resize' : 'move', rz || chipEl);
+    if (e.pointerType === 'touch') { drag = null; const tm = setTimeout(go, 400); const cancel = () => { clearTimeout(tm); document.removeEventListener('pointerup', cancel); document.removeEventListener('pointermove', cancelMove); }; const cancelMove = ev2 => { if (Math.hypot(ev2.clientX - e.clientX, ev2.clientY - e.clientY) > 8) cancel(); }; document.addEventListener('pointerup', cancel); document.addEventListener('pointermove', cancelMove); return; }
+    go();
+  });
+  function root_on(type, fn) { document.addEventListener(type, e => { if (root && root.contains(e.target)) fn(e); else if (drag && (type === 'pointermove' || type === 'pointerup' || type === 'pointercancel')) fn(e); }, true); }
+  root_on('pointermove', e => {
+    if (!drag || e.pointerId !== drag.pid) return;
+    const dx = e.clientX - drag.x0, dy = e.clientY - drag.y0;
+    if (!drag.moved && Math.hypot(dx, dy) < 4) return;
+    if (!drag.moved) { drag.moved = true; drag.el.closest('.tev, td, .tallday') && drag.el.closest('.tev, td, .tallday').classList.add('dragging'); document.body.classList.add('caldragging'); }
+    const hourly = !!$('.tgrid', root) && !drag.o.allDay && !drag.o.multi;
+    if (hourly) {
+      drag.dm = Math.round(dy / HOUR_PX * 60 / SNAP) * SNAP;
+      const col = drag.cols.find(c => e.clientX >= c.r.left && e.clientX < c.r.right), from = drag.cols.find(c => drag.o.s >= c.day && drag.o.s < addDays(c.day, 1));
+      drag.dd = drag.mode === 'move' && col && from ? Math.round((col.day - from.day) / 864e5) : 0;
+      const box = drag.el.closest('.tev');
+      if (box) box.style.transform = drag.mode === 'move' ? 'translate(' + (col && from ? col.r.left - from.r.left : 0) + 'px,' + drag.dm / 60 * HOUR_PX + 'px)' : '';
+      if (box && drag.mode === 'resize') { box.style.height = Math.max(HOUR_PX / 4, (drag.o.e - drag.o.s) / 60000 / 60 * HOUR_PX + drag.dm / 60 * HOUR_PX) + 'px'; }
+    } else {
+      const cell = drag.cells.find(c => e.clientX >= c.r.left && e.clientX < c.r.right && e.clientY >= c.r.top && e.clientY < c.r.bottom);
+      const colAll = drag.cols.find(c => e.clientX >= c.r.left && e.clientX < c.r.right);
+      const target = cell ? cell.day : colAll ? colAll.day : null;
+      drag.dd = target ? Math.round((target - day0(drag.o.s)) / 864e5) : 0; drag.dm = 0;
+      $$('.droptarget', root).forEach(x => x.classList.remove('droptarget')); if (cell) cell.el.classList.add('droptarget');
+    }
+  });
+  const endDrag = commit => {
+    if (!drag) return;
+    const d = drag; drag = null;
+    document.body.classList.remove('caldragging');
+    $$('.droptarget, .dragging', root).forEach(x => x.classList.remove('droptarget', 'dragging'));
+    if (!d.moved) return;
+    st.dragged = true; setTimeout(() => { st.dragged = false; }, 50);
+    const box = d.el.closest('.tev'); if (box) { box.style.transform = ''; }
+    if (!commit) return load();
+    let s = new Date(d.o.s), e = new Date(d.o.e);
+    if (d.mode === 'resize') { e = new Date(e.getTime() + d.dm * 60000); if (e <= s) e = new Date(s.getTime() + SNAP * 60000); }
+    else if (d.o.allDay) { s = addDays(s, d.dd); e = addDays(e, d.dd); }
+    else { s = new Date(addDays(s, d.dd).getTime() + d.dm * 60000); e = new Date(addDays(e, d.dd).getTime() + d.dm * 60000); }
+    if (+s === +d.o.s && +e === +d.o.e) return load();
+    commitMove(d.o, s, e);
+  };
+  root_on('pointerup', e => { if (drag && e.pointerId === drag.pid) endDrag(true); });
+  root_on('pointercancel', e => { if (drag && e.pointerId === drag.pid) endDrag(false); });
+  document.addEventListener('keydown', e => {
+    if (!root || H.tools.current() !== 'calendar' || !e.shiftKey || e.ctrlKey || e.metaKey) return;
+    const b = e.target.closest && e.target.closest('[data-ev][data-edit]'); if (!b || !root.contains(b)) return;
+    const o = find(b.dataset.ev); if (!o) return;
+    let s = new Date(o.s), en = new Date(o.e);
+    const k = e.key;
+    if (e.altKey && (k === 'ArrowUp' || k === 'ArrowDown') && !o.allDay) { en = new Date(en.getTime() + (k === 'ArrowDown' ? 1 : -1) * SNAP * 60000); if (en <= s) return; }
+    else if (!e.altKey && (k === 'ArrowUp' || k === 'ArrowDown') && !o.allDay) { const d = (k === 'ArrowDown' ? 1 : -1) * SNAP * 60000; s = new Date(+s + d); en = new Date(+en + d); }
+    else if (!e.altKey && (k === 'ArrowLeft' || k === 'ArrowRight')) { const n = k === 'ArrowRight' ? 1 : -1; s = addDays(s, n); en = addDays(en, n); }
+    else return;
+    e.preventDefault(); kbd = true; commitMove(o, s, en);
   });
 
   H.calendar = { state: st, reload: load };

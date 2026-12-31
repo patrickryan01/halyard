@@ -404,6 +404,9 @@ func applyAll(e *Event, p Patch, original time.Time, d time.Duration) {
 	p.apply(e)
 	if p.Start != nil {
 		shift := p.Start.Sub(original)
+		if e.Rule != "" && p.Rule == nil {
+			e.Rule = shiftRule(e.Rule, *p.Start, original, e.loc())
+		}
 		e.Start = e.Start.Add(shift)
 		e.End = e.Start.Add(d)
 		for i := range e.Skips {
@@ -492,4 +495,63 @@ func DueReminders(events []Event, from, to time.Time) []Reminder {
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].At.Before(out[j].At) })
 	return out
+}
+
+var dayCodes = []string{"SU", "MO", "TU", "WE", "TH", "FR", "SA"}
+
+// shiftRule keeps a repeat on the days its event was moved to: a weekly event moved from Tuesday to Wednesday repeats on Wednesdays, a monthly
+// one moved to the 12th repeats on the 12th, and one kept on "the second Tuesday" is kept on the new day's place in its month. A rule with
+// none of these (daily, yearly, an interval only) already follows the start.
+func shiftRule(rule string, to, from time.Time, loc *time.Location) string {
+	toL, fromL := to.In(loc), from.In(loc)
+	days := int(time.Date(toL.Year(), toL.Month(), toL.Day(), 0, 0, 0, 0, time.UTC).Sub(time.Date(fromL.Year(), fromL.Month(), fromL.Day(), 0, 0, 0, 0, time.UTC)) / (24 * time.Hour))
+	if days == 0 {
+		return rule
+	}
+	parts := strings.Split(strings.TrimPrefix(rule, "RRULE:"), ";")
+	monthly := false
+	for _, p := range parts {
+		if p == "FREQ=MONTHLY" {
+			monthly = true
+		}
+	}
+	for i, p := range parts {
+		switch {
+		case strings.HasPrefix(p, "BYMONTHDAY=") && monthly:
+			parts[i] = "BYMONTHDAY=" + itoa(toL.Day())
+		case strings.HasPrefix(p, "BYDAY="):
+			var out []string
+			for _, d := range strings.Split(p[6:], ",") {
+				n := 0
+				code := d
+				if len(d) > 2 {
+					code = d[len(d)-2:]
+					if monthly {
+						n = (toL.Day()-1)/7 + 1
+						if toL.AddDate(0, 0, 7).Month() != toL.Month() {
+							n = -1
+						}
+						out = append(out, signed(n)+dayCodes[toL.Weekday()])
+						continue
+					}
+				}
+				at := 0
+				for j, c := range dayCodes {
+					if c == code {
+						at = j
+					}
+				}
+				out = append(out, dayCodes[((at+days)%7+7)%7])
+			}
+			parts[i] = "BYDAY=" + strings.Join(out, ",")
+		}
+	}
+	return strings.Join(parts, ";")
+}
+
+func signed(n int) string {
+	if n < 0 {
+		return "-" + itoa(-n)
+	}
+	return itoa(n)
 }

@@ -196,3 +196,29 @@ func TestDueRemindersFireOncePerOccurrence(t *testing.T) {
 		t.Fatal("a removed event reminds nobody")
 	}
 }
+
+func TestMovingASeriesAcrossDaysMovesItsRepeatDays(t *testing.T) {
+	e := weekly(t) // Mondays
+	l := ny(t)
+	tue := e.Start.AddDate(0, 0, 1)
+	r, err := Edit(e, e.Start, ScopeAll, Patch{Start: &tue}, time.Now())
+	if err != nil || !strings.Contains(r[0].Rule, "BYDAY=TU") {
+		t.Fatalf("%v %q", err, r[0].Rule)
+	}
+	os, _ := r[0].Expand(time.Date(2026, 3, 1, 0, 0, 0, 0, l), time.Date(2026, 3, 31, 0, 0, 0, 0, l))
+	if len(os) != 4 || os[0].Start.In(l).Day() != 3 {
+		t.Fatalf("Tuesdays now: %d %v", len(os), os)
+	}
+	m := Event{ID: "m", Start: time.Date(2026, 3, 10, 9, 0, 0, 0, l), End: time.Date(2026, 3, 10, 10, 0, 0, 0, l), TZ: l.String(), Rule: "FREQ=MONTHLY;BYDAY=2TU"}
+	w := m.Start.AddDate(0, 0, 1)
+	r, _ = Edit(m, m.Start, ScopeAll, Patch{Start: &w}, time.Now())
+	if !strings.Contains(r[0].Rule, "BYDAY=2WE") {
+		t.Fatalf("the second Wednesday: %q", r[0].Rule)
+	}
+	d := Event{ID: "d", Start: time.Date(2026, 3, 12, 9, 0, 0, 0, l), End: time.Date(2026, 3, 12, 10, 0, 0, 0, l), TZ: l.String(), Rule: "FREQ=MONTHLY;BYMONTHDAY=12"}
+	w = d.Start.AddDate(0, 0, 2)
+	r, _ = Edit(d, d.Start, ScopeAll, Patch{Start: &w}, time.Now())
+	if !strings.Contains(r[0].Rule, "BYMONTHDAY=14") {
+		t.Fatalf("the 14th: %q", r[0].Rule)
+	}
+}

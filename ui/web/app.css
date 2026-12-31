@@ -458,3 +458,13 @@ body.hasrail #app{margin-left:64px;height:100%}
   .thead.on b{padding:1px 7px;line-height:1.3}
   .tlabel,.tallday{top:46px}
 }
+/* drag and resize */
+.tev{touch-action:pan-y}
+.tev .cev[data-edit],.ccell .cev[data-edit]{cursor:grab}
+.tresize{position:absolute;left:0;right:0;bottom:0;height:7px;cursor:ns-resize;z-index:3;touch-action:none}
+.tresize::after{content:"";display:block;margin:2px auto 0;width:22px;height:2px;border-radius:2px;background:var(--text);opacity:0}
+.tev:hover .tresize::after,.tev:focus-within .tresize::after{opacity:.4}
+.tev.dragging{z-index:20;opacity:.85;box-shadow:0 6px 18px rgba(0,0,0,.35);cursor:grabbing}
+.ccell.droptarget,.tcol.droptarget{outline:2px solid var(--accent);outline-offset:-2px;background:var(--accent-soft)}
+body.caldragging{user-select:none;cursor:grabbing}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}

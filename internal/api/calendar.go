@@ -251,6 +251,13 @@ func (s *Server) calendarRoutes(h func(string, func(http.ResponseWriter, *http.R
 	h("POST /api/cal/event/save", call(s, func(ctx context.Context, in eventIn) (any, error) {
 		return s.saveEvent(in)
 	}))
+	// Drag and resize: only the time changes. Nothing else of the event, its repeat included, is sent or touched.
+	h("POST /api/cal/event/move", call(s, func(ctx context.Context, in struct {
+		Key, Scope, Start, End string
+		AllDay                 bool
+	}) (any, error) {
+		return s.moveEvent(in.Key, in.Scope, in.Start, in.End, in.AllDay)
+	}))
 	h("POST /api/cal/event/remove", call(s, func(ctx context.Context, in struct{ Key, Scope string }) (any, error) {
 		id, orig, rep := localcal.SplitKey(in.Key)
 		e, ok := s.Eng.St.CalendarEvent(id)
@@ -561,4 +568,41 @@ func cleanReminders(in []int) []int {
 		out = append(out, m)
 	}
 	return out
+}
+
+// moveEvent changes when one occurrence, the following ones or all of an event happen. start and end are RFC 3339 instants; for an all day
+// event they are dates and end is the day after the last day. It answers with what a window needs to put the change back.
+func (s *Server) moveEvent(key, scope, startS, endS string, allDay bool) (any, error) {
+	id, orig, rep := localcal.SplitKey(key)
+	e, ok := s.Eng.St.CalendarEvent(id)
+	if !ok {
+		return nil, localcal.ErrNoEvent
+	}
+	if e.AllDay != allDay {
+		return nil, errors.New("Changing between all day and timed is done in the change box.")
+	}
+	cs, _ := s.calendars()
+	if c, ok := findCal(cs, e.Calendar); ok && c.Source == "holiday" {
+		return nil, errors.New("Holidays are built in and cannot be changed.")
+	}
+	start, err := parseWhen(startS, allDay, time.Local)
+	if err != nil {
+		return nil, errors.New("The new start is not a date and time.")
+	}
+	end, err := parseWhen(endS, allDay, time.Local)
+	if err != nil || !end.After(start) {
+		return nil, errors.New("The event has to end after it starts.")
+	}
+	if !rep {
+		orig = e.Start
+	}
+	es, err := localcal.Edit(e, orig, localcal.ParseScope(scope), localcal.Patch{Start: &start, End: &end}, time.Now())
+	if err != nil {
+		return nil, err
+	}
+	if err := s.putEvents(es...); err != nil {
+		return nil, err
+	}
+	last := es[len(es)-1]
+	return map[string]any{"ok": true, "id": last.ID, "repeats": last.Rule != "", "scope": string(localcal.ParseScope(scope))}, nil
 }

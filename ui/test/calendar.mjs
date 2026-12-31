@@ -23,6 +23,7 @@ const shot = async n => { if (process.env.SHOTS) await pg.screenshot({ path: pat
 const z = n => String(n).padStart(2, '0');
 const now = new Date();
 const ym = now.getFullYear() + '-' + z(now.getMonth() + 1);
+const day = d => ym + '-' + z(d);
 const at = (d, hm) => ym + '-' + z(d) + 'T' + hm;
 const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
 const call = (path, body) => pg.evaluate(([a, c]) => api(a, c), [path, body]);
@@ -59,6 +60,38 @@ await shot('cal-week-light');
 await pg.evaluate(() => document.documentElement.dataset.theme = 'dark'); await shot('cal-week-dark'); await pg.evaluate(() => document.documentElement.dataset.theme = 'light');
 await pg.evaluate(y => { H.calendar.state.date = new Date(+y.slice(0, 4), +y.slice(5, 7) - 1, 8); H.calendar.reload(); }, ym); await idle(pg);
 await shot('cal-week-d8-light');
+
+// drag, resize and the keyboard (week of the 8th: the Monday standup, the Tuesday visits)
+const evs = async () => call('cal/events?from=' + encodeURIComponent(new Date(now.getFullYear(), now.getMonth(), 1).toISOString()) + '&to=' + encodeURIComponent(new Date(now.getFullYear(), now.getMonth() + 1, 1).toISOString()));
+const one = async t => (await evs()).filter(o => o.title === t);
+const mon = pg.locator('.tcol[data-day="' + day(7) + '"] .cev', { hasText: 'Line 3 standup' });
+const mb = await mon.boundingBox(); const tue = await pg.locator('.tcol[data-day="' + day(8) + '"]').boundingBox();
+await pg.mouse.move(mb.x + 10, mb.y + 6); await pg.mouse.down(); await pg.mouse.move(tue.x + 30, mb.y + 6 + 48, { steps: 10 });
+await shot('cal-drag-week'); await pg.mouse.up();
+await pg.waitForSelector('.scope'); await shot('cal-drag-scope'); await pg.click('[data-go]'); await idle(pg);
+let st1 = (await one('Line 3 standup')).filter(o => o.start.startsWith(day(7)) || o.start.startsWith(day(8)));
+must(st1.some(o => o.start.startsWith(day(8)) && o.start.includes('T10:00')) && !st1.some(o => o.start.startsWith(day(7))), 'dragging one repeat to Tuesday an hour later moves only that one: ' + JSON.stringify(st1.map(o => o.start)));
+await pg.click('#toasts button:has-text("Undo")'); await idle(pg);
+st1 = (await one('Line 3 standup')).filter(o => o.start.startsWith(day(7)) || o.start.startsWith(day(8)));
+must(st1.some(o => o.start.startsWith(day(7)) && o.start.includes('T09:00')) && !st1.some(o => o.start.startsWith(day(8))), 'Undo puts the repeat back: ' + JSON.stringify(st1.map(o => o.start)));
+// resize: the safety walk's end goes an hour later
+const walk = (await one('Safety walk'))[0]; const wend = walk.end;
+const rz = await pg.locator('[data-resize="' + walk.key + '"]').boundingBox();
+await pg.mouse.move(rz.x + rz.width / 2, rz.y + 3); await pg.mouse.down(); await pg.mouse.move(rz.x + rz.width / 2, rz.y + 3 + 48, { steps: 8 }); await pg.mouse.up(); await idle(pg);
+const walk2 = (await one('Safety walk'))[0];
+must(new Date(walk2.end) - new Date(wend) === 3600e3 && walk2.start === walk.start, 'stretching the bottom edge moves the end an hour and leaves the start: ' + walk.end + ' to ' + walk2.end);
+// the keyboard does the same: shift and the arrow keys
+const qr = (await one('Quote review'))[0];
+await pg.locator('.tev [data-ev="' + qr.key + '"]').focus(); await pg.keyboard.press('Shift+ArrowDown'); await idle(pg);
+const qr2 = (await one('Quote review'))[0];
+must(new Date(qr2.start) - new Date(qr.start) === 15 * 60e3, 'Shift and the down arrow moves a quarter hour later: ' + qr.start + ' to ' + qr2.start);
+await pg.waitForFunction(() => (document.getElementById('calannounce') || {}).textContent.includes('Moved Quote review'), null, { timeout: 3000 }).catch(() => {});
+must((await pg.locator('#calannounce').textContent()).includes('Moved Quote review'), 'a screen reader is told what moved');
+await pg.locator('.tev [data-ev]').filter({ hasText: 'Quote review' }).focus(); await pg.keyboard.press('Alt+Shift+ArrowDown'); await idle(pg);
+const qr3 = (await one('Quote review'))[0];
+must(new Date(qr3.end) - new Date(qr2.end) === 15 * 60e3 && qr3.start === qr2.start, 'Alt, Shift and the down arrow stretches the end a quarter hour');
+// a holiday has no handle and cannot be dragged
+must(await pg.locator('.cev.hol[data-edit]').count() === 0, 'holidays are not draggable');
 await pg.click('button[data-view=day]'); await pg.waitForSelector('[data-grid=day]'); await idle(pg);
 await shot('cal-day-light');
 await pg.click('button[data-view=month]'); await idle(pg);
@@ -70,6 +103,14 @@ await pg.fill('[data-form] [name=start]', at(5, '13:00')); await pg.fill('[data-
 await shot('cal-add');
 await pg.click('[data-form] button[type=submit]'); await idle(pg);
 must(await pg.locator('.cev', { hasText: 'Calibrate the scale' }).count() === 1, 'the new event is on the calendar');
+
+// drag in the month: the new event goes to another day and keeps its time
+await pg.click('button[data-view=month]'); await idle(pg);
+const cb = await pg.locator('[data-grid=month] .cev', { hasText: 'Calibrate the scale' }).boundingBox(); const tb = await pg.locator('td[data-day="' + day(9) + '"]').boundingBox();
+await pg.mouse.move(cb.x + 10, cb.y + 6); await pg.mouse.down(); await pg.mouse.move(tb.x + 30, tb.y + 40, { steps: 10 }); await shot('cal-drag-month'); await pg.mouse.up(); await idle(pg);
+must(await pg.locator('td[data-day="' + day(9) + '"] .cev', { hasText: 'Calibrate the scale' }).count() === 1, 'dragging a month chip to another day moves the event');
+const moved = (await call('cal/events?from=' + encodeURIComponent(new Date(now.getFullYear(), now.getMonth(), 1).toISOString()) + '&to=' + encodeURIComponent(new Date(now.getFullYear(), now.getMonth() + 1, 1).toISOString()))).find(o => o.title === 'Calibrate the scale');
+must(moved.start.includes('T13:00'), 'it keeps its time of day: ' + moved.start);
 
 // delete one repeat of the meeting: only that day goes
 const before = await pg.locator('[data-grid=month] .cev', { hasText: 'Line 3 standup' }).count();

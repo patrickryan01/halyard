@@ -157,3 +157,43 @@ func TestRemindersRingOnce(t *testing.T) {
 		t.Fatalf("%d %s", code, b)
 	}
 }
+
+// Dragging an event changes its time and nothing else: a repeat survives, "this" moves one day, "all" moves the series, and a holiday cannot move.
+func TestMoveKeepsEverythingButTheTime(t *testing.T) {
+	s, _ := newServer(t)
+	code, b := calDo(t, s, "POST", "/api/cal/event/save", `{"title":"Standup","notes":"bring the log","start":"2027-03-02T09:00:00Z","end":"2027-03-02T09:30:00Z","tz":"UTC","repeat":{"freq":"weekly","end":"after","count":4}}`)
+	if code != 200 {
+		t.Fatalf("%d %s", code, b)
+	}
+	q := "/api/cal/events?from=2027-03-01T00:00:00Z&to=2027-04-30T00:00:00Z"
+	var os []struct {
+		Key, Title, Start, Notes, Repeats string
+	}
+	_, b = calDo(t, s, "GET", q, "")
+	_ = json.Unmarshal(b, &os)
+	if len(os) != 4 {
+		t.Fatalf("%d", len(os))
+	}
+	if code, b = calDo(t, s, "POST", "/api/cal/event/move", `{"key":"`+os[1].Key+`","scope":"this","start":"2027-03-10T11:00:00Z","end":"2027-03-10T11:30:00Z"}`); code != 200 {
+		t.Fatalf("%d %s", code, b)
+	}
+	_, b = calDo(t, s, "GET", q, "")
+	_ = json.Unmarshal(b, &os)
+	if len(os) != 4 || os[1].Start != "2027-03-10T11:00:00Z" || os[1].Notes != "bring the log" || os[0].Start != "2027-03-02T09:00:00Z" || os[2].Repeats == "" {
+		t.Fatalf("only the second one moves: %+v", os)
+	}
+	if code, b = calDo(t, s, "POST", "/api/cal/event/move", `{"key":"`+os[0].Key+`","scope":"all","start":"2027-03-03T09:00:00Z","end":"2027-03-03T09:30:00Z"}`); code != 200 {
+		t.Fatalf("%d %s", code, b)
+	}
+	_, b = calDo(t, s, "GET", q, "")
+	_ = json.Unmarshal(b, &os)
+	if len(os) != 4 || os[0].Start != "2027-03-03T09:00:00Z" || os[2].Start != "2027-03-17T09:00:00Z" {
+		t.Fatalf("the series moves a day: %+v", os)
+	}
+	if code, _ = calDo(t, s, "POST", "/api/cal/event/move", `{"key":"hol:us:2027-07-04","scope":"all","start":"2027-07-05","end":"2027-07-06","allDay":true}`); code == 200 {
+		t.Fatal("a holiday cannot be moved")
+	}
+	if code, _ = calDo(t, s, "POST", "/api/cal/event/move", `{"key":"`+os[0].Key+`","scope":"all","start":"2027-03-03T10:00:00Z","end":"2027-03-03T09:00:00Z"}`); code == 200 {
+		t.Fatal("an event cannot end before it starts")
+	}
+}
