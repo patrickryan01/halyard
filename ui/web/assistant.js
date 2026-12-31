@@ -74,7 +74,7 @@ H.assistant = (function () {
   function toggle(on) {
     open = on === undefined ? !open : on;
     const p = ensurePanel(); p.hidden = !open; document.body.classList.toggle('asst-open', open);
-    if (open) { intro(); setTimeout(() => $('#asst-in', p).focus(), 0); }
+    if (open) { $('#asst-in', p).placeholder = t(W().placeholder); intro(); setTimeout(() => $('#asst-in', p).focus(), 0); }
   }
 
   async function run(prompt) {
