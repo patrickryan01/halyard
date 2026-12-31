@@ -6,7 +6,9 @@ import (
 	"encoding/hex"
 	"errors"
 	"io"
+	"log"
 	"net/http"
+	"path/filepath"
 	"strconv"
 	"sync"
 
@@ -54,6 +56,7 @@ func (s *Server) defaultAppRoutes(h func(string, func(http.ResponseWriter, *http
 			fail(w, 404, errors.New("that PDF is not open"))
 			return
 		}
+		log.Printf("the page read the PDF %s", filepath.Base(p.(string)))
 		w.Header().Set("Content-Type", "application/pdf")
 		http.ServeFile(w, r, p.(string))
 	})

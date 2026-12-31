@@ -15,7 +15,6 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-	"sync"
 
 	"github.com/wailsapp/wails/v2"
 	"github.com/wailsapp/wails/v2/pkg/options"
@@ -125,37 +124,36 @@ func main() {
 			}
 		}
 	}
-	// on a Mac the files and links arrive as events, possibly before the window is up: they wait until the page says it is ready
-	var early struct {
-		sync.Mutex
-		files  []string
-		mailto string
-	}
-	macFile := func(p string) {
-		if ctx == nil {
-			early.Lock()
-			early.files = append(early.files, p)
-			early.Unlock()
-			return
-		}
+	// on a Mac the files and links arrive as events at any moment, including before the page is up: they wait until the page says it is ready
+	var held pending
+	deliver := func(files, mails []string) {
+		log.Printf("handed to the page: %d files, %d links", len(files), len(mails))
 		runtime.WindowUnminimise(ctx)
 		runtime.Show(ctx)
-		openFiles([]string{p})
+		if len(files) > 0 {
+			openFiles(files)
+		}
+		for _, m := range mails {
+			runtime.EventsEmit(ctx, "mailto", m)
+		}
+	}
+	macFile := func(p string) {
+		if held.file(p) {
+			log.Printf("a file from Finder waits for the page: %s", filepath.Base(p))
+			return
+		}
+		deliver([]string{p}, nil)
 	}
 	macURL := func(u string) {
 		m := mailtoArg([]string{u})
 		if m == "" {
 			return
 		}
-		if ctx == nil {
-			early.Lock()
-			early.mailto = m
-			early.Unlock()
+		if held.mail(m) {
+			log.Printf("a link from Finder waits for the page")
 			return
 		}
-		runtime.WindowUnminimise(ctx)
-		runtime.Show(ctx)
-		runtime.EventsEmit(ctx, "mailto", m)
+		deliver(nil, []string{m})
 	}
 	wvDir, err := webviewDir()
 	if err != nil {
@@ -224,18 +222,15 @@ func main() {
 					}
 				}
 			}()
+			// the page says ready after every load and unready as it goes, so a reload never loses a file or a link
 			runtime.EventsOn(c, "ready", func(...interface{}) {
-				early.Lock()
-				files, m := early.files, early.mailto
-				early.files, early.mailto = nil, ""
-				early.Unlock()
-				if len(files) > 0 {
-					openFiles(files)
-				}
-				if m != "" {
-					runtime.EventsEmit(c, "mailto", m)
+				files, mails := held.markReady()
+				log.Printf("the page is ready, %d files and %d links were waiting", len(files), len(mails))
+				if len(files)+len(mails) > 0 {
+					deliver(files, mails)
 				}
 			})
+			runtime.EventsOn(c, "unready", func(...interface{}) { held.markUnready() })
 			if len(fileArgs(os.Args[1:])) > 0 {
 				runtime.EventsOn(c, "ready", func(...interface{}) { openFiles(os.Args[1:]) })
 			}
