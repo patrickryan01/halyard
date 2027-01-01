@@ -147,7 +147,7 @@ fun MonthView(date: LocalDate, occ: List<Occ>, picked: LocalDate, wide: Boolean,
             for (i in 0 until 7) Text(start.plusDays(i.toLong()).dayOfWeek.getDisplayName(DowStyle.SHORT, Locale.getDefault()), Modifier.weight(1f).padding(vertical = 4.dp),
                 style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
         }
-        Column(if (wide) Modifier.weight(1f) else Modifier.height(6 * 52.dp)) {
+        Column(if (wide) Modifier.weight(1f) else Modifier.height((6 * 52).dp)) {
             for (w in 0 until 6) Row(Modifier.fillMaxWidth().weight(1f)) {
                 for (i in 0 until 7) {
                     val d = start.plusDays((w * 7 + i).toLong())
