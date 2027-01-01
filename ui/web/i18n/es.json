@@ -912,5 +912,9 @@
 "{x} components": "{x} componentes",
 "{x} is in the trash.": "{x} está en la papelera.",
 "{x} to {y}": "{x} a {y}",
-"{x}: sign in again to get new mail.": "{x}: inicie sesión de nuevo para recibir correo nuevo."
+"{x}: sign in again to get new mail.": "{x}: inicie sesión de nuevo para recibir correo nuevo.",
+"Write messages as": "Escribir mensajes como",
+"Rich text": "Texto enriquecido",
+"Plain text": "Texto sin formato",
+"Play a sound with desktop notifications": "Reproducir un sonido con las notificaciones de escritorio"
 }

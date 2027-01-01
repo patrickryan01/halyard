@@ -912,5 +912,9 @@
 "{x} components": "{x} مكوّنات",
 "{x} is in the trash.": "{x} في سلة المهملات.",
 "{x} to {y}": "{x} إلى {y}",
-"{x}: sign in again to get new mail.": "{x}: سجّل الدخول مرة أخرى لتلقي البريد الجديد."
+"{x}: sign in again to get new mail.": "{x}: سجّل الدخول مرة أخرى لتلقي البريد الجديد.",
+"Write messages as": "كتابة الرسائل بصيغة",
+"Rich text": "نص منسق",
+"Plain text": "نص عادي",
+"Play a sound with desktop notifications": "تشغيل صوت مع إشعارات سطح المكتب"
 }

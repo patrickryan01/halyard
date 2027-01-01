@@ -912,5 +912,9 @@
 "{x} components": "{x} komponenter",
 "{x} is in the trash.": "{x} ligger i papirkurven.",
 "{x} to {y}": "{x} til {y}",
-"{x}: sign in again to get new mail.": "{x}: logg inn igjen for å få ny e-post."
+"{x}: sign in again to get new mail.": "{x}: logg inn igjen for å få ny e-post.",
+"Write messages as": "Skriv meldinger som",
+"Rich text": "Rik tekst",
+"Plain text": "Ren tekst",
+"Play a sound with desktop notifications": "Spill av en lyd med skrivebordsvarsler"
 }

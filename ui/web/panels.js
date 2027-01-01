@@ -28,6 +28,8 @@ H.generalDialog = function () {
     '<label><input type="checkbox" id="g_min" style="width:auto"> Start hidden in the notification area</label>' +
     '<label><input type="checkbox" id="g_sign" style="width:auto"> Sign every message I send when I have a key</label>' +
     '<label><input type="checkbox" id="g_enc" style="width:auto"> Encrypt when I have a key for every recipient</label>' +
+    lbl('Write messages as', '<select id="g_fmt">' + opt('html', s.composeFormat, 'Rich text') + opt('plain', s.composeFormat, 'Plain text') + '</select>') +
+    '<label><input type="checkbox" id="g_snd" style="width:auto"> Play a sound with desktop notifications</label>' +
     lbl('Protect messages with', '<select id="g_prot">' + opt('pgp', s.defaultProtect, 'OpenPGP') + opt('smime', s.defaultProtect, 'S/MIME') + '</select>') +
     '<div id="g_upd" class="pill"></div><button class="btn" id="g_chk" style="justify-self:start">Check for updates</button></div><div class="btns"><button class="btn" data-close>Cancel</button><button class="btn primary" id="g_save">Save</button></div>', el => {
     $('#g_chk', el).onclick = async () => {
@@ -40,12 +42,12 @@ H.generalDialog = function () {
       } catch (e) { out.textContent = e.message; }
     };
     $('#g_conv', el).checked = s.conversations !== 'false'; $('#g_spell', el).checked = s.spellcheck !== 'false'; $('#g_arch', el).checked = s.archiveAfterReply === 'true';
-    $('#g_tray', el).checked = s.tray !== 'false'; $('#g_min', el).checked = s.startMinimized === 'true'; $('#g_sign', el).checked = s.signAll === 'true'; $('#g_enc', el).checked = s.encryptWhenPossible === 'true';
+    $('#g_tray', el).checked = s.tray !== 'false'; $('#g_min', el).checked = s.startMinimized === 'true'; $('#g_sign', el).checked = s.signAll === 'true'; $('#g_enc', el).checked = s.encryptWhenPossible === 'true'; $('#g_snd', el).checked = s.notifySound === 'true';
     $('#g_save', el).onclick = async () => {
       try {
         await api('settings', { language: $('#g_lang', el).value, receipts: $('#g_rcpt', el).value, conversations: String($('#g_conv', el).checked), spellcheck: String($('#g_spell', el).checked),
           archiveAfterReply: String($('#g_arch', el).checked), tray: String($('#g_tray', el).checked), startMinimized: String($('#g_min', el).checked), signAll: String($('#g_sign', el).checked),
-          encryptWhenPossible: String($('#g_enc', el).checked), defaultProtect: $('#g_prot', el).value });
+          encryptWhenPossible: String($('#g_enc', el).checked), defaultProtect: $('#g_prot', el).value, composeFormat: $('#g_fmt', el).value, notifySound: String($('#g_snd', el).checked) });
         await refreshState(); el.remove(); await loadThreads(false); render();
         if (H.i18n) H.i18n.set(S.data.settings.language);
         toast('Saved. The notification area icon changes the next time the app starts.');

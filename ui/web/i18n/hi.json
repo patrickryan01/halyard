@@ -912,5 +912,9 @@
 "{x} components": "{x} घटक",
 "{x} is in the trash.": "{x} कचरे में है।",
 "{x} to {y}": "{x} से {y}",
-"{x}: sign in again to get new mail.": "{x}: नया मेल पाने के लिए फिर से साइन इन करें।"
+"{x}: sign in again to get new mail.": "{x}: नया मेल पाने के लिए फिर से साइन इन करें।",
+"Write messages as": "संदेश इस रूप में लिखें",
+"Rich text": "रिच टेक्स्ट",
+"Plain text": "सादा टेक्स्ट",
+"Play a sound with desktop notifications": "डेस्कटॉप सूचनाओं के साथ ध्वनि बजाएँ"
 }

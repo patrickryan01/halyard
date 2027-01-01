@@ -2,6 +2,7 @@ package cli
 
 import (
 	"bytes"
+	"github.com/patrickryan01/halyard/internal/engine"
 	"os"
 	"path/filepath"
 	"strings"
@@ -76,6 +77,17 @@ func TestCommandLine(t *testing.T) {
 	}
 	run(t, "settings", "theme", "dark")
 	if o := run(t, "settings"); !strings.Contains(o, "theme = dark") {
+		t.Fatal(o)
+	}
+	// every setting is listed, not five of them, and the two that were left out can be read and changed
+	all := run(t, "settings")
+	for _, k := range engine.SettingKeys() {
+		if !strings.Contains(all, k+" = ") {
+			t.Fatalf("halyard settings does not list %s:\n%s", k, all)
+		}
+	}
+	run(t, "settings", "composeFormat", "plain", "notifySound", "true")
+	if o := run(t, "settings"); !strings.Contains(o, "composeFormat = plain") || !strings.Contains(o, "notifySound = true") {
 		t.Fatal(o)
 	}
 	run(t, "keys", "make", "--kind", "pgp", "--email", "me@x.test", "--name", "Me")

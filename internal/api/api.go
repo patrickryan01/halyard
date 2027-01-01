@@ -230,31 +230,7 @@ func (s *Server) state(w http.ResponseWriter, r *http.Request) {
 		"folders":  folders,
 		"kinds":    plugin.Kinds(),
 		"outbox":   outboxList(st, s.Via),
-		"settings": map[string]string{
-			"theme":               st.Setting("theme", "auto"),
-			"density":             st.Setting("density", "comfortable"),
-			"loadImages":          st.Setting("loadImages", "false"),
-			"notifications":       st.Setting("notifications", "true"),
-			"undoSeconds":         st.Setting("undoSeconds", "10"),
-			"language":            st.Setting("language", "auto"),
-			"shortcuts":           st.Setting("shortcuts", "{}"),
-			"receipts":            st.Setting("receipts", "ask"),
-			"tray":                st.Setting("tray", "true"),
-			"startMinimized":      st.Setting("startMinimized", "false"),
-			"conversations":       st.Setting("conversations", "true"),
-			"defaultProtect":      st.Setting("defaultProtect", "pgp"),
-			"signAll":             st.Setting("signAll", "false"),
-			"encryptWhenPossible": st.Setting("encryptWhenPossible", "false"),
-			"spellcheck":          st.Setting("spellcheck", "true"),
-			"notifySound":         st.Setting("notifySound", "false"),
-			"composeFormat":       st.Setting("composeFormat", "html"),
-			"archiveAfterReply":   st.Setting("archiveAfterReply", "false"),
-			"sideOpen":            st.Setting("sideOpen", ""),
-			"chatHidden":          st.Setting("chatHidden", "false"),
-			// on by default: the window offers to make Halyard the default app for office files and PDFs, and the person confirms
-			"defaultApp":      st.Setting("defaultApp", "true"),
-			"defaultAppAsked": st.Setting("defaultAppAsked", "false"),
-		},
+		"settings": s.Eng.Settings(),
 		"oauth": map[string]bool{
 			"google":    google.OAuthConfig(nil).ClientID != "" || st.Setting("oauth_google_client_id", "") != "",
 			"microsoft": microsoft.OAuthConfig(nil).ClientID != "" || st.Setting("oauth_microsoft_client_id", "") != "",
@@ -878,11 +854,11 @@ func (s *Server) settings(w http.ResponseWriter, r *http.Request) {
 		fail(w, 400, err)
 		return
 	}
-	allowed := map[string]bool{"theme": true, "density": true, "loadImages": true, "notifications": true, "undoSeconds": true,
-		"oauth_google_client_id": true, "oauth_google_client_secret": true, "oauth_google_ports": true,
-		"oauth_microsoft_client_id": true, "oauth_microsoft_tenant": true, "oauth_microsoft_ports": true,
-		"language": true, "shortcuts": true, "receipts": true, "tray": true, "startMinimized": true, "conversations": true, "defaultProtect": true,
-		"signAll": true, "encryptWhenPossible": true, "spellcheck": true, "notifySound": true, "composeFormat": true, "archiveAfterReply": true, "defaultApp": true, "defaultAppAsked": true, "sideOpen": true, "chatHidden": true}
+	allowed := map[string]bool{"oauth_google_client_id": true, "oauth_google_client_secret": true, "oauth_google_ports": true,
+		"oauth_microsoft_client_id": true, "oauth_microsoft_tenant": true, "oauth_microsoft_ports": true}
+	for k := range engine.SettingDefaults {
+		allowed[k] = true
+	}
 	for k, v := range in {
 		if !allowed[k] {
 			continue
