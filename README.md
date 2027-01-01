@@ -112,7 +112,7 @@ Or there's the e-signature service, which bills you per *envelope*, like it's th
 
 **Halyard opens the PDF right in the window, and you just... do the thing.** No other app. No download. No upsell. No envelope.
 
-- **Click the attachment, it opens full size.** Right there, in the message. Or open any PDF on your computer in its own tab with Ctrl+2, and your mail stays exactly where you left it.
+- **Click the attachment, it opens full size.** Right there, in the message. Or open any PDF on your computer in its own tab with Ctrl+5, and your mail stays exactly where you left it.
 - **Mark it the fuck up.** Highlight, underline, strike through, draw, add notes, add shapes. Tell that contract exactly how you feel about clause 14.
 - **Fill in the form.** The real form fields, not a text box floating vaguely near the line hoping for the best.
 - **Sign it three ways.** Draw your name, type it in a handwriting style, or drop in an image of your signature. Put it where it goes. Done.
