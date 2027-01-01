@@ -36,6 +36,21 @@ Description: Halyard, a modular mail client for Google, Microsoft 365 and self-h
  and self-hosted (IMAP, SMTP and JMAP) accounts sit behind one plugin interface, with threads, full text
  search, snooze, undo send, an offline cache, PDF tools and a read and write MCP server on this computer.
 CTL
+# The one line installer (packaging/install.sh) adds a systemd timer and a marker beside the package. Removing the package takes them too, so a
+# removed Halyard leaves no timer calling a program that is gone. An upgrade keeps them.
+cat > "$R/DEBIAN/postrm" <<'PR'
+#!/bin/sh
+set -e
+case "$1" in
+remove|purge)
+  if [ -d /run/systemd/system ]; then systemctl disable --now halyard-update.timer >/dev/null 2>&1 || true; fi
+  rm -f /etc/systemd/system/halyard-update.timer /etc/systemd/system/halyard-update.service
+  rm -rf /usr/share/halyard
+  if [ -d /run/systemd/system ]; then systemctl daemon-reload >/dev/null 2>&1 || true; fi ;;
+esac
+exit 0
+PR
+chmod 755 "$R/DEBIAN/postrm"
 mkdir -p "$OUT"
 dpkg-deb --root-owner-group -Zxz --build "$R" "$OUT/halyard_${V}_amd64.deb" >/dev/null
 echo "$OUT/halyard_${V}_amd64.deb"
