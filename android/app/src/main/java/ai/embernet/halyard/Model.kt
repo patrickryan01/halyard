@@ -125,7 +125,7 @@ class Model : ViewModel() {
             try { Core.start(App.instance) } catch (e: Exception) { toast = e.message; return@launch }
             refreshState()
             ready = true
-            if (accounts.isEmpty()) addingAccount = true
+            if (accounts.isEmpty() && !App.instance.getSharedPreferences("ui", 0).getBoolean("noMail", false)) addingAccount = true
             reload()
             pollEvents()
         }
