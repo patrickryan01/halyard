@@ -11,6 +11,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Chat
@@ -104,9 +105,25 @@ fun Root(m: Model) {
                 contentWindowInsets = WindowInsets(0, 0, 0, 0),
                 snackbarHost = { SnackbarHost(snack) },
                 bottomBar = {
-                    if (!wide) NavigationBar {
-                        for ((tb, ic, label) in tabs(hideChat)) NavigationBarItem(selected = m.tab == tb, onClick = { m.tab = tb },
-                            icon = { BadgedBox(badge = { val n = if (tb == Section.Mail) unread else if (tb == Section.Chat) m.chatUnread else 0; if (n > 0) Badge { Text(if (n > 99) "99+" else n.toString()) } }) { Icon(ic, label) } }, label = { Text(label, maxLines = 1) })
+                    if (!wide) {
+                        // Five places read best on a phone: with more than five, the fifth is More and holds the rest (the "six" look is a saved choice, see ui.sixTabs)
+                        val all = tabs(hideChat)
+                        val six = androidx.compose.ui.platform.LocalContext.current.getSharedPreferences("ui", 0).getBoolean("sixTabs", false)
+                        val split = all.size > 5 && !six
+                        val shown = if (split) all.take(4) else all
+                        val rest = if (split) all.drop(4) else emptyList()
+                        var more by remember { mutableStateOf(false) }
+                        NavigationBar {
+                            for ((tb, ic, label) in shown) NavigationBarItem(selected = m.tab == tb, onClick = { m.tab = tb },
+                                icon = { BadgedBox(badge = { val n = if (tb == Section.Mail) unread else if (tb == Section.Chat) m.chatUnread else 0; if (n > 0) Badge { Text(if (n > 99) "99+" else n.toString()) } }) { Icon(ic, label) } }, label = { Text(label, maxLines = 1) })
+                            if (split) NavigationBarItem(selected = rest.any { it.first == m.tab }, onClick = { more = true },
+                                icon = { Icon(Icons.Filled.MoreHoriz, t("More")) }, label = { Text(t("More"), maxLines = 1) })
+                        }
+                        if (more) ModalBottomSheet({ more = false }) {
+                            for ((tb, ic, label) in rest) ListItem(headlineContent = { Text(label) }, leadingContent = { Icon(ic, null) },
+                                modifier = Modifier.clickable { m.tab = tb; more = false })
+                            Spacer(Modifier.height(24.dp))
+                        }
                     }
                 },
             ) { pad ->
