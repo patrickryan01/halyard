@@ -43,6 +43,9 @@ jobs:
           VNAME: ${{ inputs.version_name }}
           # the restricted permissions whose Play Console declaration form is filed, set by the maintainer as the repository variable ANDROID_GATE_DECLARED
           GATE_DECLARED: ${{ vars.ANDROID_GATE_DECLARED }}
+          # restricted permissions whose answer is written in android/store/play-declarations.md: the gate passes them and prints the form as a step for the upload
+          GATE_DECLARATION_READY: ${{ vars.ANDROID_GATE_DECLARATION_READY }}
+          GATE_ANSWERS: android/store/play-declarations.md
         run: |
           set -eo pipefail
           test -n "$KS_B64" && test -n "$KS_PASS" || { echo "the upload key is not set: refusing an unsigned release"; exit 1; }

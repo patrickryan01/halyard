@@ -7,6 +7,10 @@
 # Environment:
 #   GATE_MIN_TARGET_SDK   default 36 (Play, from 2026-08-31 for new apps and updates: developer.android.com/google/play/requirements/target-sdk)
 #   GATE_MINIFIED         default 1: the bundle must carry the R8 mapping file
+#   GATE_DECLARATION_READY comma list of restricted permissions whose declaration ANSWER is written in GATE_ANSWERS (a markdown file with a "## <PERMISSION>" heading and the answer under it).
+#                         Play shows the form during the release, after the bundle is added (support.google.com/googleplay/android-developer/answer/9214102), so the form cannot be filed before the
+#                         bundle exists: a permission passes when its answer is written and named here, and the gate prints the step "file this form during the upload: <permission>".
+#   GATE_ANSWERS          the file that holds those answers
 #   GATE_DECLARED         comma list of restricted permissions whose Play Console declaration form is filed (see the spec, section 8)
 #   GATE_ALLOW_NO_NATIVE  unused; a bundle with no native code simply passes the symbol and page checks
 set -uo pipefail
@@ -74,10 +78,17 @@ if [ "$nlib" -gt 0 ]; then
 fi
 
 # 3. manifest checks, parsed from bundletool's manifest dump
-python3 - "$W/manifest.xml" "$MINSDK" "${GATE_DECLARED:-}" <<'PY' || fail=1
+python3 - "$W/manifest.xml" "$MINSDK" "${GATE_DECLARED:-}" "${GATE_DECLARATION_READY:-}" "${GATE_ANSWERS:-}" <<'PY' || fail=1
 import sys, re, xml.etree.ElementTree as ET
 A = "{http://schemas.android.com/apk/res/android}"
 root = ET.parse(sys.argv[1]).getroot(); minsdk = int(sys.argv[2]); declared = {x.strip() for x in sys.argv[3].split(",") if x.strip()}
+ready = {x.strip() for x in sys.argv[4].split(",") if x.strip()}; answers = sys.argv[5] if len(sys.argv) > 5 else ""
+def written(short):
+    # the answer is a "## SHORT" heading with at least 40 characters of text under it, before the next heading
+    try: txt = open(answers).read()
+    except Exception: return False
+    m = re.search(r"^##\s+" + re.escape(short) + r"\s*$(.*?)(?=^##\s|\Z)", txt, re.S | re.M)
+    return bool(m and len(m.group(1).strip()) >= 40)
 rc = 0
 def bad(m):
     global rc; rc = 1; print("GATE FAIL: " + m)
@@ -118,7 +129,12 @@ if "android.permission.FOREGROUND_SERVICE" in perms and not norm and not fgs_per
 restricted = {"android.permission.READ_SMS","android.permission.SEND_SMS","android.permission.RECEIVE_SMS","android.permission.READ_CALL_LOG","android.permission.WRITE_CALL_LOG","android.permission.PROCESS_OUTGOING_CALLS","android.permission.MANAGE_EXTERNAL_STORAGE","android.permission.ACCESS_BACKGROUND_LOCATION","android.permission.USE_FULL_SCREEN_INTENT","android.permission.USE_EXACT_ALARM","android.permission.SCHEDULE_EXACT_ALARM","android.permission.QUERY_ALL_PACKAGES","android.permission.READ_MEDIA_IMAGES","android.permission.READ_MEDIA_VIDEO","android.permission.REQUEST_INSTALL_PACKAGES","android.permission.BIND_ACCESSIBILITY_SERVICE","android.permission.health.READ_HEART_RATE"}
 for p in sorted(perms & restricted):
     short = p.rsplit(".", 1)[1]
-    (ok if short in declared or p in declared else bad)(f"Play declaration: {short} " + ("is filed (GATE_DECLARED)" if short in declared or p in declared else "needs its Play Console declaration form; file it, then list it in GATE_DECLARED"))
+    if short in declared or p in declared: ok(f"Play declaration: {short} is filed (GATE_DECLARED)")
+    elif (short in ready or p in ready) and written(short):
+        ok(f"Play declaration: {short} has its answer written in {answers} (GATE_DECLARATION_READY)")
+        print(f"gate step: file this form during the upload: {short}")
+    elif short in ready or p in ready: bad(f"Play declaration: {short} is named in GATE_DECLARATION_READY but no answer is written under '## {short}' in GATE_ANSWERS")
+    else: bad(f"Play declaration: {short} needs its declaration answer written (GATE_ANSWERS, '## {short}') and named in GATE_DECLARATION_READY, or its form filed and named in GATE_DECLARED")
 sys.exit(rc)
 PY
 
