@@ -42,7 +42,7 @@ H.generalDialog = function () {
       } catch (e) { out.textContent = e.message; }
     };
     $('#g_conv', el).checked = s.conversations !== 'false'; $('#g_spell', el).checked = s.spellcheck !== 'false'; $('#g_arch', el).checked = s.archiveAfterReply === 'true';
-    $('#g_tray', el).checked = s.tray !== 'false'; $('#g_min', el).checked = s.startMinimized === 'true'; $('#g_sign', el).checked = s.signAll === 'true'; $('#g_enc', el).checked = s.encryptWhenPossible === 'true'; $('#g_snd', el).checked = s.notifySound === 'true';
+    $('#g_tray', el).checked = s.tray !== 'false'; $('#g_min', el).checked = s.startMinimized === 'true'; $('#g_sign', el).checked = s.signAll === 'true'; $('#g_enc', el).checked = s.encryptWhenPossible === 'true'; $('#g_snd', el).checked = s.notifySound !== 'false';
     $('#g_save', el).onclick = async () => {
       try {
         await api('settings', { language: $('#g_lang', el).value, receipts: $('#g_rcpt', el).value, conversations: String($('#g_conv', el).checked), spellcheck: String($('#g_spell', el).checked),

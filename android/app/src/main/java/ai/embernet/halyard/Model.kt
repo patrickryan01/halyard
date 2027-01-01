@@ -259,7 +259,7 @@ class Model : ViewModel() {
     fun send(d: Draft) {
         viewModelScope.launch {
             try {
-                val j = JSONObject().put("accountId", d.accountId).put("to", d.to).put("cc", d.cc).put("subject", d.subject).put("bodyText", d.body)
+                val j = JSONObject().put("accountId", d.accountId).put("to", d.to).put("cc", d.cc).put("subject", d.subject).put("bodyText", d.body).put("bodyHtml", bodyHtmlFor(settings["composeFormat"], d.body))
                     .put("inReplyTo", d.inReplyTo).put("references", d.references).put("threadHint", d.threadHint)
                 val r = Api.send(j, d.files.toList())
                 draft = null
