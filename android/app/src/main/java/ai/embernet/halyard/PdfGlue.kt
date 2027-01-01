@@ -85,7 +85,7 @@ fun PdfHome(m: Model) {
         Column(Modifier.padding(pad).fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(t("Read, sign and send PDFs, and scan paper into one."), color = MaterialTheme.colorScheme.onSurfaceVariant)
             Button({ pick.launch(arrayOf("application/pdf")) }, Modifier.fillMaxWidth()) { Icon(Icons.Filled.FolderOpen, null); Spacer(Modifier.width(8.dp)); Text(t("Open a PDF")) }
-            OutlinedButton({ m.sub = Sub.Files }, Modifier.fillMaxWidth()) { Icon(Icons.Filled.Folder, null); Spacer(Modifier.width(8.dp)); Text(t("Open from Files")) }
+            OutlinedButton({ m.sub = Sub.HearthFiles }, Modifier.fillMaxWidth()) { Icon(Icons.Filled.Folder, null); Spacer(Modifier.width(8.dp)); Text(t("Open from Files")) }
             OutlinedButton({ m.sub = Sub.Scan }, Modifier.fillMaxWidth()) { Icon(Icons.Filled.DocumentScanner, null); Spacer(Modifier.width(8.dp)); Text(t("Scan a document")) }
             Text(t("PDFs in your mail open here from the attachment."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }

@@ -68,10 +68,10 @@ fun whenText(ms: Long): String {
 }
 
 /** The four places on the bottom bar. */
-enum class Section { Mail, Chat, Calendar, Contacts, Pdf }
+enum class Section { Mail, Chat, Calendar, Files, Contacts, Pdf }
 
 /** Screens opened from inside a place, with a way back. */
-enum class Sub { None, Files, Scan, Settings }
+enum class Sub { None, Files, HearthFiles, Scan, Settings }
 
 /** A message being written. */
 class Draft(var accountId: String = "", var to: String = "", var cc: String = "", var subject: String = "", var body: String = "",

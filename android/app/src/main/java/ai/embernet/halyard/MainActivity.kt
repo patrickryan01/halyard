@@ -96,7 +96,7 @@ fun Root(m: Model) {
         m.pdf != null -> PdfScreen(m, m.pdf!!)
         m.sub != Sub.None -> {
             BackHandler { m.sub = Sub.None }
-            when (m.sub) { Sub.Files -> FilesScreen(m); Sub.Scan -> ScanScreen(m); else -> SettingsScreen(m) }
+            when (m.sub) { Sub.Files -> FilesHome(m); Sub.HearthFiles -> FilesScreen(m); Sub.Scan -> ScanScreen(m); else -> SettingsScreen(m) }
         }
         else -> {
             val unread = m.folders.filter { it.role == "inbox" }.sumOf { it.unread }
@@ -121,6 +121,7 @@ fun Root(m: Model) {
                             Section.Mail -> MailScreen(m, wide)
                             Section.Chat -> ChatScreen(m)
                             Section.Calendar -> CalendarHome(m)
+                            Section.Files -> FilesHome(m)
                             Section.Contacts -> ContactsScreen(m)
                             Section.Pdf -> PdfHome(m)
                         }
@@ -136,6 +137,7 @@ private fun tabs(hideChat: Boolean) = listOf(
     Triple(Section.Mail, Icons.Filled.Mail, t("Mail")),
     Triple(Section.Calendar, Icons.Filled.CalendarMonth, t("Calendar")),
     Triple(Section.Chat, Icons.AutoMirrored.Filled.Chat, t("Chat")),
+    Triple(Section.Files, Icons.Filled.Folder, t("Files")),
     Triple(Section.Contacts, Icons.Filled.Contacts, t("Contacts")),
     Triple(Section.Pdf, Icons.Filled.PictureAsPdf, "PDF"),
 ).filter { !(hideChat && it.first == Section.Chat) }
