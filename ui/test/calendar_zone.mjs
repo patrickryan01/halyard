@@ -31,11 +31,12 @@ await pg.click('#rail [data-tool=calendar]');
 await pg.waitForSelector('[data-grid=month]'); await idle(pg);
 await pg.evaluate(() => { H.calendar.state.view = 'week'; H.calendar.state.date = new Date(2027, 2, 10); H.calendar.reload(); });
 await pg.waitForSelector('[data-ev]');
-const ev = await pg.$eval('[data-ev]', e => ({ label: e.getAttribute('aria-label'), text: e.textContent }));
-must(/9:00 AM/.test(ev.label) && /Wed|Wednesday|March 10/.test(ev.label), 'an event at 00:00 UTC shows at 9:00 AM on March 10 in Tokyo, not at 4:00 PM on the 9th in Los Angeles: ' + ev.label);
+const label = await pg.$eval('[data-ev][aria-label^="Line 2 startup"]', e => e.getAttribute('aria-label'));
+const col = await pg.$eval('[data-ev][aria-label^="Line 2 startup"]', e => (e.closest('[data-day]') || {}).dataset && e.closest('[data-day]').dataset.day);
+must(/(9:00 AM|09:00) to (10:00 AM|10:00)/.test(label) && col === '2027-03-10', 'an event at 00:00 UTC shows at 9:00 AM on March 10 in Tokyo, not at 4:00 PM on the 9th in Los Angeles: ' + label + ' in column ' + col);
 must(reported.length === 1 && reported[0].device === 'America/Los_Angeles', 'the window told the core this computer is in America/Los_Angeles, once: ' + JSON.stringify(reported));
-const allday = await pg.$$eval('[data-ev]', els => els.map(e => e.getAttribute('aria-label')).filter(l => /Parts delivery/.test(l)));
-must(allday.length === 1 && /March 12/.test(allday[0]), 'an all day event keeps the date it names: ' + JSON.stringify(allday));
+const adCol = await pg.$$eval('.tallday', els => els.findIndex(e => /Parts delivery/.test(e.textContent)));
+must(adCol === 5, 'an all day event keeps the date it names, Friday March 12 is column 5: ' + adCol);
 
 // a new event typed as 14:00 goes out as 14:00 in Tokyo
 await pg.evaluate(() => { H.calendar.state.view = 'day'; H.calendar.state.date = new Date(2027, 2, 10); H.calendar.reload(); });
