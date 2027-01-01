@@ -162,6 +162,7 @@ func (s *Server) Handler() http.Handler {
 	s.vordRoutes(h)
 	s.officeRoutes(h)
 	s.calendarRoutes(h)
+	s.reminderRoutes(h)
 	s.calSyncRoutes(h)
 	s.localFileRoutes(h)
 	s.defaultAppRoutes(h)

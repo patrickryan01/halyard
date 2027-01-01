@@ -248,3 +248,40 @@ func TestInvitationsByMail(t *testing.T) {
 		t.Fatalf("a cancel to the remaining guest as well: %s", got)
 	}
 }
+
+// The phone asks which reminders fall in a window so it can hand each to the system's exact alarm clock: a reminder set on an event is listed at
+// its minute, one that was taken off is not, and a window of more than a week is refused.
+func TestCalendarRemindersForThePhone(t *testing.T) {
+	s, _ := newServer(t)
+	code, b := calDo(t, s, "POST", "/api/cal/event/save", `{"title":"Boiler walk","start":"2026-03-02T09:00:00Z","end":"2026-03-02T10:00:00Z","tz":"UTC","reminders":[30,0]}`)
+	if code != 200 {
+		t.Fatalf("save: %d %s", code, b)
+	}
+	var ev struct{ ID string }
+	_ = json.Unmarshal(b, &ev)
+	q := "/api/cal/reminders?from=2026-03-02T00:00:00Z&to=2026-03-03T00:00:00Z"
+	code, b = calDo(t, s, "GET", q, "")
+	var rs []struct {
+		Title string
+		At    time.Time
+		Mins  int
+	}
+	_ = json.Unmarshal(b, &rs)
+	if code != 200 || len(rs) != 2 || rs[0].Mins != 30 || !rs[0].At.Equal(time.Date(2026, 3, 2, 8, 30, 0, 0, time.UTC)) || rs[1].Mins != 0 || rs[0].Title != "Boiler walk" {
+		t.Fatalf("reminders: %d %s", code, b)
+	}
+	// none in a window that does not hold them, and an empty list is a list, not null
+	_, b = calDo(t, s, "GET", "/api/cal/reminders?from=2026-03-05T00:00:00Z&to=2026-03-06T00:00:00Z", "")
+	if strings.TrimSpace(string(b)) != "[]" {
+		t.Fatalf("an empty window must answer []: %s", b)
+	}
+	// take the reminders off: nothing is listed
+	calDo(t, s, "POST", "/api/cal/event/save", `{"key":"`+ev.ID+`","id":"`+ev.ID+`","scope":"all","title":"Boiler walk","start":"2026-03-02T09:00:00Z","end":"2026-03-02T10:00:00Z","tz":"UTC","reminders":[]}`)
+	_, b = calDo(t, s, "GET", q, "")
+	if strings.TrimSpace(string(b)) != "[]" {
+		t.Fatalf("a removed reminder is still listed: %s", b)
+	}
+	if code, _ = calDo(t, s, "GET", "/api/cal/reminders?from=2026-03-02T00:00:00Z&to=2026-04-30T00:00:00Z", ""); code != 400 {
+		t.Fatalf("a window of more than a week must be refused, got %d", code)
+	}
+}

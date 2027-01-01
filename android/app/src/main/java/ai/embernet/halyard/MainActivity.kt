@@ -47,6 +47,7 @@ class MainActivity : ComponentActivity() {
         i ?: return
         // a chat notification opens the Chat tab
         if (i.getStringExtra("open") == "chat") { model.sub = Sub.None; model.tab = Section.Chat; i.removeExtra("open") }
+        if (i.getStringExtra("open") == "calendar") { model.sub = Sub.None; model.tab = Section.Calendar; i.removeExtra("open") }
         when (i.action) {
             Intent.ACTION_SENDTO, Intent.ACTION_VIEW -> {
                 val d = i.data
@@ -86,6 +87,8 @@ fun Root(m: Model) {
     DefaultAppOffer(m)
     ReauthDialog(m)
     LaunchedEffect(Unit) { while (true) { m.chatRefresh(); delay(60_000) } }
+    val hideChat = m.settings["chatHidden"] == "true"
+    LaunchedEffect(hideChat) { if (hideChat && m.tab == Section.Chat) m.tab = Section.Mail }
     if (!m.ready) { Box(Modifier.fillMaxSize(), contentAlignment = androidx.compose.ui.Alignment.Center) { CircularProgressIndicator() }; return }
     when {
         m.addingAccount -> AddAccountScreen(m, firstRun = m.accounts.isEmpty())
@@ -102,7 +105,7 @@ fun Root(m: Model) {
                 snackbarHost = { SnackbarHost(snack) },
                 bottomBar = {
                     if (!wide) NavigationBar {
-                        for ((tb, ic, label) in tabs()) NavigationBarItem(selected = m.tab == tb, onClick = { m.tab = tb },
+                        for ((tb, ic, label) in tabs(hideChat)) NavigationBarItem(selected = m.tab == tb, onClick = { m.tab = tb },
                             icon = { BadgedBox(badge = { val n = if (tb == Section.Mail) unread else if (tb == Section.Chat) m.chatUnread else 0; if (n > 0) Badge { Text(if (n > 99) "99+" else n.toString()) } }) { Icon(ic, label) } }, label = { Text(label, maxLines = 1) })
                     }
                 },
@@ -110,14 +113,14 @@ fun Root(m: Model) {
                 Row(Modifier.padding(pad).consumeWindowInsets(pad).fillMaxSize()) {
                     if (wide) NavigationRail {
                         Spacer(Modifier.height(8.dp))
-                        for ((tb, ic, label) in tabs()) NavigationRailItem(selected = m.tab == tb, onClick = { m.tab = tb },
+                        for ((tb, ic, label) in tabs(hideChat)) NavigationRailItem(selected = m.tab == tb, onClick = { m.tab = tb },
                             icon = { BadgedBox(badge = { val n = if (tb == Section.Mail) unread else if (tb == Section.Chat) m.chatUnread else 0; if (n > 0) Badge { Text(if (n > 99) "99+" else n.toString()) } }) { Icon(ic, label) } }, label = { Text(label) })
                     }
                     Box(Modifier.weight(1f).fillMaxHeight().clipToBounds()) {
                         when (m.tab) {
                             Section.Mail -> MailScreen(m, wide)
                             Section.Chat -> ChatScreen(m)
-                            Section.Calendar -> CalendarScreen(m)
+                            Section.Calendar -> CalendarHome(m)
                             Section.Contacts -> ContactsScreen(m)
                             Section.Pdf -> PdfHome(m)
                         }
@@ -129,10 +132,10 @@ fun Root(m: Model) {
 }
 
 @Composable
-private fun tabs() = listOf(
+private fun tabs(hideChat: Boolean) = listOf(
     Triple(Section.Mail, Icons.Filled.Mail, t("Mail")),
-    Triple(Section.Chat, Icons.AutoMirrored.Filled.Chat, t("Chat")),
     Triple(Section.Calendar, Icons.Filled.CalendarMonth, t("Calendar")),
+    Triple(Section.Chat, Icons.AutoMirrored.Filled.Chat, t("Chat")),
     Triple(Section.Contacts, Icons.Filled.Contacts, t("Contacts")),
     Triple(Section.Pdf, Icons.Filled.PictureAsPdf, "PDF"),
-)
+).filter { !(hideChat && it.first == Section.Chat) }

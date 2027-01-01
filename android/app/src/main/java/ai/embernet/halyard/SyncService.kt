@@ -34,6 +34,8 @@ class SyncService : Service() {
     override fun onStartCommand(i: Intent?, flags: Int, startId: Int): Int {
         if (job?.isActive != true) job = scope.launch {
             try { Core.start(App.instance) } catch (_: Exception) { return@launch }
+            // the calendar's reminders go to the system's exact alarm clock, now and every five minutes, so a restart or a sync never loses one
+            launch { while (isActive) { try { ReminderAlarms.arm(this@SyncService) } catch (_: Exception) {}; delay(5 * 60_000L) } }
             while (isActive) {
                 try {
                     val on = Api.getObj("/api/state").getJSONObject("settings").optString("notifications") != "false"

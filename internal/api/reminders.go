@@ -3,7 +3,9 @@ package api
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"net/http"
 	"time"
 
 	"github.com/patrickryan01/halyard/internal/engine"
@@ -34,10 +36,11 @@ func (s *Server) StartReminders(ctx context.Context) {
 	}()
 }
 
-func (s *Server) raiseReminders(from, to time.Time) {
+// upcomingReminders lists the reminders of every shown calendar that fire in [from, to), soonest first.
+func (s *Server) upcomingReminders(from, to time.Time) ([]localcal.Reminder, error) {
 	cs, err := s.Eng.St.Calendars()
 	if err != nil {
-		return
+		return nil, err
 	}
 	var shown []string
 	for _, c := range cs {
@@ -46,14 +49,35 @@ func (s *Server) raiseReminders(from, to time.Time) {
 		}
 	}
 	if len(shown) == 0 {
-		return
+		return []localcal.Reminder{}, nil
 	}
 	evs, err := s.Eng.St.CalendarEvents(false, shown...)
 	if err != nil {
-		return
+		return nil, err
 	}
 	due := localcal.DueReminders(evs, from, to)
-	if len(due) == 0 {
+	if due == nil {
+		due = []localcal.Reminder{}
+	}
+	return due, nil
+}
+
+// reminderRoutes serves the phone: the reminders that fall in a window, so the app can hand each one to the system's exact alarm clock. The
+// desktop raises its own from the tick above.
+func (s *Server) reminderRoutes(h func(string, func(http.ResponseWriter, *http.Request))) {
+	h("GET /api/cal/reminders", view(s, func(ctx context.Context, q func(string) string) (any, error) {
+		from, err1 := time.Parse(time.RFC3339, q("from"))
+		to, err2 := time.Parse(time.RFC3339, q("to"))
+		if err1 != nil || err2 != nil || !to.After(from) || to.Sub(from) > 7*24*time.Hour {
+			return nil, errors.New("Choose a start and an end, at most a week apart.")
+		}
+		return s.upcomingReminders(from, to)
+	}))
+}
+
+func (s *Server) raiseReminders(from, to time.Time) {
+	due, err := s.upcomingReminders(from, to)
+	if err != nil || len(due) == 0 {
 		return
 	}
 	done := map[string]int64{}
