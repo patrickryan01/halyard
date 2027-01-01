@@ -474,11 +474,12 @@ func Between(events []Event, from, to time.Time) []Occurrence {
 
 // Reminder is one reminder that comes due: the occurrence it is for, when it fires, and how many minutes before the start it was set for.
 type Reminder struct {
-	Key   string    `json:"key"`
-	Title string    `json:"title"`
-	At    time.Time `json:"at"`
-	Start time.Time `json:"start"`
-	Mins  int       `json:"mins"`
+	Key    string    `json:"key"`
+	Title  string    `json:"title"`
+	At     time.Time `json:"at"`
+	Start  time.Time `json:"start"`
+	Mins   int       `json:"mins"`
+	AllDay bool      `json:"allDay,omitempty"`
 }
 
 // DueReminders lists the reminders that fire in [from, to), soonest first. A reminder belongs to an occurrence, so a repeating event reminds
@@ -489,7 +490,7 @@ func DueReminders(events []Event, from, to time.Time) []Reminder {
 		for _, m := range o.Reminders {
 			at := o.Start.Add(-time.Duration(m) * time.Minute)
 			if !at.Before(from) && at.Before(to) {
-				out = append(out, Reminder{Key: o.Key, Title: o.Title, At: at, Start: o.Start, Mins: m})
+				out = append(out, Reminder{Key: o.Key, Title: o.Title, At: at, Start: o.Start, Mins: m, AllDay: o.AllDay})
 			}
 		}
 	}

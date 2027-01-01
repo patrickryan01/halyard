@@ -148,7 +148,7 @@ func (s *Server) calendarRoutes(h func(string, func(http.ResponseWriter, *http.R
 		if err != nil {
 			return nil, err
 		}
-		return map[string]any{"calendars": cs, "hearth": s.hearthConnected(), "sync": s.calSyncStatus()}, nil
+		return map[string]any{"calendars": cs, "hearth": s.hearthConnected(), "sync": s.calSyncStatus(), "zone": s.zoneState()}, nil
 	}))
 	h("POST /api/cal/calendar/save", call(s, func(ctx context.Context, in store.Calendar) (any, error) {
 		in.Name = strings.TrimSpace(in.Name)
