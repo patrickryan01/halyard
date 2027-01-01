@@ -157,3 +157,24 @@ func TestMacInfoPlistClaimsWhatHalyardOpens(t *testing.T) {
 		t.Error("the Mac build does not ship the command line or build both architectures")
 	}
 }
+
+// The one line installer adds an update timer and a marker no package owns, so removing the package has to take them, and an upgrade has to keep them.
+func TestRemovingThePackageTakesTheUpdateTimer(t *testing.T) {
+	for _, f := range []string{"deb/build-deb.sh", "rpm/halyard.spec", "arch/halyard.install"} {
+		s := read(t, f)
+		for _, w := range []string{"halyard-update.timer", "halyard-update.service", "/usr/share/halyard"} {
+			if !strings.Contains(s, w) {
+				t.Errorf("%s does not clean up %s on removal", f, w)
+			}
+		}
+	}
+	if !strings.Contains(read(t, "rpm/halyard.spec"), `[ "$1" -eq 0 ]`) {
+		t.Error("the rpm cleanup runs on an upgrade")
+	}
+	if !strings.Contains(read(t, "deb/build-deb.sh"), "remove|purge)") {
+		t.Error("the deb cleanup runs on an upgrade")
+	}
+	if !strings.Contains(read(t, "arch/PKGBUILD"), "install=halyard.install") {
+		t.Error("the Arch package does not use its install script")
+	}
+}

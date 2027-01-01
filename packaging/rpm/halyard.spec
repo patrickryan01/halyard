@@ -52,6 +52,16 @@ install -Dm644 packaging/common/halyard-48.png %{buildroot}%{_datadir}/icons/hic
 install -Dm644 packaging/common/halyard-64.png %{buildroot}%{_datadir}/icons/hicolor/64x64/apps/halyard.png
 install -Dm644 packaging/common/halyard-128.png %{buildroot}%{_datadir}/icons/hicolor/128x128/apps/halyard.png
 
+%postun
+# $1 is 0 on a removal and 1 or more on an upgrade, so an upgrade keeps the update timer the one line installer added
+if [ "$1" -eq 0 ]; then
+  if [ -d /run/systemd/system ]; then systemctl disable --now halyard-update.timer >/dev/null 2>&1 || :; fi
+  rm -f /etc/systemd/system/halyard-update.timer /etc/systemd/system/halyard-update.service
+  rm -rf /usr/share/halyard
+  if [ -d /run/systemd/system ]; then systemctl daemon-reload >/dev/null 2>&1 || :; fi
+fi
+exit 0
+
 %files
 %license LICENSE
 %{_bindir}/halyard
