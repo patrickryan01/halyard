@@ -66,7 +66,7 @@ class ReminderReceiver : BroadcastReceiver() {
     override fun onReceive(ctx: Context, i: Intent) {
         if (i.action != ReminderAlarms.ACTION) return
         val title = i.getStringExtra("title").orEmpty()
-        val start = runCatching { ZonedDateTime.parse(i.getStringExtra("start")).withZoneSameInstant(ZoneId.systemDefault()) }.getOrNull()
+        val start = runCatching { ZonedDateTime.parse(i.getStringExtra("start")).withZoneSameInstant(CalZone.id) }.getOrNull()
         val body = if (i.getIntExtra("mins", 0) == 0) t("Starting now")
         else t("Starts at {x}").replace("{x}", start?.format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(Locale.getDefault())) ?: "")
         val open = PendingIntent.getActivity(ctx, ("o" + title + start?.toEpochSecond()).hashCode(), Intent(ctx, MainActivity::class.java).putExtra("open", "calendar").putExtra("eventTitle", title).putExtra("eventStart", i.getStringExtra("start")).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
