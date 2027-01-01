@@ -43,6 +43,15 @@ fun CalendarHome(m: Model) {
     var error by remember { mutableStateOf("") }
     var editing by remember { mutableStateOf<JSONObject?>(null) }
     var asking by remember { mutableStateOf<JSONObject?>(null) }
+    val ctx = LocalContext.current
+    val prefs = remember { ctx.getSharedPreferences("ui", 0) }
+    val wide = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 600
+    var chosen by remember { mutableStateOf(runCatching { CalView.valueOf(prefs.getString("calView", "") ?: "") }.getOrNull()) }
+    val view = chosen ?: if (wide) CalView.Month else CalView.Agenda
+    var date by remember { mutableStateOf(LocalDate.now()) }
+    var picked by remember { mutableStateOf(LocalDate.now()) }
+    val fallback = MaterialTheme.colorScheme.primary
+    val occ = remember(events, calendars, fallback) { buildOccs(events, calendars, fallback) }
 
     fun load() = scope.launch {
         try {
@@ -50,13 +59,15 @@ fun CalendarHome(m: Model) {
             calendars = st.optJSONArray("calendars")?.objects() ?: emptyList()
             hearth = st.optBoolean("hearth")
             syncNote = st.optJSONObject("sync")?.optString("error").orEmpty()
-            val from = ZonedDateTime.now().minusDays(1)
-            events = Api.getArr("/api/cal/events", "from" to from.format(DateTimeFormatter.ISO_OFFSET_DATE_TIME), "to" to from.plusDays(60).format(DateTimeFormatter.ISO_OFFSET_DATE_TIME)).objects()
+            val (a, b) = calRange(view, date)
+            val zone = ZoneId.systemDefault()
+            // a day either side, so an event that crosses midnight or sits in another zone is still found
+            events = Api.getArr("/api/cal/events", "from" to a.minusDays(1).atStartOfDay(zone).format(DateTimeFormatter.ISO_OFFSET_DATE_TIME), "to" to b.plusDays(1).atStartOfDay(zone).format(DateTimeFormatter.ISO_OFFSET_DATE_TIME)).objects()
             error = ""
             ReminderAlarms.armAsync()
         } catch (e: Exception) { error = e.message ?: "error" }
     }
-    LaunchedEffect(Unit) { load() }
+    LaunchedEffect(view, date) { load() }
 
     Scaffold(
         topBar = { TopAppBar(title = { Text(t("Calendar")) }, actions = { TextButton({ server = true }) { Text(t("Server calendars")) } }) },
@@ -71,28 +82,18 @@ fun CalendarHome(m: Model) {
         Column(Modifier.padding(pad).fillMaxSize()) {
             if (error.isNotEmpty()) Text(error, Modifier.padding(16.dp), color = MaterialTheme.colorScheme.error)
             if (hearth && syncNote.isNotEmpty()) Text(t("Hearth calendar sync") + ": " + syncNote, Modifier.padding(horizontal = 16.dp, vertical = 4.dp), style = MaterialTheme.typography.bodySmall)
-            if (events.isEmpty() && error.isEmpty()) Text(t("Nothing in the next two months. Tap + to add an event."), Modifier.padding(16.dp))
-            val byDay = events.groupBy { runCatching { ZonedDateTime.parse(it.str("start")).toLocalDate() }.getOrNull() }
-            LazyColumn(Modifier.fillMaxSize()) {
-                for ((day, list) in byDay.entries.sortedBy { it.key }) {
-                    item(key = "d$day") {
-                        Text(day?.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL).withLocale(Locale.getDefault())) ?: "", Modifier.padding(start = 16.dp, top = 12.dp, bottom = 4.dp),
-                            style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
-                    }
-                    items(list, key = { it.str("key") + it.str("start") }) { e ->
-                        val allDay = e.optBoolean("allDay")
-                        val whenText = if (allDay) t("All day") else timeText(e.str("start")) + " to " + timeText(e.str("end"))
-                        ListItem(
-                            headlineContent = { Text(e.str("title")) },
-                            supportingContent = { Text(listOf(whenText, e.str("place")).filter { it.isNotEmpty() }.joinToString(", ")) },
-                            trailingContent = {
-                                Row {
-                                    if (e.optString("repeats").isNotEmpty()) Icon(Icons.Filled.Repeat, t("Repeats"))
-                                    if ((e.optJSONArray("reminders")?.length() ?: 0) > 0) Icon(Icons.Filled.NotificationsActive, t("Reminder"))
-                                }
-                            },
-                            modifier = Modifier.clickable(enabled = !e.optBoolean("holiday")) { editing = e },
-                        )
+            CalHeader(view, date, { chosen = it; prefs.edit().putString("calView", it.name).apply() }, { date = calStep(view, date, it) }, { date = LocalDate.now(); picked = date })
+            Row(Modifier.weight(1f).fillMaxWidth()) {
+                if (wide && view != CalView.Agenda) CalSide(date, picked, calendars, { picked = it; date = it }, { date = date.plusMonths(it.toLong()) })
+                Box(Modifier.weight(1f).fillMaxHeight()) {
+                    when (view) {
+                        CalView.Agenda -> {
+                            if (occ.isEmpty() && error.isEmpty()) Text(t("Nothing in the next two months. Tap + to add an event."), Modifier.padding(16.dp))
+                            AgendaList(occ, date) { editing = it }
+                        }
+                        CalView.Day -> HourGrid(listOf(date), occ) { editing = it }
+                        CalView.Week -> HourGrid(calRange(CalView.Week, date).first.let { f -> (0 until 7).map { f.plusDays(it.toLong()) } }, occ) { editing = it }
+                        CalView.Month -> MonthView(date, occ, picked, wide, { picked = it; if (it.month != date.month) date = it }) { editing = it }
                     }
                 }
             }
