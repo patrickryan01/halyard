@@ -8,6 +8,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.graphics.Color
 
 // Halyard teal, the accent the desktop keeps until the family accent is picked; every surface, ink and line comes from the
@@ -40,5 +42,13 @@ private fun scheme(p: EmberPalette, dark: Boolean) = if (dark) darkColorScheme(
 @Composable
 fun HalyardTheme(content: @Composable () -> Unit) {
     val dark = isSystemInDarkTheme()
+    // the system bars follow the theme the moment it changes, so the clock and battery never sit dark on a dark screen
+    val view = LocalView.current
+    if (!view.isInEditMode) SideEffect {
+        val w = (view.context as? android.app.Activity)?.window ?: return@SideEffect
+        val c = androidx.core.view.WindowCompat.getInsetsController(w, view)
+        c.isAppearanceLightStatusBars = !dark
+        c.isAppearanceLightNavigationBars = !dark
+    }
     MaterialTheme(colorScheme = scheme(if (dark) EmberDark else EmberLight, dark), content = content)
 }
