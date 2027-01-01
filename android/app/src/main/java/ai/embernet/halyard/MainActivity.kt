@@ -119,7 +119,7 @@ fun Root(m: Model) {
                             if (split) NavigationBarItem(selected = rest.any { it.first == m.tab }, onClick = { more = true },
                                 icon = { Icon(Icons.Filled.MoreHoriz, t("More")) }, label = { Text(t("More"), maxLines = 1) })
                         }
-                        if (more) ModalBottomSheet({ more = false }) {
+                        if (more) ai.embernet.pdftools.HalyardSheet({ more = false }) {
                             for ((tb, ic, label) in rest) ListItem(headlineContent = { Text(label) }, leadingContent = { Icon(ic, null) },
                                 modifier = Modifier.clickable { m.tab = tb; more = false })
                             Spacer(Modifier.height(24.dp))
