@@ -96,10 +96,7 @@ fun CalendarHome(m: Model) {
                 if (wide && view != CalView.Agenda) CalSide(date, picked, calendars, { picked = it; date = it }, { date = date.plusMonths(it.toLong()) })
                 Box(Modifier.weight(1f).fillMaxHeight()) {
                     when (view) {
-                        CalView.Agenda -> {
-                            if (occ.isEmpty() && error.isEmpty()) Text(t("Nothing in the next two months. Tap + to add an event."), Modifier.padding(16.dp))
-                            AgendaList(occ, date) { editing = it }
-                        }
+                        CalView.Agenda -> AgendaList(occ, date) { editing = it }
                         CalView.Day -> HourGrid(listOf(date), occ) { editing = it }
                         CalView.Week -> HourGrid(calRange(CalView.Week, date).first.let { f -> (0 until 7).map { f.plusDays(it.toLong()) } }, occ) { editing = it }
                         CalView.Month -> MonthView(date, occ, picked, wide, { picked = it; if (it.month != date.month) date = it }) { editing = it }

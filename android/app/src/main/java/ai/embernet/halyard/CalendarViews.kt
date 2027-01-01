@@ -125,8 +125,9 @@ fun OccRow(o: Occ, onOpen: (JSONObject) -> Unit) {
 private fun timeOf(z: ZonedDateTime): String = z.format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(Locale.getDefault()))
 
 @Composable
-fun AgendaList(occ: List<Occ>, from: LocalDate, onOpen: (JSONObject) -> Unit) {
+fun AgendaList(occ: List<Occ>, from: LocalDate, emptyNote: Boolean = true, onOpen: (JSONObject) -> Unit) {
     val days = occ.filter { !it.last.isBefore(from) }.groupBy { maxOf(it.first, from) }.toSortedMap()
+    if (days.isEmpty()) { if (emptyNote) Text(t("Nothing in the next two months. Tap + to add an event."), Modifier.padding(16.dp)); return }
     LazyColumn(Modifier.fillMaxSize()) {
         for ((day, list) in days) {
             item(key = "d$day") {
@@ -172,7 +173,7 @@ fun MonthView(date: LocalDate, occ: List<Occ>, picked: LocalDate, wide: Boolean,
         }
         if (!wide) {
             HorizontalDivider()
-            AgendaList(occ.filter { it.on(picked) }, picked, onOpen)
+            AgendaList(occ.filter { it.on(picked) }, picked, false, onOpen)
         }
     }
 }
