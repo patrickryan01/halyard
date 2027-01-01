@@ -912,5 +912,9 @@
 "{x} components": "{x} thành phần",
 "{x} is in the trash.": "{x} đang ở trong thùng rác.",
 "{x} to {y}": "{x} đến {y}",
-"{x}: sign in again to get new mail.": "{x}: hãy đăng nhập lại để nhận thư mới."
+"{x}: sign in again to get new mail.": "{x}: hãy đăng nhập lại để nhận thư mới.",
+"Write messages as": "Soạn thư dưới dạng",
+"Rich text": "Văn bản định dạng",
+"Plain text": "Văn bản thuần",
+"Play a sound with desktop notifications": "Phát âm thanh khi có thông báo trên máy tính"
 }

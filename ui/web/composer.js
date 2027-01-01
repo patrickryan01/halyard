@@ -17,6 +17,8 @@ function identityFor(c) {
 H.composer = function (root, c, ctl) {
   const ed = ctl.ed;
   ed.setAttribute('spellcheck', S.data.settings.spellcheck === 'false' ? 'false' : 'true');
+  // Write messages as plain text: no formatting buttons, and the message goes out as plain text with no HTML part
+  if (S.data.settings.composeFormat === 'plain') { const fm = $('.fmt', root); if (fm) fm.hidden = true; }
   c.receipt = !!c.receipt; c.sign = c.sign || (S.data.settings.signAll === 'true'); c.encrypt = !!c.encrypt;
   c.protect = c.protect || S.data.settings.defaultProtect || 'pgp';
   // ---- from: every account and each of its addresses

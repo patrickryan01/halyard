@@ -912,5 +912,9 @@
 "{x} components": "{x} 個のコンポーネント",
 "{x} is in the trash.": "{x} はごみ箱にあります。",
 "{x} to {y}": "{x} ～ {y}",
-"{x}: sign in again to get new mail.": "{x}：新しいメールを受け取るには、もう一度サインインしてください。"
+"{x}: sign in again to get new mail.": "{x}：新しいメールを受け取るには、もう一度サインインしてください。",
+"Write messages as": "メッセージの作成形式",
+"Rich text": "リッチテキスト",
+"Plain text": "プレーンテキスト",
+"Play a sound with desktop notifications": "デスクトップ通知で音を鳴らす"
 }

@@ -83,6 +83,9 @@ fun SettingsScreen(m: Model) {
                     SwitchRow(t("Load images in messages"), m.settings["loadImages"] == "true") { set("loadImages", if (it) "true" else "false") }
                     SwitchRow(t("Archive after reply"), m.settings["archiveAfterReply"] == "true") { set("archiveAfterReply", if (it) "true" else "false") }
                 }
+                SetSec.Chat -> {
+                    SwitchRow(t("Hide Chat"), m.settings["chatHidden"] == "true") { set("chatHidden", if (it) "true" else "false") }
+                }
                 SetSec.Background -> {
                     val pm = ctx.getSystemService(PowerManager::class.java)
                     val exempt = pm.isIgnoringBatteryOptimizations(ctx.packageName)
@@ -110,6 +113,7 @@ fun SettingsScreen(m: Model) {
 private enum class SetSec(val title: String, val note: String) {
     Accounts("Accounts", "Sign in again, sign out, remove or add an account."),
     Mail("Mail", "Notifications, conversations, images and archiving after a reply."),
+    Chat("Chat", "Hide the Chat tab when you do not use Hearth."),
     Background("New mail while the app is closed", "Keep Halyard connected so new mail arrives on time."),
     DefaultApp("Default app", "Open PDFs in Halyard by default."),
     About("About Halyard", "Version, license and the software Halyard is built with."),

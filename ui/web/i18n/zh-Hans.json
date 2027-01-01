@@ -912,5 +912,9 @@
 "{x} components": "{x} 个组件",
 "{x} is in the trash.": "{x} 在回收站中。",
 "{x} to {y}": "{x} 至 {y}",
-"{x}: sign in again to get new mail.": "{x}：请重新登录以接收新邮件。"
+"{x}: sign in again to get new mail.": "{x}：请重新登录以接收新邮件。",
+"Write messages as": "撰写邮件格式",
+"Rich text": "富文本",
+"Plain text": "纯文本",
+"Play a sound with desktop notifications": "桌面通知时播放声音"
 }

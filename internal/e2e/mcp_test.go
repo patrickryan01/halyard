@@ -357,6 +357,12 @@ func (r *rig) fullFlow(acct, self, kind string) {
 	if s["undoSeconds"] != "7" || s["theme"] != "dark" {
 		t.Fatalf("settings: %v", s)
 	}
+	// the settings that were once left out of the list are there, and can be changed
+	r.call("update_settings", map[string]any{"composeFormat": "plain", "notifySound": "true"})
+	s = r.call("get_settings", nil)
+	if s["composeFormat"] != "plain" || s["notifySound"] != "true" || s["chatHidden"] == nil {
+		t.Fatalf("settings left out: %v", s)
+	}
 
 	// clean up what the test made
 	for _, q := range []string{"invoice " + tag, "subject:Fwd " + tag, "subject:\"mcp draft sent\" " + tag} {

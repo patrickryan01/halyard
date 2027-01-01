@@ -912,5 +912,9 @@
 "{x} components": "{x} στοιχεία",
 "{x} is in the trash.": "Το {x} είναι στον κάδο.",
 "{x} to {y}": "{x} έως {y}",
-"{x}: sign in again to get new mail.": "{x}: συνδεθείτε ξανά για να λαμβάνετε νέα αλληλογραφία."
+"{x}: sign in again to get new mail.": "{x}: συνδεθείτε ξανά για να λαμβάνετε νέα αλληλογραφία.",
+"Write messages as": "Σύνταξη μηνυμάτων ως",
+"Rich text": "Μορφοποιημένο κείμενο",
+"Plain text": "Απλό κείμενο",
+"Play a sound with desktop notifications": "Αναπαραγωγή ήχου με τις ειδοποιήσεις επιφάνειας εργασίας"
 }

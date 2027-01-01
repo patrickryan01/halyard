@@ -912,5 +912,9 @@
 "{x} components": "구성 요소 {x}개",
 "{x} is in the trash.": "{x}이(가) 휴지통에 있습니다.",
 "{x} to {y}": "{x} ~ {y}",
-"{x}: sign in again to get new mail.": "{x}: 새 메일을 받으려면 다시 로그인하세요."
+"{x}: sign in again to get new mail.": "{x}: 새 메일을 받으려면 다시 로그인하세요.",
+"Write messages as": "메시지 작성 형식",
+"Rich text": "서식 있는 텍스트",
+"Plain text": "일반 텍스트",
+"Play a sound with desktop notifications": "데스크톱 알림과 함께 소리 재생"
 }

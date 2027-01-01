@@ -1113,7 +1113,7 @@ function openComposer(init) {
     const html = ed.innerHTML, text = ed.innerText;
     if (/attach|attached|enclosed/i.test(text.replace(/\n>.*/g, '')) && !c.files.length && !confirm(t('You mentioned an attachment but none is attached. Send anyway?'))) return;
     const fd = new FormData();
-    fd.append('json', JSON.stringify({ accountId: c.accountId, to: c.to.map(addrFmt).join(', '), cc: c.cc.map(addrFmt).join(', '), bcc: c.bcc.map(addrFmt).join(', '), subject: c.subject, bodyText: text, bodyHtml: '<div>' + html + '</div>', inReplyTo: c.inReplyTo, references: (c.refs || []).join(' '), threadHint: c.threadHint, sendAt: c.sendAt || '', ...(window.H ? H.extras(c) : {}) }));
+    fd.append('json', JSON.stringify({ accountId: c.accountId, to: c.to.map(addrFmt).join(', '), cc: c.cc.map(addrFmt).join(', '), bcc: c.bcc.map(addrFmt).join(', '), subject: c.subject, bodyText: text, bodyHtml: S.data.settings.composeFormat === 'plain' ? '' : '<div>' + html + '</div>', inReplyTo: c.inReplyTo, references: (c.refs || []).join(' '), threadHint: c.threadHint, sendAt: c.sendAt || '', ...(window.H ? H.extras(c) : {}) }));
     c.files.forEach(f => fd.append('file', f, f.name));
     const btn = $('[data-send]', root); btn.disabled = true; btn.innerHTML = '<span class="spin"></span>';
     try {

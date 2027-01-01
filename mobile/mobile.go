@@ -44,6 +44,9 @@ func Start(dataDir string) (*Core, error) {
 	if err := os.MkdirAll(dataDir, 0o700); err != nil {
 		return nil, err
 	}
+	if os.Getenv("HOME") == "" { // the phone gives an app no home: the core keeps its trash, and the folders it suggests, beside its own data
+		os.Setenv("HOME", dataDir)
+	}
 	os.Setenv("HALYARD_NO_KEYRING", "1")
 	os.Setenv("HALYARD_NO_MCP_HTTP", "1")
 	os.Setenv("HALYARD_NO_BROWSER", "1") // the app opens the sign-in page itself, in a browser tab

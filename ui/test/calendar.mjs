@@ -26,6 +26,16 @@ const ym = now.getFullYear() + '-' + z(now.getMonth() + 1);
 const day = d => ym + '-' + z(d);
 const at = (d, hm) => ym + '-' + z(d) + 'T' + hm;
 const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+// The drag steps need a Monday and the Tuesday after it, in the month the window shows. They used to take the 7th and the 8th, which are
+// a Monday and a Tuesday in only some months, so the test failed in the others. The first Monday from the 3rd to the 9th exists in every month.
+const monthOf = (y, m) => { for (let d = 3; d <= 9; d++) if (new Date(y, m, d).getDay() === 1) return d; };
+// and every time is compared as the wall clock in this computer's zone, not as the UTC text the core answers with, so it holds in any zone
+const local = iso => { const d = new Date(iso); return d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate()) + 'T' + z(d.getHours()) + ':' + z(d.getMinutes()); };
+const MONDAY = monthOf(now.getFullYear(), now.getMonth()), TUESDAY = MONDAY + 1;
+// a quiet Tuesday two weeks on for the event added by hand, and the Wednesday after it to drag it to: the standup repeats on Mondays, Wednesdays and Fridays
+// and the Tuesday of the three overlapping visits would push a chip into "more", where the test cannot find it
+const QUIET = TUESDAY + 14, AFTER = QUIET + 1;
+for (let y = 2024; y <= 2032; y++) for (let m = 0; m < 12; m++) { const d = monthOf(y, m); if (!(d >= 3 && d <= 9 && new Date(y, m, d).getDay() === 1 && new Date(y, m, d + 1).getDay() === 2)) errors.push('no Monday in ' + y + '-' + (m + 1)); }
 const call = (path, body) => pg.evaluate(([a, c]) => api(a, c), [path, body]);
 
 process.on('uncaughtException', e => { console.log(errors.join('\n')); console.log(String(e).slice(0, 400)); process.exit(1); });
@@ -37,9 +47,9 @@ must(names[0] === 'Mail' && names[1] === 'Calendar' && names[2] === 'Chat', 'the
 const mk = (o) => call('cal/event/save', Object.assign({ tz }, o));
 await mk({ title: 'Line 3 standup', start: at(2, '09:00'), end: at(2, '09:30'), repeat: { freq: 'weekly', interval: 1, days: ['MO', 'WE', 'FR'] } });
 await mk({ title: 'Plant shutdown', allDay: true, start: at(12, '00:00').slice(0, 10), end: at(12, '00:00').slice(0, 10) });
-await mk({ title: 'Vendor visit: Northwind', start: at(8, '10:00'), end: at(8, '12:00'), place: 'Dock 2' });
-await mk({ title: 'Safety walk', start: at(8, '10:30'), end: at(8, '11:30') });
-await mk({ title: 'Quote review', start: at(8, '11:00'), end: at(8, '12:30') });
+await mk({ title: 'Vendor visit: Northwind', start: at(TUESDAY, '10:00'), end: at(TUESDAY, '12:00'), place: 'Dock 2' });
+await mk({ title: 'Safety walk', start: at(TUESDAY, '10:30'), end: at(TUESDAY, '11:30') });
+await mk({ title: 'Quote review', start: at(TUESDAY, '11:00'), end: at(TUESDAY, '12:30') });
 await mk({ title: 'Audit week', allDay: true, start: at(20, '00:00').slice(0, 10), end: at(22, '00:00').slice(0, 10) });
 await mk({ title: 'Quarterly close', start: at(15, '14:00'), end: at(15, '15:00'), repeat: { freq: 'monthly', interval: 1 } });
 
@@ -58,22 +68,22 @@ await pg.click('button[data-view=week]'); await pg.waitForSelector('[data-grid=w
 must(await pg.locator('[data-grid=week] .tcol').count() === 7, 'the week has seven days');
 await shot('cal-week-light');
 await pg.evaluate(() => document.documentElement.dataset.theme = 'dark'); await shot('cal-week-dark'); await pg.evaluate(() => document.documentElement.dataset.theme = 'light');
-await pg.evaluate(y => { H.calendar.state.date = new Date(+y.slice(0, 4), +y.slice(5, 7) - 1, 8); H.calendar.reload(); }, ym); await idle(pg);
+await pg.evaluate(([y, t]) => { H.calendar.state.date = new Date(+y.slice(0, 4), +y.slice(5, 7) - 1, t); H.calendar.reload(); }, [ym, TUESDAY]); await idle(pg);
 await shot('cal-week-d8-light');
 
-// drag, resize and the keyboard (week of the 8th: the Monday standup, the Tuesday visits)
+// drag, resize and the keyboard (the week of the first Tuesday: the Monday standup, the Tuesday visits)
 const evs = async () => call('cal/events?from=' + encodeURIComponent(new Date(now.getFullYear(), now.getMonth(), 1).toISOString()) + '&to=' + encodeURIComponent(new Date(now.getFullYear(), now.getMonth() + 1, 1).toISOString()));
 const one = async t => (await evs()).filter(o => o.title === t);
-const mon = pg.locator('.tcol[data-day="' + day(7) + '"] .cev', { hasText: 'Line 3 standup' });
-const mb = await mon.boundingBox(); const tue = await pg.locator('.tcol[data-day="' + day(8) + '"]').boundingBox();
+const mon = pg.locator('.tcol[data-day="' + day(MONDAY) + '"] .cev', { hasText: 'Line 3 standup' });
+const mb = await mon.boundingBox(); const tue = await pg.locator('.tcol[data-day="' + day(TUESDAY) + '"]').boundingBox();
 await pg.mouse.move(mb.x + 10, mb.y + 6); await pg.mouse.down(); await pg.mouse.move(tue.x + 30, mb.y + 6 + 48, { steps: 10 });
 await shot('cal-drag-week'); await pg.mouse.up();
 await pg.waitForSelector('.scope'); await shot('cal-drag-scope'); await pg.click('[data-go]'); await idle(pg);
-let st1 = (await one('Line 3 standup')).filter(o => o.start.startsWith(day(7)) || o.start.startsWith(day(8)));
-must(st1.some(o => o.start.startsWith(day(8)) && o.start.includes('T10:00')) && !st1.some(o => o.start.startsWith(day(7))), 'dragging one repeat to Tuesday an hour later moves only that one: ' + JSON.stringify(st1.map(o => o.start)));
+let st1 = (await one('Line 3 standup')).filter(o => local(o.start).startsWith(day(MONDAY)) || local(o.start).startsWith(day(TUESDAY)));
+must(st1.some(o => local(o.start).startsWith(day(TUESDAY)) && local(o.start).includes('T10:00')) && !st1.some(o => local(o.start).startsWith(day(MONDAY))), 'dragging one repeat to Tuesday an hour later moves only that one: ' + JSON.stringify(st1.map(o => o.start)));
 await pg.click('#toasts button:has-text("Undo")'); await idle(pg);
-st1 = (await one('Line 3 standup')).filter(o => o.start.startsWith(day(7)) || o.start.startsWith(day(8)));
-must(st1.some(o => o.start.startsWith(day(7)) && o.start.includes('T09:00')) && !st1.some(o => o.start.startsWith(day(8))), 'Undo puts the repeat back: ' + JSON.stringify(st1.map(o => o.start)));
+st1 = (await one('Line 3 standup')).filter(o => local(o.start).startsWith(day(MONDAY)) || local(o.start).startsWith(day(TUESDAY)));
+must(st1.some(o => local(o.start).startsWith(day(MONDAY)) && local(o.start).includes('T09:00')) && !st1.some(o => local(o.start).startsWith(day(TUESDAY))), 'Undo puts the repeat back: ' + JSON.stringify(st1.map(o => o.start)));
 // resize: the safety walk's end goes an hour later
 const walk = (await one('Safety walk'))[0]; const wend = walk.end;
 const rz = await pg.locator('[data-resize="' + walk.key + '"]').boundingBox();
@@ -99,18 +109,18 @@ await pg.click('button[data-view=month]'); await idle(pg);
 // add one by hand
 await pg.click('[data-add]'); await pg.waitForSelector('[data-form]');
 await pg.fill('[data-form] [name=title]', 'Calibrate the scale');
-await pg.fill('[data-form] [name=start]', at(5, '13:00')); await pg.fill('[data-form] [name=end]', at(5, '14:00'));
+await pg.fill('[data-form] [name=start]', at(QUIET, '13:00')); await pg.fill('[data-form] [name=end]', at(QUIET, '14:00'));
 await shot('cal-add');
 await pg.click('[data-form] button[type=submit]'); await idle(pg);
 must(await pg.locator('.cev', { hasText: 'Calibrate the scale' }).count() === 1, 'the new event is on the calendar');
 
 // drag in the month: the new event goes to another day and keeps its time
 await pg.click('button[data-view=month]'); await idle(pg);
-const cb = await pg.locator('[data-grid=month] .cev', { hasText: 'Calibrate the scale' }).boundingBox(); const tb = await pg.locator('td[data-day="' + day(9) + '"]').boundingBox();
+const cb = await pg.locator('[data-grid=month] .cev', { hasText: 'Calibrate the scale' }).boundingBox(); const tb = await pg.locator('td[data-day="' + day(AFTER) + '"]').boundingBox();
 await pg.mouse.move(cb.x + 10, cb.y + 6); await pg.mouse.down(); await pg.mouse.move(tb.x + 30, tb.y + 40, { steps: 10 }); await shot('cal-drag-month'); await pg.mouse.up(); await idle(pg);
-must(await pg.locator('td[data-day="' + day(9) + '"] .cev', { hasText: 'Calibrate the scale' }).count() === 1, 'dragging a month chip to another day moves the event');
+must(await pg.locator('td[data-day="' + day(AFTER) + '"] .cev', { hasText: 'Calibrate the scale' }).count() === 1, 'dragging a month chip to another day moves the event');
 const moved = (await call('cal/events?from=' + encodeURIComponent(new Date(now.getFullYear(), now.getMonth(), 1).toISOString()) + '&to=' + encodeURIComponent(new Date(now.getFullYear(), now.getMonth() + 1, 1).toISOString()))).find(o => o.title === 'Calibrate the scale');
-must(moved.start.includes('T13:00'), 'it keeps its time of day: ' + moved.start);
+must(local(moved.start).includes('T13:00'), 'it keeps its time of day: ' + moved.start);
 
 // delete one repeat of the meeting: only that day goes
 const before = await pg.locator('[data-grid=month] .cev', { hasText: 'Line 3 standup' }).count();

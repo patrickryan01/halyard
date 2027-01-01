@@ -544,23 +544,23 @@ func (s *Server) contacts(srv *mcp.Server) {
 }
 
 func (s *Server) settings(srv *mcp.Server) {
-	keys := []string{"theme", "density", "loadImages", "notifications", "undoSeconds"}
-	mcp.AddTool(srv, &mcp.Tool{Name: "get_settings", Description: "Read the app's settings: theme (auto, light, dark), density, loadImages, notifications, undoSeconds."},
+	names := strings.Join(engine.SettingKeys(), ", ")
+	mcp.AddTool(srv, &mcp.Tool{Name: "get_settings", Description: "Read every setting the app keeps, each as a string: " + names + "."},
 		func(ctx context.Context, _ *mcp.CallToolRequest, _ none) (*mcp.CallToolResult, obj, error) {
 			out := obj{}
-			def := map[string]string{"theme": "auto", "density": "comfortable", "loadImages": "false", "notifications": "true", "undoSeconds": "10"}
-			for _, k := range keys {
-				out[k] = s.Eng.St.Setting(k, def[k])
+			for k, v := range s.Eng.Settings() {
+				out[k] = v
 			}
 			return nil, out, nil
 		})
-	mcp.AddTool(srv, &mcp.Tool{Name: "update_settings", Description: "Change settings. Pass any of theme, density, loadImages, notifications, undoSeconds as strings."},
+	mcp.AddTool(srv, &mcp.Tool{Name: "update_settings", Description: "Change settings. Pass any of " + names + " as strings."},
 		func(ctx context.Context, _ *mcp.CallToolRequest, in map[string]string) (*mcp.CallToolResult, obj, error) {
-			for _, k := range keys {
-				if v, ok := in[k]; ok {
-					if err := s.Eng.St.SetSetting(k, v); err != nil {
-						return nil, nil, err
-					}
+			for k, v := range in {
+				if _, ok := engine.SettingDefaults[k]; !ok {
+					return nil, nil, fmt.Errorf("there is no setting called %q; the settings are %s", k, names)
+				}
+				if err := s.Eng.St.SetSetting(k, v); err != nil {
+					return nil, nil, err
 				}
 			}
 			s.Eng.Emit(engine.Event{Type: "settings"}) // an open window picks up the new theme at once

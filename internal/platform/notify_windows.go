@@ -5,7 +5,6 @@ package platform
 import (
 	"context"
 	"fmt"
-	"html"
 	"os"
 	"os/exec"
 	"syscall"
@@ -30,10 +29,11 @@ func registerAppID() {
 	_ = k.SetDWordValue("ShowInSettings", 1)
 }
 
-// Notify raises a Windows toast through the WinRT toast API, called from PowerShell so no COM setup is needed in this process.
-func Notify(title, body string) error {
+// Notify raises a Windows toast through the WinRT toast API, called from PowerShell so no COM setup is needed in this process. It plays
+// Windows' new-mail sound when sound is on and is silent otherwise.
+func Notify(title, body string, sound bool) error {
 	registerAppID()
-	xml := fmt.Sprintf(`<toast><visual><binding template="ToastGeneric"><text>%s</text><text>%s</text></binding></visual></toast>`, html.EscapeString(title), html.EscapeString(body))
+	xml := ToastXML(title, body, sound)
 	script := `$ErrorActionPreference='Stop'
 [Windows.UI.Notifications.ToastNotificationManager,Windows.UI.Notifications,ContentType=WindowsRuntime] | Out-Null
 [Windows.Data.Xml.Dom.XmlDocument,Windows.Data.Xml.Dom.XmlDocument,ContentType=WindowsRuntime] | Out-Null

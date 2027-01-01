@@ -912,5 +912,9 @@
 "{x} components": "{x} компонента",
 "{x} is in the trash.": "{x} е в кошчето.",
 "{x} to {y}": "{x} до {y}",
-"{x}: sign in again to get new mail.": "{x}: влезте отново, за да получавате нова поща."
+"{x}: sign in again to get new mail.": "{x}: влезте отново, за да получавате нова поща.",
+"Write messages as": "Писане на съобщенията като",
+"Rich text": "Форматиран текст",
+"Plain text": "Обикновен текст",
+"Play a sound with desktop notifications": "Звук при известия на работния плот"
 }

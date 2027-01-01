@@ -106,6 +106,7 @@ fun AddAccountScreen(m: Model, firstRun: Boolean) {
             val f = found
             if (f == null) {
                 Button({ discover() }, Modifier.fillMaxWidth(), enabled = email.contains("@") && !busy) { Text(t("Next")) }
+                if (firstRun) TextButton({ App.instance.getSharedPreferences("ui", 0).edit().putBoolean("noMail", true).apply(); m.addingAccount = false }, Modifier.fillMaxWidth()) { Text(t("Use the calendar and files without mail")) }
             } else {
                 val kind = f.optString("kind")
                 if (f.optString("provider").isNotEmpty()) Text(f.optString("provider"), style = MaterialTheme.typography.titleSmall)

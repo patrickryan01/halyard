@@ -80,7 +80,7 @@ fun ChatScreen(m: Model) {
                         busy = false
                     }
                 }, Modifier.fillMaxWidth(), enabled = url.isNotBlank() && !busy) { Text(t("Sign in with Vord")) }
-                TextButton({ m.sub = Sub.Files }) { Text(t("Use a Hearth token instead")) }
+                TextButton({ m.sub = Sub.HearthFiles }) { Text(t("Use a Hearth token instead")) }
             }
         }
         "offline" -> Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) { Text(t("Hearth is not reachable. Chat is back the moment Hearth is.")) }
