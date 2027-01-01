@@ -12,6 +12,7 @@ makedepends=(go gcc pkgconf)
 source=("$pkgname-$pkgver.tar.gz")
 sha256sums=(SKIP)
 options=(!debug)
+install=halyard.install
 
 build() {
   cd "$pkgname-$pkgver"

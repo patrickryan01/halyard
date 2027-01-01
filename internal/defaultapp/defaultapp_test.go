@@ -10,7 +10,9 @@ func TestLinuxApplySetsEveryClaimedType(t *testing.T) {
 	set := map[string]bool{}
 	r := func(name string, args ...string) (string, error) {
 		if name == "xdg-mime" && args[0] == "default" {
-			got = args
+			if args[2] != MailtoMime {
+				got = args
+			}
 			for _, m := range args[2:] {
 				set[m] = true
 			}
@@ -24,12 +26,15 @@ func TestLinuxApplySetsEveryClaimedType(t *testing.T) {
 		}
 		return "", nil
 	}
-	if s := statusFor("linux", r); s.Default != 0 || s.Total != len(Claimed()) {
+	if s := statusFor("linux", r); s.Default != 0 || s.Total != len(Claimed())+1 {
 		t.Fatalf("%+v", s)
 	}
 	s, err := applyFor("linux", r)
 	if err != nil || s.Default != s.Total || len(got) != 2+len(Claimed()) || got[1] != DesktopID {
 		t.Fatalf("%+v %v %v", s, err, got)
+	}
+	if !set[MailtoMime] {
+		t.Fatal("mailto was not set")
 	}
 	// html never becomes Halyard's by default
 	for _, m := range got {

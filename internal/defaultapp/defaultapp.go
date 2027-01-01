@@ -43,6 +43,9 @@ var Types = []Type{
 // DesktopID is the Linux desktop file Halyard installs.
 const DesktopID = "halyard.desktop"
 
+// MailtoMime is the scheme handler Linux keeps for mailto links: xdg-mime treats it as a type, and a mail link opens the program it names.
+const MailtoMime = "x-scheme-handler/mailto"
+
 // WindowsApp is the name Halyard is registered under in RegisteredApplications.
 const WindowsApp = "Halyard"
 
@@ -108,6 +111,13 @@ func statusFor(goos string, r Runner) State {
 				st.Missing = append(st.Missing, t.Ext)
 			}
 		}
+		// mail links count with the files: Halyard is a mail client, so a mailto link in a browser opens a new message here
+		st.Total++
+		if out, err := r("xdg-mime", "query", "default", MailtoMime); err == nil && strings.TrimSpace(out) == DesktopID {
+			st.Default++
+		} else {
+			st.Missing = append(st.Missing, "mailto")
+		}
 	case "windows":
 		st.Supported, st.Mode = true, "settings"
 		claimed := Claimed()
@@ -150,6 +160,9 @@ func applyFor(goos string, r Runner) (State, error) {
 			args = append(args, t.Mime)
 		}
 		if _, err := r("xdg-mime", args...); err != nil {
+			return statusFor(goos, r), err
+		}
+		if _, err := r("xdg-mime", "default", DesktopID, MailtoMime); err != nil {
 			return statusFor(goos, r), err
 		}
 	case "windows":

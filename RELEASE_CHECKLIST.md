@@ -31,7 +31,7 @@ Halyard is one desktop application, built three ways (Arch, EmberRTOS Desktop wh
 ## 3b. The Linux installer (`packaging/install.sh`, attached to every release with its version written in, next to `SHA256SUMS`)
 
 1. `SHA256SUMS` lists the Arch, rpm and deb packages and each checksum matches the file.
-2. In a clean container for each family (Arch, Tumbleweed or Fedora, Ubuntu), served the release's files, `curl ... | sh` installs the package, `halyard --version` runs, and a changed byte in the package makes it refuse and install nothing.
+2. In a clean container for each family (Arch, Tumbleweed or Fedora, Debian stable, Ubuntu), served the release's files, `curl ... | sh` installs the package, `halyard --version` runs, and a changed byte in the package makes it refuse and install nothing.
 3. The README install section names the same one line.
 
 ## 4. Proof in a VM (one VM at a time)
@@ -40,7 +40,8 @@ Install the package in a fresh VM for each platform and prove, with a screenshot
 
 1. Arch: install the `.pkg.tar.zst`, `xdg-mime query default` reads `halyard.desktop` for every type in `internal/defaultapp` after Settings > Default app > Make Halyard the default now, launch `halyard` from the app menu, the first run screen appears, an IMAP account is added against the lab and mail loads.
 2. EmberRTOS Desktop (Tumbleweed): the same with the `.rpm`.
-3. Windows 11: run the installer, the app starts from the Start menu, the first run screen appears, an IMAP account is added and mail loads; `mailto:` is registered under Default apps; Settings > Apps > Default apps lists Halyard with every file type in `internal/defaultapp` (`Settings > Default app > Make Halyard the default now` opens that page on Halyard); double clicking a `.pdf` after choosing Halyard opens the PDF tool; uninstall removes the program and leaves the person's mail alone.
+3. Debian stable (13, trixie), a clean VM with a desktop session and no Halyard in it: a changed byte in the package is refused by the one line installer and nothing installs; the one line installs the release and `halyard --version` reads it; removing it and installing by hand with `apt-get install ./halyard_<v>_amd64.deb` works; the app opens to the first run screen, adds an IMAP account against the lab and mail loads; an upgrade over the previous release keeps the account, the settings and the Hearth connection (a fresh `halyardd` on the same data folder still reads the account, the settings and a connected Hearth); Settings > Default app > Make Halyard the default now makes `xdg-mime query default` read `halyard.desktop` for every type in `internal/defaultapp`, and `xdg-settings set default-url-scheme-handler mailto halyard.desktop` makes mailto read it with another mail client installed; `apt-get remove halyard` removes the program, the desktop file, the icons, the update timer and `/usr/share/halyard`, and leaves the person's mail and settings alone.
+4. Windows 11: run the installer, the app starts from the Start menu, the first run screen appears, an IMAP account is added and mail loads; `mailto:` is registered under Default apps; Settings > Apps > Default apps lists Halyard with every file type in `internal/defaultapp` (`Settings > Default app > Make Halyard the default now` opens that page on Halyard); double clicking a `.pdf` after choosing Halyard opens the PDF tool; uninstall removes the program and leaves the person's mail alone.
 
 ## 5. Record what was not proven
 

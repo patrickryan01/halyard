@@ -1,0 +1,7 @@
+# Removing the package takes the update timer the one line installer added. An upgrade never runs post_remove, so the timer stays.
+post_remove() {
+  if [ -d /run/systemd/system ]; then systemctl disable --now halyard-update.timer >/dev/null 2>&1 || true; fi
+  rm -f /etc/systemd/system/halyard-update.timer /etc/systemd/system/halyard-update.service
+  rm -rf /usr/share/halyard
+  if [ -d /run/systemd/system ]; then systemctl daemon-reload >/dev/null 2>&1 || true; fi
+}

@@ -14,7 +14,7 @@ arch)
     pacman -Syu --noconfirm --needed base-devel go gtk3 webkit2gtk-4.1 libsecret xdg-utils ttf-dejavu git >/dev/null
     useradd -m builder; mkdir -p /home/builder/b
     tar -xzf /out/src/halyard-'"$V"'.tar.gz -C /home/builder/b; cp /out/src/halyard-'"$V"'.tar.gz /home/builder/b/
-    cp /home/builder/b/halyard-'"$V"'/packaging/arch/PKGBUILD /home/builder/b/
+    cp /home/builder/b/halyard-'"$V"'/packaging/arch/PKGBUILD /home/builder/b/halyard-'"$V"'/packaging/arch/halyard.install /home/builder/b/
     chown -R builder /home/builder/b
     su builder -c "cd /home/builder/b && HALYARD_VERSION='"$V"' makepkg --noconfirm --nocheck -f"
     cp /home/builder/b/*.pkg.tar.zst /out/pkg/' ;;
