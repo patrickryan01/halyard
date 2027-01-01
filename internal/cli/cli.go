@@ -627,7 +627,7 @@ func (r *runner) run(cmd string) error {
 		if raw, err := os.ReadFile(filepath.Join(dir, "mcp.json")); err == nil {
 			fmt.Fprintf(r.out, "The MCP server runs while the app is open. Connect a client to:\n%s\n", raw)
 		} else {
-			fmt.Fprintf(r.out, "Open the app once and it starts the MCP server; connection details are then written to %s\nFor a client that launches the program itself, run: %s-mcp (stdio)\n", filepath.Join(dir, "mcp.json"), brand.Slug)
+			fmt.Fprintf(r.out, "Open the app once and it starts the MCP server; connection details are then written to %s\nFor a client that launches the program itself, run: %sd --mcp-stdio\n", filepath.Join(dir, "mcp.json"), brand.Slug)
 		}
 	default:
 		return fmt.Errorf("unknown command %q: run %s help", cmd, brand.Slug)
