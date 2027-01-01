@@ -20,7 +20,7 @@ func TestSettingsCatalog(t *testing.T) {
 			t.Fatalf("setting %s is not in the catalog", k)
 		}
 	}
-	if got["composeFormat"] != "html" || got["notifySound"] != "false" {
+	if got["composeFormat"] != "html" || got["notifySound"] != "true" {
 		t.Fatalf("defaults: %v", got)
 	}
 	if err := st.SetSetting("composeFormat", "plain"); err != nil {

@@ -11,9 +11,7 @@ class App : Application() {
         I18n.load(this)
         initPdfTools()
         val nm = getSystemService(NotificationManager::class.java)
-        nm.createNotificationChannel(NotificationChannel("mail", t("New mail"), NotificationManager.IMPORTANCE_DEFAULT))
-        nm.createNotificationChannel(NotificationChannel("chat", t("Chat"), NotificationManager.IMPORTANCE_HIGH))
-        nm.createNotificationChannel(NotificationChannel("reminders", t("Calendar reminders"), NotificationManager.IMPORTANCE_HIGH))
+        NotifySound.apply(this)
         nm.createNotificationChannel(NotificationChannel("sync", t("Mail connection"), NotificationManager.IMPORTANCE_MIN))
     }
 

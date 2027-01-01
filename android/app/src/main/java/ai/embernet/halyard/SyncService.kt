@@ -38,7 +38,9 @@ class SyncService : Service() {
             launch { while (isActive) { try { ReminderAlarms.arm(this@SyncService) } catch (_: Exception) {}; delay(5 * 60_000L) } }
             while (isActive) {
                 try {
-                    val on = Api.getObj("/api/state").getJSONObject("settings").optString("notifications") != "false"
+                    val cfg = Api.getObj("/api/state").getJSONObject("settings")
+                    if (NotifySound.remember(this@SyncService, cfg.optString("notifySound"))) NotifySound.apply(this@SyncService)
+                    val on = cfg.optString("notifications") != "false"
                     val r = Api.getObj("/api/events", "since" to seq, timeoutMs = 40_000)
                     val first = seq == 0
                     seq = r.optInt("seq", seq)
@@ -54,7 +56,7 @@ class SyncService : Service() {
 
     private fun notifyMail(from: String, subject: String, id: String) {
         val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-        val n = NotificationCompat.Builder(this, "mail").setSmallIcon(android.R.drawable.ic_dialog_email).setContentTitle(from.ifEmpty { "Halyard" })
+        val n = NotificationCompat.Builder(this, NotifySound.channel(this, "mail")).setSmallIcon(android.R.drawable.ic_dialog_email).setContentTitle(from.ifEmpty { "Halyard" })
             .setContentText(subject).setAutoCancel(true).setContentIntent(open).build()
         getSystemService(NotificationManager::class.java).notify(("m" + id).hashCode(), n)
     }
@@ -62,7 +64,7 @@ class SyncService : Service() {
     /** One notification per conversation: a newer message in it replaces the one before, as Hearth's own push does. */
     private fun notifyChat(title: String, body: String, channel: String) {
         val open = PendingIntent.getActivity(this, 1, Intent(this, MainActivity::class.java).putExtra("open", "chat").addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-        val n = NotificationCompat.Builder(this, "chat").setSmallIcon(android.R.drawable.stat_notify_chat).setContentTitle(title.ifEmpty { "Halyard" })
+        val n = NotificationCompat.Builder(this, NotifySound.channel(this, "chat")).setSmallIcon(android.R.drawable.stat_notify_chat).setContentTitle(title.ifEmpty { "Halyard" })
             .setContentText(body).setAutoCancel(true).setContentIntent(open).setPriority(NotificationCompat.PRIORITY_HIGH).build()
         getSystemService(NotificationManager::class.java).notify(("c" + channel).hashCode(), n)
     }

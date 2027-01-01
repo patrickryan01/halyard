@@ -72,7 +72,7 @@ func main() {
 		if (ev.Type != "new" && ev.Type != "chat" && ev.Type != "reminder") || a.Store.Setting("notifications", "true") != "true" {
 			return
 		}
-		if err := platform.Notify(ev.From, ev.Subject, a.Store.Setting("notifySound", "false") == "true"); err != nil {
+		if err := platform.Notify(ev.From, ev.Subject, a.Store.Setting("notifySound", "true") != "false"); err != nil {
 			log.Printf("desktop notification failed: %v", err)
 		} else {
 			log.Printf("desktop notification raised: %s", ev.Subject)

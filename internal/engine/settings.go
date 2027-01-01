@@ -20,8 +20,8 @@ var SettingDefaults = map[string]string{
 	"signAll":             "false",
 	"encryptWhenPossible": "false",
 	"spellcheck":          "true",
-	"notifySound":         "false", // true: a desktop notification plays a sound
-	"composeFormat":       "html",  // plain: new messages are written and sent as plain text
+	"notifySound":         "true", // a notification plays a sound, as they always did; off makes them silent
+	"composeFormat":       "html", // plain: new messages are written and sent as plain text
 	"archiveAfterReply":   "false",
 	"sideOpen":            "",
 	"chatHidden":          "false",

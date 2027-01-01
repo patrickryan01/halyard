@@ -70,7 +70,7 @@ class ReminderReceiver : BroadcastReceiver() {
         val body = if (i.getIntExtra("mins", 0) == 0) t("Starting now")
         else t("Starts at {x}").replace("{x}", start?.format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(Locale.getDefault())) ?: "")
         val open = PendingIntent.getActivity(ctx, ("o" + title + start?.toEpochSecond()).hashCode(), Intent(ctx, MainActivity::class.java).putExtra("open", "calendar").putExtra("eventTitle", title).putExtra("eventStart", i.getStringExtra("start")).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-        val n = NotificationCompat.Builder(ctx, "reminders").setSmallIcon(android.R.drawable.ic_popup_reminder).setContentTitle(title.ifEmpty { "Halyard" }).setContentText(body)
+        val n = NotificationCompat.Builder(ctx, NotifySound.channel(ctx, "reminders")).setSmallIcon(android.R.drawable.ic_popup_reminder).setContentTitle(title.ifEmpty { "Halyard" }).setContentText(body)
             .setCategory(NotificationCompat.CATEGORY_REMINDER).setPriority(NotificationCompat.PRIORITY_HIGH).setAutoCancel(true).setContentIntent(open).build()
         ctx.getSystemService(NotificationManager::class.java).notify(("r" + title + start?.toEpochSecond()).hashCode(), n)
     }

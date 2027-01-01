@@ -33,7 +33,7 @@ fun SettingsScreen(m: Model) {
     var remove by remember { mutableStateOf<Acct?>(null) }
     var signOut by remember { mutableStateOf<Acct?>(null) }
     fun set(k: String, v: String) = scope.launch {
-        try { Api.post("/api/settings", JSONObject().put(k, v)); m.refreshState() } catch (e: Exception) { m.say(e.message ?: "error") }
+        try { Api.post("/api/settings", JSONObject().put(k, v)); if (k == "notifySound" && NotifySound.remember(ctx, v)) NotifySound.apply(ctx); m.refreshState() } catch (e: Exception) { m.say(e.message ?: "error") }
     }
     // Settings is a plain list of sections, each a title and a one line note, the same shape as Hearth's Settings. A section opens on its own page
     // with a breadcrumb ("Settings > Accounts") and a way back: the arrow in the bar and the phone's Back both return to the list.
@@ -79,6 +79,8 @@ fun SettingsScreen(m: Model) {
                 }
                 SetSec.Mail -> {
                     SwitchRow(t("Notifications"), m.settings["notifications"] != "false") { set("notifications", if (it) "true" else "false") }
+                    SwitchRow(t("Play a sound with notifications"), m.settings["notifySound"] != "false") { set("notifySound", if (it) "true" else "false") }
+                    SwitchRow(t("Send messages as plain text"), m.settings["composeFormat"] == "plain") { set("composeFormat", if (it) "plain" else "html") }
                     SwitchRow(t("Conversations"), m.settings["conversations"] != "false") { set("conversations", if (it) "true" else "false"); m.reload() }
                     SwitchRow(t("Load images in messages"), m.settings["loadImages"] == "true") { set("loadImages", if (it) "true" else "false") }
                     SwitchRow(t("Archive after reply"), m.settings["archiveAfterReply"] == "true") { set("archiveAfterReply", if (it) "true" else "false") }
