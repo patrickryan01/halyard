@@ -163,13 +163,21 @@ private fun EventEditor(e: JSONObject, calendars: List<JSONObject>, onDismiss: (
     var lead by remember { mutableStateOf(if (isNew && e.optJSONArray("reminders") == null) 10 else first) }
     var leadMenu by remember { mutableStateOf(false) }
     var repMenu by remember { mutableStateOf(false) }
-    val editableCal = calendars.firstOrNull { !it.optBoolean("hidden") && it.str("source") != "holiday" }
+    val choices = calendars.filter { !it.optBoolean("hidden") && it.str("source") != "holiday" }
+    val editableCal = choices.firstOrNull()
+    var calId by remember { mutableStateOf(e.optString("calendar").ifEmpty { editableCal?.str("id") ?: "" }) }
+    var calMenu by remember { mutableStateOf(false) }
 
     AlertDialog(onDismiss, title = { Text(if (isNew) t("New event") else t("Event")) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(title, { title = it }, Modifier.fillMaxWidth(), label = { Text(t("Title")) }, singleLine = true)
                 OutlinedTextField(place, { place = it }, Modifier.fillMaxWidth(), label = { Text(t("Place")) }, singleLine = true)
+                // a new event lands on the calendar picked here: the one on this phone, or a server calendar such as Hearth's, which then carries it both ways
+                if (isNew && choices.size > 1) Box {
+                    OutlinedButton({ calMenu = true }) { Text(choices.firstOrNull { it.str("id") == calId }?.str("name") ?: t("Calendar")) }
+                    DropdownMenu(calMenu, { calMenu = false }) { choices.forEach { c -> DropdownMenuItem({ Text(c.str("name")) }, { calId = c.str("id"); calMenu = false }) } }
+                }
                 Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) { Switch(allDay, { allDay = it }); Spacer(Modifier.width(8.dp)); Text(t("All day")) }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton({ DatePickerDialog(ctx, { _, y, mo, d -> val len = Duration.between(start, end); start = start.withYear(y).withMonth(mo + 1).withDayOfMonth(d); end = start.plus(len) }, start.year, start.monthValue - 1, start.dayOfMonth).show() }) {
@@ -193,7 +201,7 @@ private fun EventEditor(e: JSONObject, calendars: List<JSONObject>, onDismiss: (
         confirmButton = {
             TextButton({
                 val fmt = DateTimeFormatter.ISO_OFFSET_DATE_TIME
-                val body = JSONObject().put("key", if (isNew) "" else e.str("key")).put("id", e.str("id")).put("calendar", e.optString("calendar").ifEmpty { editableCal?.str("id") ?: "" })
+                val body = JSONObject().put("key", if (isNew) "" else e.str("key")).put("id", e.str("id")).put("calendar", calId)
                     .put("title", title.trim()).put("place", place).put("notes", notes).put("allDay", allDay)
                     .put("start", if (allDay) start.toLocalDate().toString() else start.format(fmt))
                     .put("end", if (allDay) start.toLocalDate().plusDays(1).toString() else end.format(fmt))
