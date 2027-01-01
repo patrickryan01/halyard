@@ -348,6 +348,7 @@ func (s *Server) hearthRoutes(h func(string, func(http.ResponseWriter, *http.Req
 		s.mu.Lock()
 		s.vord = nil
 		s.mu.Unlock()
+		s.forgetZone()
 		return nil, s.Eng.St.SetSetting(hearthURLKey, "")
 	}))
 	h("GET /api/hearth/tree", func(w http.ResponseWriter, r *http.Request) {

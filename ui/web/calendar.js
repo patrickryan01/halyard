@@ -12,6 +12,8 @@
   const OSTZ = (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) { return ''; } })();
   // the zone every time is read and shown in: the person's own zone from Hearth when Hearth is connected and has one, this computer's zone otherwise
   let TZ = OSTZ;
+  // a name the browser does not know (the core sends "" when it has none) is this computer's own zone, and never throws
+  const goodZone = n => { if (!n || typeof n !== 'string') return false; try { new Intl.DateTimeFormat('en-US', { timeZone: n }); return true; } catch (e) { return false; } };
   // A Date whose local fields read as the time in TZ, so the grids keep using getHours and the rest; instantOf turns one back into the moment it names.
   const partsOf = (ms, zone) => { const p = {}; for (const x of new Intl.DateTimeFormat('en-US', { timeZone: zone, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric' }).formatToParts(new Date(ms))) p[x.type] = +x.value; return p; };
   const wallOf = ms => { if (!TZ || TZ === OSTZ) return new Date(ms); const p = partsOf(ms, TZ); return new Date(p.year, p.month - 1, p.day, p.hour, p.minute, p.second); };
@@ -94,7 +96,7 @@
       const s = await api('cal/state'); st.cals = s.calendars || []; st.hearth = !!s.hearth;
       // tell the core which zone this computer is in (it passes it to Hearth once, when the person has none there), and follow the zone it answers with
       if (OSTZ && !st.zoneSent) { st.zoneSent = true; try { const zs = await api('cal/zone', { device: OSTZ }); if (zs && zs.zone) s.zone = zs; } catch (e) { /* an older core has no zone */ } }
-      const zone = (s.zone && s.zone.zone) || OSTZ;
+      const zone = s.zone && goodZone(s.zone.zone) ? s.zone.zone : OSTZ;
       if (zone && zone !== TZ) { TZ = zone; st.date = day0(now()); }
       const [a, b] = range();
       // the mini month and the day list need the whole month around the picked day

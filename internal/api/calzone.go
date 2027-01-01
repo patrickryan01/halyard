@@ -27,10 +27,33 @@ func realZone(name string) bool {
 	return err == nil
 }
 
-// calendarLocation is the zone every calendar time is read and shown in: the person's own zone from Hearth when Hearth is connected and has
-// one, and this computer's zone otherwise.
-func (s *Server) calendarLocation() *time.Location {
+// hearthZoneName is the person's zone from Hearth, and only while Hearth is connected: disconnecting leaves nothing of it behind.
+func (s *Server) hearthZoneName() string {
+	if s.Eng.St.Setting(hearthURLKey, "") == "" {
+		return ""
+	}
 	if z := s.Eng.St.Setting(zoneKey, ""); realZone(z) {
+		return z
+	}
+	return ""
+}
+
+// zoneName is the zone to show the calendar in, as an IANA name, or "" when there is none to name. It is the person's zone from Hearth when
+// Hearth is connected and keeps one, else the zone the window or phone reported for this computer. It is never Go's "Local", which is not a
+// name a browser or a phone knows; the window takes "" as its own zone.
+func (s *Server) zoneName() string {
+	if z := s.hearthZoneName(); z != "" {
+		return z
+	}
+	if d := s.Eng.St.Setting(deviceZoneKey, ""); realZone(d) {
+		return d
+	}
+	return ""
+}
+
+// calendarLocation is the zone reminder text is told in: the name above, and this computer's zone when there is no name.
+func (s *Server) calendarLocation() *time.Location {
+	if z := s.zoneName(); z != "" {
 		if loc, err := time.LoadLocation(z); err == nil {
 			return loc
 		}
@@ -81,5 +104,16 @@ func (s *Server) zoneRoutes(h func(string, func(http.ResponseWriter, *http.Reque
 }
 
 func (s *Server) zoneState() map[string]any {
-	return map[string]any{"zone": s.calendarLocation().String(), "source": s.Eng.St.Setting(zoneSourceKey, ""), "fromHearth": realZone(s.Eng.St.Setting(zoneKey, ""))}
+	from := s.hearthZoneName() != ""
+	src := ""
+	if from {
+		src = s.Eng.St.Setting(zoneSourceKey, "")
+	}
+	return map[string]any{"zone": s.zoneName(), "source": src, "fromHearth": from}
+}
+
+// forgetZone drops the zone Hearth kept, when Hearth is disconnected.
+func (s *Server) forgetZone() {
+	_ = s.Eng.St.SetSetting(zoneKey, "")
+	_ = s.Eng.St.SetSetting(zoneSourceKey, "")
 }
