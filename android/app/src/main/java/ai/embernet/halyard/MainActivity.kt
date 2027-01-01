@@ -48,7 +48,7 @@ class MainActivity : ComponentActivity() {
         i ?: return
         // a chat notification opens the Chat tab
         if (i.getStringExtra("open") == "chat") { model.sub = Sub.None; model.tab = Section.Chat; i.removeExtra("open") }
-        if (i.getStringExtra("open") == "calendar") { model.sub = Sub.None; model.tab = Section.Calendar; i.removeExtra("open") }
+        if (i.getStringExtra("open") == "calendar") { model.sub = Sub.None; model.tab = Section.Calendar; model.openEventTitle = i.getStringExtra("eventTitle"); model.openEventStart = i.getStringExtra("eventStart"); i.removeExtra("open"); i.removeExtra("eventTitle"); i.removeExtra("eventStart") }
         when (i.action) {
             Intent.ACTION_SENDTO, Intent.ACTION_VIEW -> {
                 val d = i.data

@@ -68,6 +68,15 @@ fun CalendarHome(m: Model) {
         } catch (e: Exception) { error = e.message ?: "error" }
     }
     LaunchedEffect(view, date) { load() }
+    // a tapped reminder opens its own event: go to its day, then open it once the day's events are in
+    LaunchedEffect(m.openEventStart, events) {
+        val st = m.openEventStart ?: return@LaunchedEffect
+        val z = runCatching { ZonedDateTime.parse(st) }.getOrNull() ?: run { m.openEventStart = null; return@LaunchedEffect }
+        val d = z.withZoneSameInstant(ZoneId.systemDefault()).toLocalDate()
+        if (date != d) { date = d; picked = d; return@LaunchedEffect }
+        val hit = events.firstOrNull { it.str("title") == m.openEventTitle && runCatching { ZonedDateTime.parse(it.str("start")).toInstant() == z.toInstant() }.getOrDefault(false) }
+        if (hit != null) { editing = hit; m.openEventStart = null; m.openEventTitle = null }
+    }
 
     Scaffold(
         topBar = { TopAppBar(title = { Text(t("Calendar")) }, actions = { TextButton({ server = true }) { Text(t("Server calendars")) } }) },

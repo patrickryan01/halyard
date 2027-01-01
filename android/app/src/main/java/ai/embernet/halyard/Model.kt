@@ -85,6 +85,9 @@ class Model : ViewModel() {
     var folders by mutableStateOf<List<Folder>>(emptyList())
     var settings by mutableStateOf<Map<String, String>>(emptyMap())
     var tab by mutableStateOf(Section.Mail)
+    /** A reminder that was tapped names its event, and the calendar opens it. */
+    var openEventTitle by mutableStateOf<String?>(null)
+    var openEventStart by mutableStateOf<String?>(null)
     var sub by mutableStateOf(Sub.None)
     var accountFilter by mutableStateOf("") // empty is every account
     var folderRole by mutableStateOf("inbox")
