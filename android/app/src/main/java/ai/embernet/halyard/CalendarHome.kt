@@ -48,19 +48,22 @@ fun CalendarHome(m: Model) {
     val wide = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 600
     var chosen by remember { mutableStateOf(runCatching { CalView.valueOf(prefs.getString("calView", "") ?: "") }.getOrNull()) }
     val view = chosen ?: if (wide) CalView.Month else CalView.Agenda
-    var date by remember { mutableStateOf(LocalDate.now()) }
-    var picked by remember { mutableStateOf(LocalDate.now()) }
+    var date by remember { mutableStateOf(CalZone.today()) }
+    var picked by remember { mutableStateOf(CalZone.today()) }
     val fallback = MaterialTheme.colorScheme.primary
     val occ = remember(events, calendars, fallback) { buildOccs(events, calendars, fallback) }
 
     fun load() = scope.launch {
         try {
+            // the phone says which zone it is in, once; the core passes it to Hearth when the person has none there and answers with the zone to show
+            if (!CalZone.reported) { CalZone.reported = true; runCatching { Api.post("/api/cal/zone", JSONObject().put("device", CalZone.deviceName())) } }
             val st = Api.getObj("/api/cal/state")
+            if (CalZone.set(st.optJSONObject("zone")?.optString("zone"))) { date = CalZone.today(); picked = date }
             calendars = st.optJSONArray("calendars")?.objects() ?: emptyList()
             hearth = st.optBoolean("hearth")
             syncNote = st.optJSONObject("sync")?.optString("error").orEmpty()
             val (a, b) = calRange(view, date)
-            val zone = ZoneId.systemDefault()
+            val zone = CalZone.id
             // a day either side, so an event that crosses midnight or sits in another zone is still found
             events = Api.getArr("/api/cal/events", "from" to a.minusDays(1).atStartOfDay(zone).format(DateTimeFormatter.ISO_OFFSET_DATE_TIME), "to" to b.plusDays(1).atStartOfDay(zone).format(DateTimeFormatter.ISO_OFFSET_DATE_TIME)).objects()
             error = ""
@@ -72,7 +75,7 @@ fun CalendarHome(m: Model) {
     LaunchedEffect(m.openEventStart, events) {
         val st = m.openEventStart ?: return@LaunchedEffect
         val z = runCatching { ZonedDateTime.parse(st) }.getOrNull() ?: run { m.openEventStart = null; return@LaunchedEffect }
-        val d = z.withZoneSameInstant(ZoneId.systemDefault()).toLocalDate()
+        val d = z.withZoneSameInstant(CalZone.id).toLocalDate()
         if (date != d) { date = d; picked = d; return@LaunchedEffect }
         val hit = events.firstOrNull { it.str("title") == m.openEventTitle && runCatching { ZonedDateTime.parse(it.str("start")).toInstant() == z.toInstant() }.getOrDefault(false) }
         if (hit != null) { editing = hit; m.openEventStart = null; m.openEventTitle = null }
@@ -82,7 +85,7 @@ fun CalendarHome(m: Model) {
         topBar = { TopAppBar(title = { Text(t("Calendar")) }, actions = { TextButton({ server = true }) { Text(t("Server calendars")) } }) },
         floatingActionButton = {
             FloatingActionButton({
-                val start = ZonedDateTime.now().plusHours(1).withMinute(0).withSecond(0).withNano(0)
+                val start = CalZone.now().plusHours(1).withMinute(0).withSecond(0).withNano(0)
                 editing = JSONObject().put("title", "").put("start", start.format(DateTimeFormatter.ISO_OFFSET_DATE_TIME)).put("end", start.plusHours(1).format(DateTimeFormatter.ISO_OFFSET_DATE_TIME))
                     .put("allDay", false).put("reminders", JSONArray().put(10)).put("isNew", true)
             }) { Icon(Icons.Filled.Add, t("New event")) }
@@ -91,7 +94,7 @@ fun CalendarHome(m: Model) {
         Column(Modifier.padding(pad).fillMaxSize()) {
             if (error.isNotEmpty()) Text(error, Modifier.padding(16.dp), color = MaterialTheme.colorScheme.error)
             if (hearth && syncNote.isNotEmpty()) Text(t("Hearth calendar sync") + ": " + syncNote, Modifier.padding(horizontal = 16.dp, vertical = 4.dp), style = MaterialTheme.typography.bodySmall)
-            CalHeader(view, date, { chosen = it; prefs.edit().putString("calView", it.name).apply() }, { date = calStep(view, date, it) }, { date = LocalDate.now(); picked = date })
+            CalHeader(view, date, { chosen = it; prefs.edit().putString("calView", it.name).apply() }, { date = calStep(view, date, it) }, { date = CalZone.today(); picked = date })
             Row(Modifier.weight(1f).fillMaxWidth()) {
                 if (wide && view != CalView.Agenda) CalSide(date, picked, calendars, { picked = it; date = it }, { date = date.plusMonths(it.toLong()) })
                 Box(Modifier.weight(1f).fillMaxHeight()) {
@@ -139,7 +142,7 @@ fun CalendarHome(m: Model) {
 }
 
 private fun timeText(iso: String): String = runCatching {
-    ZonedDateTime.parse(iso).withZoneSameInstant(ZoneId.systemDefault()).format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(Locale.getDefault()))
+    ZonedDateTime.parse(iso).withZoneSameInstant(CalZone.id).format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(Locale.getDefault()))
 }.getOrDefault("")
 
 private val leads = listOf(-1, 0, 5, 10, 15, 30, 60, 1440)
@@ -155,8 +158,8 @@ private fun EventEditor(e: JSONObject, calendars: List<JSONObject>, onDismiss: (
     var place by remember { mutableStateOf(e.str("place")) }
     var notes by remember { mutableStateOf(e.str("notes")) }
     var allDay by remember { mutableStateOf(e.optBoolean("allDay")) }
-    var start by remember { mutableStateOf(runCatching { ZonedDateTime.parse(e.str("start")).withZoneSameInstant(ZoneId.systemDefault()) }.getOrDefault(ZonedDateTime.now())) }
-    var end by remember { mutableStateOf(runCatching { ZonedDateTime.parse(e.str("end")).withZoneSameInstant(ZoneId.systemDefault()) }.getOrDefault(ZonedDateTime.now().plusHours(1))) }
+    var start by remember { mutableStateOf(runCatching { ZonedDateTime.parse(e.str("start")).withZoneSameInstant(CalZone.id) }.getOrDefault(CalZone.now())) }
+    var end by remember { mutableStateOf(runCatching { ZonedDateTime.parse(e.str("end")).withZoneSameInstant(CalZone.id) }.getOrDefault(CalZone.now().plusHours(1))) }
     val repeatsNow = e.optString("repeats").isNotEmpty()
     var freq by remember { mutableStateOf("") }
     val first = e.optJSONArray("reminders")?.let { if (it.length() > 0) it.getInt(0) else -1 } ?: -1
@@ -205,7 +208,7 @@ private fun EventEditor(e: JSONObject, calendars: List<JSONObject>, onDismiss: (
                     .put("title", title.trim()).put("place", place).put("notes", notes).put("allDay", allDay)
                     .put("start", if (allDay) start.toLocalDate().toString() else start.format(fmt))
                     .put("end", if (allDay) start.toLocalDate().plusDays(1).toString() else end.format(fmt))
-                    .put("tz", ZoneId.systemDefault().id)
+                    .put("tz", CalZone.id.id)
                     .put("reminders", if (lead < 0) JSONArray() else JSONArray().put(lead))
                 if (isNew && freq.isNotEmpty()) body.put("repeat", JSONObject().put("freq", freq).put("interval", 1))
                 onSave(body, repeatsNow)
