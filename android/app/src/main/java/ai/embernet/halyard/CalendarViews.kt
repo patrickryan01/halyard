@@ -56,7 +56,7 @@ fun buildOccs(events: List<JSONObject>, calendars: List<JSONObject>, fallback: C
     runCatching {
         val all = j.optBoolean("allDay")
         var s = ZonedDateTime.parse(j.str("start")); var e = ZonedDateTime.parse(j.str("end"))
-        if (!all) { s = s.withZoneSameInstant(ZoneId.systemDefault()); e = e.withZoneSameInstant(ZoneId.systemDefault()) }
+        if (!all) { s = s.withZoneSameInstant(CalZone.id); e = e.withZoneSameInstant(CalZone.id) }
         val c = calendars.firstOrNull { it.str("id") == j.str("calendar") }?.optString("color").orEmpty()
         Occ(j, s, e, all, runCatching { Color(android.graphics.Color.parseColor(c)) }.getOrDefault(fallback))
     }.getOrNull()
@@ -141,7 +141,7 @@ fun AgendaList(occ: List<Occ>, from: LocalDate, emptyNote: Boolean = true, onOpe
 
 @Composable
 fun MonthView(date: LocalDate, occ: List<Occ>, picked: LocalDate, wide: Boolean, onPick: (LocalDate) -> Unit, onOpen: (JSONObject) -> Unit) {
-    val today = LocalDate.now()
+    val today = CalZone.today()
     val start = date.withDayOfMonth(1).with(TemporalAdjusters.previousOrSame(firstDow))
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth()) {
@@ -183,7 +183,7 @@ private val gutter = 44.dp
 
 @Composable
 fun HourGrid(days: List<LocalDate>, occ: List<Occ>, onOpen: (JSONObject) -> Unit) {
-    val today = LocalDate.now()
+    val today = CalZone.today()
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth()) {
             Spacer(Modifier.width(gutter))
@@ -238,14 +238,14 @@ private fun DayColumn(d: LocalDate, list: List<Occ>, isToday: Boolean, onOpen: (
                 Text(o.title, Modifier.padding(2.dp), fontSize = 11.sp, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurface)
             }
         }
-        if (isToday) { val now = ZonedDateTime.now(); Box(Modifier.offset(y = hourH * ((now.hour * 60 + now.minute) / 60f)).fillMaxWidth().height(2.dp).background(Color(0xFFD93025))) }
+        if (isToday) { val now = CalZone.now(); Box(Modifier.offset(y = hourH * ((now.hour * 60 + now.minute) / 60f)).fillMaxWidth().height(2.dp).background(Color(0xFFD93025))) }
     }
 }
 
 /** The tablet's left panel: a small month to jump by, and the calendars with their colors. */
 @Composable
 fun CalSide(date: LocalDate, picked: LocalDate, calendars: List<JSONObject>, onPick: (LocalDate) -> Unit, onMonth: (Int) -> Unit) {
-    val today = LocalDate.now()
+    val today = CalZone.today()
     val start = date.withDayOfMonth(1).with(TemporalAdjusters.previousOrSame(firstDow))
     Column(Modifier.width(264.dp).fillMaxHeight().padding(8.dp).verticalScroll(rememberScrollState())) {
         Row(verticalAlignment = Alignment.CenterVertically) {
