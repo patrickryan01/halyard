@@ -9,7 +9,20 @@
   const loc = () => (window.H && H.i18n && H.i18n.locale) || undefined;
   const MONTHS = new Proxy([], { get: (_, i) => (/^\d+$/.test(i) ? new Date(2021, +i, 1).toLocaleDateString(loc(), { month: 'long' }) : i === 'length' ? 12 : i === 'map' ? fn => Array.from({ length: 12 }, (_, k) => fn(new Date(2021, k, 1).toLocaleDateString(loc(), { month: 'long' }), k)) : undefined) });
   const DOW = new Proxy([], { get: (_, i) => (/^\d+$/.test(i) ? new Date(2021, 0, 3 + +i).toLocaleDateString(loc(), { weekday: 'short' }) : i === 'map' ? fn => Array.from({ length: 7 }, (_, k) => fn(new Date(2021, 0, 3 + k).toLocaleDateString(loc(), { weekday: 'short' }), k)) : undefined) });
-  const TZ = (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) { return ''; } })();
+  const OSTZ = (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) { return ''; } })();
+  // the zone every time is read and shown in: the person's own zone from Hearth when Hearth is connected and has one, this computer's zone otherwise
+  let TZ = OSTZ;
+  // A Date whose local fields read as the time in TZ, so the grids keep using getHours and the rest; instantOf turns one back into the moment it names.
+  const partsOf = (ms, zone) => { const p = {}; for (const x of new Intl.DateTimeFormat('en-US', { timeZone: zone, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric' }).formatToParts(new Date(ms))) p[x.type] = +x.value; return p; };
+  const wallOf = ms => { if (!TZ || TZ === OSTZ) return new Date(ms); const p = partsOf(ms, TZ); return new Date(p.year, p.month - 1, p.day, p.hour, p.minute, p.second); };
+  const instantOf = w => {
+    if (!TZ || TZ === OSTZ) return new Date(w.getTime());
+    const want = Date.UTC(w.getFullYear(), w.getMonth(), w.getDate(), w.getHours(), w.getMinutes(), w.getSeconds());
+    let guess = want;
+    for (let i = 0; i < 3; i++) { const p = partsOf(guess, TZ); const got = Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second); if (got === want) break; guess -= got - want; }
+    return new Date(guess);
+  };
+  const now = () => wallOf(Date.now());
   const z = n => String(n).padStart(2, '0');
   const ymd = d => d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate());
   const ymdhm = d => ymd(d) + 'T' + z(d.getHours()) + ':' + z(d.getMinutes());
@@ -22,7 +35,7 @@
   const clock = d => d.toLocaleTimeString(loc(), { hour: 'numeric', minute: '2-digit' });
   const fullDate = d => d.toLocaleDateString(loc(), { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
 
-  const st = { view: 'month', date: day0(new Date()), cals: [], occ: [], side: true, agenda: true, hearth: false, err: '', where: 'halyard' };
+  const st = { view: 'month', date: day0(now()), cals: [], occ: [], side: true, agenda: true, hearth: false, err: '', where: 'halyard' };
   try { const v = localStorage.getItem('halyard.cal.view'); if (/^(month|week|day)$/.test(v)) st.view = v; st.side = localStorage.getItem('halyard.cal.side') !== '0'; const ag = localStorage.getItem('halyard.cal.agenda'); st.agenda = ag === null ? window.innerWidth >= 1700 : ag === '1'; } catch (e) { /* storage may be off */ }
   if (window.innerWidth < 900) { st.side = false; st.agenda = false; }
   const overlay = () => window.innerWidth > 1100 && window.innerWidth < 1700;
@@ -32,7 +45,7 @@
   const norm = o => {
     const allDay = !!o.allDay;
     let s, e;
-    if (allDay) { s = allDayDate(o.start); e = allDayDate(o.end); } else { s = new Date(o.start); e = new Date(o.end); }
+    if (allDay) { s = allDayDate(o.start); e = allDayDate(o.end); } else { s = wallOf(new Date(o.start).getTime()); e = wallOf(new Date(o.end).getTime()); }
     return Object.assign({}, o, { s, e, allDay, multi: allDay ? (e - s) > 24 * 3600e3 : ymd(s) !== ymd(new Date(e - 1)) && e > s });
   };
   const colorOf = o => { const c = st.cals.find(x => x.id === o.calendar); return (c && c.color) || 'var(--accent)'; };
@@ -79,10 +92,14 @@
   async function load() {
     try {
       const s = await api('cal/state'); st.cals = s.calendars || []; st.hearth = !!s.hearth;
+      // tell the core which zone this computer is in (it passes it to Hearth once, when the person has none there), and follow the zone it answers with
+      if (OSTZ && !st.zoneSent) { st.zoneSent = true; try { const zs = await api('cal/zone', { device: OSTZ }); if (zs && zs.zone) s.zone = zs; } catch (e) { /* an older core has no zone */ } }
+      const zone = (s.zone && s.zone.zone) || OSTZ;
+      if (zone && zone !== TZ) { TZ = zone; st.date = day0(now()); }
       const [a, b] = range();
       // the mini month and the day list need the whole month around the picked day
       const lo = new Date(Math.min(a, new Date(st.date.getFullYear(), st.date.getMonth(), 1) - 7 * 864e5)), hi = new Date(Math.max(b, new Date(st.date.getFullYear(), st.date.getMonth() + 1, 1).getTime() + 7 * 864e5));
-      st.occ = (await api('cal/events?from=' + encodeURIComponent(lo.toISOString()) + '&to=' + encodeURIComponent(hi.toISOString()))).map(norm);
+      st.occ = (await api('cal/events?from=' + encodeURIComponent(instantOf(lo).toISOString()) + '&to=' + encodeURIComponent(instantOf(hi).toISOString()))).map(norm);
       st.err = '';
     } catch (e) { st.err = e.message; }
     draw();
@@ -98,7 +115,7 @@
   const when = o => o.allDay ? 'all day' : clock(o.s) + ' to ' + clock(o.e);
   function monthGrid() {
     const [from] = range();
-    const today = ymd(new Date());
+    const today = ymd(now());
     let h = '<table class="cgrid" data-grid="month"><thead><tr>' + DOW.map(d => '<th>' + d + '</th>').join('') + '</tr></thead><tbody>';
     for (let w = 0; w < 6; w++) {
       h += '<tr>';
@@ -114,7 +131,7 @@
     return h + '</tbody></table>';
   }
   function hourGrid() {
-    const [from] = range(), n = st.view === 'week' ? 7 : 1, today = ymd(new Date());
+    const [from] = range(), n = st.view === 'week' ? 7 : 1, today = ymd(now());
     const days = Array.from({ length: n }, (_, i) => addDays(from, i));
     let h = '<div class="tscroll" tabindex="0" aria-label="Hours"><div class="tgrid" data-grid="' + st.view + '" style="--n:' + n + '"><div class="tcorner"></div>';
     for (const d of days) h += '<a href="#" class="thead' + (ymd(d) === today ? ' on' : '') + '" data-goday="' + ymd(d) + '"><span class="muted">' + DOW[d.getDay()] + '</span> <b>' + d.getDate() + '</b></a>';
@@ -132,7 +149,7 @@
     return h + '</div></div>';
   }
   function mini() {
-    const d = st.date, first = new Date(d.getFullYear(), d.getMonth(), 1), from = addDays(first, -first.getDay()), today = ymd(new Date());
+    const d = st.date, first = new Date(d.getFullYear(), d.getMonth(), 1), from = addDays(first, -first.getDay()), today = ymd(now());
     const [ra, rb] = range();
     let h = '<div class="mini"><div class="minihead"><b>' + MONTHS[d.getMonth()] + ' ' + d.getFullYear() + '</b><span><button class="iconbtn" data-mini="-1" aria-label="Previous month">&lsaquo;</button><button class="iconbtn" data-mini="1" aria-label="Next month">&rsaquo;</button></span></div><div class="minigrid">';
     h += ['S', 'M', 'T', 'W', 'T', 'F', 'S'].map(x => '<span class="mname">' + x + '</span>').join('');
@@ -298,7 +315,7 @@
     if ((b = e.target.closest('[data-goday]'))) { e.preventDefault(); st.date = parseYmd(b.dataset.goday); if (b.matches('.cnum, .cmore, .thead')) { st.view = 'day'; try { localStorage.setItem('halyard.cal.view', 'day'); } catch (x) { /* storage may be off */ } } return load(); }
     if ((b = e.target.closest('[data-mini]'))) { const d = st.date; return setDate(new Date(d.getFullYear(), d.getMonth() + +b.dataset.mini, 1)); }
     if ((b = e.target.closest('[data-where]'))) { st.where = b.dataset.where; return draw(); }
-    if (e.target.closest('[data-today]')) return setDate(day0(new Date()));
+    if (e.target.closest('[data-today]')) return setDate(day0(now()));
     if ((b = e.target.closest('[data-step]'))) return step(+b.dataset.step);
     if ((b = e.target.closest('button[data-view]'))) { st.view = b.dataset.view; try { localStorage.setItem('halyard.cal.view', st.view); } catch (x) { /* off */ } return load(); }
     if (e.target.closest('[data-side]')) { st.side = !st.side; saveBool('halyard.cal.side', st.side); return draw(); }
@@ -345,7 +362,7 @@
     if (/^(INPUT|TEXTAREA|SELECT)$/.test((e.target.tagName || '')) || e.target.isContentEditable || document.querySelector('.scrim')) return;
     const k = e.key.toLowerCase();
     if (k === 'm' || k === 'w' || k === 'd') { st.view = { m: 'month', w: 'week', d: 'day' }[k]; load(); }
-    else if (k === 't') setDate(day0(new Date()));
+    else if (k === 't') setDate(day0(now()));
     else if (k === 'j' || k === 'n') step(1);
     else if (k === 'k' || k === 'p') step(-1);
     else if (k === 'c') eventDialog(null);
@@ -356,7 +373,7 @@
 
   // ---- drag to move and resize, and the same by keyboard
   const SNAP = 15; // minutes
-  const fmtIso = d => d.toISOString();
+  const fmtIso = d => instantOf(d).toISOString();
   const announce = t => { const a = $('#calannounce', root); if (a) { a.textContent = ''; setTimeout(() => { a.textContent = t; }, 30); } };
   const compact = d => d.getUTCFullYear() + z(d.getUTCMonth() + 1) + z(d.getUTCDate()) + 'T' + z(d.getUTCHours()) + z(d.getUTCMinutes()) + z(d.getUTCSeconds()) + 'Z';
   const sameKey = (id, o) => o.id === id;

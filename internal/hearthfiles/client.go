@@ -478,3 +478,23 @@ func (c *Client) ExportPDF(ctx context.Context, kind, id string) ([]byte, error)
 	}
 	return b, nil
 }
+
+// Zone is the time zone Hearth keeps for a person: the one they chose, or the one their device reported. Set is false until one is known.
+type Zone struct {
+	Zone    string `json:"zone"`
+	Source  string `json:"source"` // device, chosen, or empty
+	Set     bool   `json:"set"`
+	Company string `json:"company"`
+}
+
+// Zone asks Hearth for the person's time zone. An older Hearth without it answers ErrNotFound.
+func (c *Client) Zone(ctx context.Context) (Zone, error) {
+	var z Zone
+	err := c.getJSON(ctx, "/app/zone", &z)
+	return z, err
+}
+
+// ReportZone tells Hearth which zone this device is in. Hearth keeps it only when the person has no zone yet, and never replaces one they chose.
+func (c *Client) ReportZone(ctx context.Context, zone string) error {
+	return c.sendJSON(ctx, "POST", "/app/zone", map[string]string{"zone": zone, "source": "device"}, nil)
+}

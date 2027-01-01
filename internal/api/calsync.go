@@ -42,6 +42,7 @@ func (s *Server) syncCalendars(ctx context.Context) {
 	}
 	now := time.Now()
 	if c, err := s.hearth(); err == nil {
+		s.syncZone(ctx, c)
 		base := strings.TrimRight(c.Base, "/")
 		add(calsync.Run(ctx, s.Eng.St, dav.New(base, "", "", c.Token, false), "hearth", "hearth:", now))
 	}
@@ -84,6 +85,7 @@ func kickCalendarSync() {
 }
 
 func (s *Server) calSyncRoutes(h func(string, func(http.ResponseWriter, *http.Request))) {
+	s.zoneRoutes(h)
 	h("POST /api/cal/sync", call(s, func(ctx context.Context, in struct{}) (any, error) {
 		s.syncCalendars(ctx)
 		return s.calSyncStatus(), nil

@@ -95,8 +95,11 @@ func (s *Server) raiseReminders(from, to time.Time) {
 			continue
 		}
 		done[k], done[k2] = r.At.Unix(), r.At.Unix()
-		body := "Starts at " + r.Start.Local().Format("15:04")
-		if r.Mins == 0 {
+		// the time is told in the person's own zone: Hearth's zone when Hearth is connected, this computer's otherwise
+		body := "Starts at " + r.Start.In(s.calendarLocation()).Format("15:04")
+		if r.AllDay {
+			body = "Today"
+		} else if r.Mins == 0 {
 			body = "Starting now"
 		}
 		s.Eng.Emit(engine.Event{Type: "reminder", ID: r.Key, From: r.Title, Subject: body})
